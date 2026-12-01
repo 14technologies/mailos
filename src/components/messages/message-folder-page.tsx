@@ -22,6 +22,7 @@ import { setMessageDragData } from "@/lib/messages/drag-utils";
 import { BulkMessageToolbar } from "./bulk-message-toolbar";
 import { useMessageListState } from "./message-list-state";
 import { SwipeableRow } from "./swipeable-row";
+import { PullToRefresh } from "./pull-to-refresh";
 import { MessageListRowActions } from "./message-list-row-actions";
 import { dispatchMessageCountsDelta, toggleMessageStar } from "./message-list-row-actions-utils";
 import { useMessageNavigation } from "./message-navigation";
@@ -797,6 +798,7 @@ export function MessageFolderPage({
 			)}
 
 			<div ref={scrollContainerRef} aria-busy={isLoading || isLoadingMore} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable">
+				<PullToRefresh scrollRef={scrollContainerRef} refreshing={isLoading} label={t("list.refresh")} />
 				{config.folder === "inbox" && !config.folderId && offset === 0 && !mailboxesLoading && <DueFollowUps mailboxId={selectedMailbox?.id} />}
 				<div role="list" aria-label={title} className="divide-y divide-neutral-100">
 					{messages.map((message) => (

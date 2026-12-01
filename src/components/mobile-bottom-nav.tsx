@@ -53,17 +53,19 @@ function isReadingOrComposing(pathname: string): boolean {
 function ComposeFab({ label, onOpen }: { label: string; onOpen: () => void }) {
 	const [extended, setExtended] = useState(true);
 	useEffect(() => {
-		const main = document.getElementById("main-content");
-		if (!main) return;
-		let last = main.scrollTop;
-		const onScroll = () => {
-			const top = main.scrollTop;
-			if (Math.abs(top - last) < 8) return;
-			setExtended(top < last || top < 24);
-			last = top;
+		// Lists scroll inside their own containers; scroll events do not bubble, so listen in capture.
+		const last = new WeakMap<EventTarget, number>();
+		const onScroll = (event: Event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) return;
+			const top = target.scrollTop;
+			const previous = last.get(target) ?? 0;
+			if (Math.abs(top - previous) < 8) return;
+			setExtended(top < previous || top < 24);
+			last.set(target, top);
 		};
-		main.addEventListener("scroll", onScroll, { passive: true });
-		return () => main.removeEventListener("scroll", onScroll);
+		document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+		return () => document.removeEventListener("scroll", onScroll, { capture: true });
 	}, []);
 	return (
 		<button
