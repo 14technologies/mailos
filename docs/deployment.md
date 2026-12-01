@@ -22,6 +22,8 @@ To configure your `CF_TOKEN` (which is a scoped Cloudflare API Token with specif
         2. DNS & Zones > Zone > Select `Read` Access
         3. DNS & Zones → Zone Settings → Select `Edit` Access
         4. Email & Messaging > Email Routing Rules > Select `Edit` Access
+        5. Workers > Workers Routes > Select `Edit` Access
+            1. Lets MailOS put the app on `mail.<your domain>` automatically (also add Account > Workers Scripts > `Edit` in the account policy below)
 3. If mailos will send emails: Add another policy and select `Entire Account`, and configure these permissions:
     1. Email & Messaging > Email Sending > Select `Edit` Access
 4. After your token is setup, go to `Compute` → `Email Service` → `Email Sending`
@@ -74,6 +76,10 @@ To connect more domains later, open **Admin → Domains**, select **New domain**
 Resend and SES receive mail by calling your app, so set `APP_URL` to the app's public HTTPS address before setting them up for receiving.
 
 Your inbox should be ready to send and receive emails
+
+### Sign-in address (`mail.<domain>`)
+
+When a domain is connected, MailOS attaches `mail.<domain>` to this Worker as a [Cloudflare Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), so people sign in at their own address. This needs **Zone → Workers Routes: Edit** and **Account → Workers Scripts: Edit** on `CF_TOKEN`. Without them, or when `mail.` already has a DNS record, mail setup still completes and **Admin → Domains → Sign-in address** explains what to fix, with a **Set up** button to retry. Docker/Node installs and domains with skipped DNS are not changed. Set `APP_URL` to the new address afterwards. Customer-facing steps: [handbook.md](handbook.md).
 
 ---
 

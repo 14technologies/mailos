@@ -21,6 +21,7 @@ import { findSendingSubdomain } from "@/lib/domains/sending-status";
 import { preflightDomain } from "@/lib/domains/preflight";
 import { hasCloudflareCredentials } from "@/lib/runtime";
 import { getDomainLimitError } from "@/lib/licenses/seats";
+import { ensureWebmailDomain, type WebmailDomainResult } from "@/lib/domains/webmail-domain";
 
 export type DomainDnsView = {
 	routing: { records: CfDnsRecord[]; missing: CfDnsRecord[]; status?: string };
@@ -41,11 +42,13 @@ export async function addDomainForUser(
 	env: CloudflareEnv,
 	userId: string,
 	hostname: string,
-	options?: { enableRouting?: boolean; enableSending?: boolean; replaceMxRecords?: boolean; skipDns?: boolean; receivingProvider?: "none" | "cloudflare" | "resend" | "ses"; sendingProvider?: "none" | "cloudflare" | "resend" | "ses" },
+	options?: { enableRouting?: boolean; enableSending?: boolean; replaceMxRecords?: boolean; skipDns?: boolean; receivingProvider?: "none" | "cloudflare" | "resend" | "ses"; sendingProvider?: "none" | "cloudflare" | "resend" | "ses"; webmail?: boolean },
 ): Promise<{
 	domain: typeof domains.$inferSelect;
 	dns: DomainDnsView;
 	changes: DomainProvisioningChanges;
+	/** `mail.<domain>` sign-in address; attached automatically when Cloudflare allows it. */
+	webmail: WebmailDomainResult | null;
 }> {
 	const db = getDb(env);
 	const normalizedHostname = hostname.toLowerCase().trim();
@@ -156,7 +159,10 @@ export async function addDomainForUser(
 			sendingEnabled: provisioned.sendingEnabled,
 		};
 	}
-	return { domain, dns, changes: provisioned.changes };
+	// Give people an address they recognise (mail.<domain>) to sign in at. Best effort:
+	// a missing token permission or an existing DNS record leaves mail fully working.
+	const webmail = skipDns || options?.webmail === false ? null : await ensureWebmailDomain(env, domain.zoneId, domain.hostname);
+	return { domain, dns, changes: provisioned.changes, webmail };
 }
 
 export async function getDomainDns(

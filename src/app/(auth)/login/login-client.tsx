@@ -27,7 +27,7 @@ import {
 	submitPasskeyMfa,
 } from "./utils";
 
-export function LoginClient({ adding = false }: { adding?: boolean }) {
+export function LoginClient({ adding = false, webmailUrl = null }: { adding?: boolean; webmailUrl?: string | null }) {
   const { t } = useLanguage();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -270,6 +270,18 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           : t("auth.signInDescription")
       }
     >
+      {webmailUrl && (
+        <a
+          href={`${webmailUrl}/login`}
+          className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-teal-500/40 bg-teal-500/10 px-4 py-3 text-sm"
+        >
+          <span>
+            <span className="block font-medium">{t("auth.webmailHint")}</span>
+            <span className="block text-xs opacity-80">{webmailUrl.replace(/^https:\/\//, "")}</span>
+          </span>
+          <span aria-hidden="true">→</span>
+        </a>
+      )}
       <form method="post" onSubmit={onSubmit} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="email">{t("auth.email")}</Label>

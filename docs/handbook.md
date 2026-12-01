@@ -62,12 +62,19 @@ If you see *"License checks are not configured"*, step 1 is missing or was not d
 
 ## 6. Sign in at `mail.yourcompany.com`
 
-Give your team one easy address instead of the `workers.dev` one.
+**This happens automatically.** When you connect a domain (step 4 or **Admin → Domains → New domain**), MailOS attaches `mail.yourcompany.com` to itself on Cloudflare, including the DNS record and certificate. Allow a minute or two for the certificate.
 
-1. Cloudflare dashboard → **Workers & Pages → mailos → Settings → Domains & Routes → Add → Custom domain**.
-2. Enter **`mail.yourcompany.com`** and press **Add domain**. Cloudflare creates the DNS record and certificate (a minute or two). If it refuses, delete any existing `mail` DNS record (often a CNAME from an old provider) and try again.
-3. **Variables and Secrets → Add** → Text **`APP_URL`** = `https://mail.yourcompany.com` → **Deploy**. Links in emails, calendar invites and Resend/SES webhooks then use this address.
-4. Open `https://mail.yourcompany.com` and sign in. Bookmark it and share it with your team.
+- Check it under **Admin → Domains → your domain → Sign-in address**. It shows **Ready** with **Open** and **Copy link** buttons, or a **Set up** button and the reason if it could not be done.
+- If you open the old `…workers.dev` address, the sign-in page shows a **Sign in at your company address** link.
+- Recommended: **Workers & Pages → mailos → Settings → Variables and Secrets → Add** → Text **`APP_URL`** = `https://mail.yourcompany.com` → **Deploy**, so links in emails, invites and Resend/SES webhooks use it.
+
+If it says **Not set up**:
+
+| Reason shown | Fix |
+|---|---|
+| Needs Workers Routes permission | Edit the `CF_TOKEN` token and add **Zone → Workers Routes: Edit** and **Account → Workers Scripts: Edit** (step 2), then press **Set up**. |
+| Already has a DNS record | Delete the old `mail` record (often a CNAME from a previous provider) in Cloudflare DNS, then press **Set up**. |
+| Attached to another Worker | `mail.` is used by another app. Remove it there, or add a different name by hand: **Workers & Pages → mailos → Settings → Domains & Routes → Add → Custom domain**. |
 
 ## 7. Add your team
 
@@ -104,7 +111,7 @@ On the phone: swipe a message right to mark read/unread, left to archive, pull d
 | Problem | Fix |
 |---|---|
 | "License checks are not configured" | Add `FOURTEEN_LICENSE_PUBLIC_KEY` (step 5) and press Deploy. |
-| Can't add `mail.` custom domain | Remove the existing `mail` DNS record, then add the custom domain again. |
+| `mail.` address shows "Not set up" | See the table in step 6. |
 | Mail is not arriving | **Admin → Domains** → open the domain → check the routing status and DNS checks. |
 | Can't send | You need a Workers Paid plan and Email Sending onboarded for the domain (**Compute → Email Service → Email Sending**). |
 | Forgot password | Use **Forgot password?** on the sign-in page, or ask an admin to reset it under **Admin → Accounts**. |
