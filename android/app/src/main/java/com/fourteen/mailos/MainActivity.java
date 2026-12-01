@@ -258,9 +258,6 @@ public final class MainActivity extends Activity {
         logo.setImageResource(R.drawable.mailos_airplane);
         logo.setContentDescription("MailOS");
         splash.addView(logo, new LinearLayout.LayoutParams(dp(84), dp(84)));
-        logo.setScaleX(0.92f);
-        logo.setScaleY(0.92f);
-        logo.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(new DecelerateInterpolator()).start();
 
         ProgressBar spinner = new ProgressBar(this);
         spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(20, 184, 166)));
@@ -274,7 +271,8 @@ public final class MainActivity extends Activity {
         LinearLayout splash = splashView;
         if (splash == null) return;
         splashView = null;
-        splash.animate().alpha(0f).setDuration(220).setInterpolator(new DecelerateInterpolator())
+        // Short fade only; Android scales or skips it when the user turns animations off.
+        splash.animate().alpha(0f).setDuration(120).setInterpolator(new DecelerateInterpolator())
                 .withEndAction(() -> {
                     ViewGroup parent = (ViewGroup) splash.getParent();
                     if (parent != null) parent.removeView(splash);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { CalendarDays, HardDrive, Inbox, MailPlus, Menu } from "@/components/icons";
+import { CalendarDays, HardDrive, Inbox, Menu, Pencil } from "@/components/icons";
 import type { LucideIcon } from "@/components/icons";
 import { useCompose } from "@/components/compose/compose-context";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
@@ -26,12 +26,12 @@ function Tab({ href, label, icon: Icon, active, badge }: TabProps) {
 		<Link
 			href={href}
 			aria-current={active ? "page" : undefined}
-			className={clsx("relative z-10 flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-300", active ? "text-blue-700" : "text-neutral-500")}
+			className={clsx("relative flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-medium", active ? "text-neutral-900" : "text-neutral-600")}
 		>
-			<span className="mailos-tab-icon relative flex h-8 w-14 items-center justify-center rounded-full">
-				<Icon size={21} />
+			<span className={clsx("relative flex h-8 w-16 items-center justify-center rounded-full", active && "bg-[#c2e7ff] text-[#001d35]")}>
+				<Icon size={22} />
 				{!!badge && badge > 0 && (
-					<span key={badge} className="mailos-badge-pop absolute -top-1 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold leading-none text-white">
+					<span className="absolute -top-0.5 right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
 						{badge > 99 ? "99+" : badge}
 					</span>
 				)}
@@ -41,12 +41,50 @@ function Tab({ href, label, icon: Icon, active, badge }: TabProps) {
 	);
 }
 
+// Message pages (/inbox/<id>, /folders/<folder>/<id>…) and the full compose page hide the Compose
+// button, as in Gmail: the reader has its own reply actions.
+function isReadingOrComposing(pathname: string): boolean {
+	const parts = pathname.split("/").filter(Boolean);
+	if (parts[0] === "compose") return true;
+	return parts[0] === "folders" ? parts.length >= 3 : parts.length >= 2;
+}
+
+/** Gmail's extended Compose button: label while at rest, icon only while scrolling down. */
+function ComposeFab({ label, onOpen }: { label: string; onOpen: () => void }) {
+	const [extended, setExtended] = useState(true);
+	useEffect(() => {
+		const main = document.getElementById("main-content");
+		if (!main) return;
+		let last = main.scrollTop;
+		const onScroll = () => {
+			const top = main.scrollTop;
+			if (Math.abs(top - last) < 8) return;
+			setExtended(top < last || top < 24);
+			last = top;
+		};
+		main.addEventListener("scroll", onScroll, { passive: true });
+		return () => main.removeEventListener("scroll", onScroll);
+	}, []);
+	return (
+		<button
+			type="button"
+			onClick={onOpen}
+			aria-label={label}
+			className="fixed right-4 z-30 flex h-14 min-w-14 items-center justify-center gap-3 rounded-2xl bg-[#c2e7ff] px-4 text-[15px] font-medium text-[#001d35] shadow-[0_1px_3px_rgb(0_0_0/0.3),0_4px_8px_3px_rgb(0_0_0/0.15)] md:hidden"
+			style={{ bottom: "calc(var(--bottom-nav, 0px) + 1rem)" }}
+		>
+			<Pencil size={22} />
+			{extended && <span className="pr-1">{label}</span>}
+		</button>
+	);
+}
+
 /**
- * Phone navigation: Mail, Calendar, Compose, Drive and Menu at the bottom of the screen, where thumbs
- * reach. Menu opens the section's full menu (folders, settings…). Hidden from tablet width up.
- * `composeHref` is for sections without the pop-up composer: Compose then opens the compose page.
+ * Phone navigation, Gmail-style: Mail, Calendar, Drive and Menu at the bottom where thumbs reach,
+ * with the Compose button floating above it on mail lists. Menu opens the section's full menu
+ * (folders, settings…). Hidden from tablet width up.
  */
-export function MobileBottomNav({ composeHref }: { composeHref?: string }) {
+export function MobileBottomNav() {
 	const { t } = useLanguage();
 	const pathname = usePathname() ?? "";
 	const { toggle, mobileOpen } = useSidebar();
@@ -60,8 +98,6 @@ export function MobileBottomNav({ composeHref }: { composeHref?: string }) {
 	const inDrive = pathname.startsWith("/drive");
 	const inMail = !inCalendar && !inDrive;
 	const unread = counts.folders.inbox?.unread ?? 0;
-	// Tab order: Mail, Calendar, Compose, Drive, Menu. The open menu takes the highlight.
-	const activeIndex = mobileOpen ? 4 : inCalendar ? 1 : inDrive ? 3 : inMail ? 0 : -1;
 
 	const [typing, setTyping] = useState(false);
 	const hidden = composing || typing;
@@ -93,38 +129,33 @@ export function MobileBottomNav({ composeHref }: { composeHref?: string }) {
 	// the bar comes back when either ends.
 	if (hidden) return null;
 
-	const composeClass = "mailos-compose-fab relative z-10 mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-950 shadow-sm";
+	const tabs = [
+		<Tab key="mail" href="/inbox" label={t("bottomNav.mail")} icon={Inbox} active={inMail && !mobileOpen} badge={unread} />,
+		user?.calendarEnabled === false ? null : <Tab key="calendar" href="/calendar" label={t("bottomNav.calendar")} icon={CalendarDays} active={inCalendar && !mobileOpen} />,
+		user?.driveEnabled === false ? null : <Tab key="drive" href="/drive" label={t("bottomNav.drive")} icon={HardDrive} active={inDrive && !mobileOpen} />,
+	].filter(Boolean);
+
 	return (
-		<nav
-			aria-label={t("bottomNav.label")}
-			className="shrink-0 border-t border-neutral-200 bg-white md:hidden"
-			style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-		>
-			<div className="relative grid h-16 grid-cols-5 items-center">
-				{activeIndex >= 0 && (
-					<span aria-hidden="true" className="mailos-tab-indicator pointer-events-none absolute left-0 top-[7px] flex h-8 w-1/5 justify-center" style={{ transform: `translateX(${activeIndex * 100}%)` }}>
-						<span className="h-8 w-14 rounded-full bg-blue-50" />
-					</span>
-				)}
-				<Tab href="/inbox" label={t("bottomNav.mail")} icon={Inbox} active={inMail} badge={unread} />
-				{user?.calendarEnabled === false ? <span /> : <Tab href="/calendar" label={t("bottomNav.calendar")} icon={CalendarDays} active={inCalendar} />}
-				{composeHref ? (
-					<Link href={composeHref} aria-label={t("navigation.compose")} className={composeClass}><MailPlus size={22} /></Link>
-				) : (
-					<button type="button" onClick={openComposer} aria-label={t("navigation.compose")} className={composeClass}><MailPlus size={22} /></button>
-				)}
-				{user?.driveEnabled === false ? <span /> : <Tab href="/drive" label={t("bottomNav.drive")} icon={HardDrive} active={inDrive} />}
-				<button
-					type="button"
-					onClick={toggle}
-					aria-expanded={mobileOpen}
-					data-active={mobileOpen ? "true" : undefined}
-					className={clsx("relative z-10 flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-300", mobileOpen ? "text-blue-700" : "text-neutral-500")}
-				>
-					<span className="mailos-tab-icon flex h-8 w-14 items-center justify-center rounded-full"><Menu size={21} /></span>
-					{t("bottomNav.menu")}
-				</button>
-			</div>
-		</nav>
+		<>
+			{inMail && !mobileOpen && !isReadingOrComposing(pathname) && <ComposeFab label={t("navigation.compose")} onOpen={openComposer} />}
+			<nav
+				aria-label={t("bottomNav.label")}
+				className="shrink-0 border-t border-neutral-200 bg-white md:hidden"
+				style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+			>
+				<div className="grid h-16 items-center" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
+					{tabs}
+					<button
+						type="button"
+						onClick={toggle}
+						aria-expanded={mobileOpen}
+						className={clsx("flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-medium", mobileOpen ? "text-neutral-900" : "text-neutral-600")}
+					>
+						<span className={clsx("flex h-8 w-16 items-center justify-center rounded-full", mobileOpen && "bg-[#c2e7ff] text-[#001d35]")}><Menu size={22} /></span>
+						{t("bottomNav.menu")}
+					</button>
+				</div>
+			</nav>
+		</>
 	);
 }

@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
-import { parseFragment, serialize, type DefaultTreeAdapterTypes } from "parse5";
 import { getDb } from "@/db";
 import { appSettings } from "@/db/schema";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { APP_SETTINGS_ID } from "./service";
 import { DEFAULT_EMAIL_TEMPLATE_HTML } from "./email-template";
+import { sanitizeHtmlFragment } from "@/lib/email/html-fragment-sanitizer";
 
 export const EMAIL_BRANDING_LOGO_KEY = "branding/email-logo";
 
@@ -24,34 +24,15 @@ export type EmailBrandingResponse = EmailBrandingConfig & {
 };
 
 type StoredEmailBranding = Partial<EmailBrandingConfig>;
-const BLOCKED_EMAIL_TAGS = new Set(["base", "button", "embed", "form", "iframe", "input", "link", "meta", "object", "script", "select", "textarea"]);
-const URL_ATTRIBUTES = new Set(["action", "formaction", "href", "src", "xlink:href"]);
 
 function sanitizeEmailTemplateHtml(source: string): string {
-	const fragment = parseFragment(source);
-	const keep = (node: DefaultTreeAdapterTypes.Node): boolean => {
-		if ("tagName" in node) {
-			const tagName = node.tagName.toLowerCase();
-			if (BLOCKED_EMAIL_TAGS.has(tagName)) return false;
-			if ("attrs" in node) {
-				node.attrs = node.attrs.filter((attribute) => {
-					const name = attribute.name.toLowerCase();
-					const value = attribute.value.trim();
-					if (name.startsWith("on") || name === "srcdoc" || name === "formaction") return false;
-					if (name === "style" && /(?:expression\s*\(|javascript\s*:|@import|behavior\s*:|url\s*\(\s*["']?\s*(?:javascript:|data:text\/html))/i.test(value)) return false;
-					if (URL_ATTRIBUTES.has(name)) {
-						if (/^\s*\{\{(?:logo|content|appName|year)\}\}\s*$/i.test(value)) return true;
-						return /^(?:https?:|mailto:|tel:|cid:|#)/i.test(value);
-					}
-					return true;
-				});
-			}
-		}
-		if ("childNodes" in node) node.childNodes = node.childNodes.filter(keep);
-		return true;
-	};
-	fragment.childNodes = fragment.childNodes.filter(keep);
-	return serialize(fragment);
+	return sanitizeHtmlFragment(source, { allowTemplatePlaceholders: true });
+}
+
+/** Whitespace-insensitive check for the stock MailOS layout (14 Technologies logo, "Sent by" footer). */
+function isStockTemplate(templateHtml: string): boolean {
+	const normalize = (value: string) => value.replace(/\s+/g, "");
+	return normalize(templateHtml) === normalize(DEFAULT_EMAIL_TEMPLATE_HTML);
 }
 
 const DEFAULT_CONFIG: EmailBrandingConfig = {
@@ -177,11 +158,13 @@ export async function applyEmailBranding(
 		return { html: message.html, text: message.text, attachments: message.attachments ?? [] };
 	}
 	const config = parseConfig(savedTemplate);
-	if (!(kind === "system" ? config.applyToSystem : config.applyToOutbound)) {
-		return { html: message.html, text: message.text, attachments: message.attachments ?? [] };
-	}
+	const unwrapped = { html: message.html, text: message.text, attachments: message.attachments ?? [] };
+	if (!(kind === "system" ? config.applyToSystem : config.applyToOutbound)) return unwrapped;
+	// Mail people write is never stamped with MailOS branding: outbound mail is wrapped only
+	// in a layout the organisation made itself, and only with its own uploaded logo.
+	if (kind === "outbound" && isStockTemplate(config.templateHtml)) return unwrapped;
 	const [logo, effectiveName] = await Promise.all([
-		readLogo(env, config),
+		kind === "outbound" && !config.logoKey ? Promise.resolve(null) : readLogo(env, config),
 		Promise.resolve(appName || "MailOS"),
 	]);
 	const htmlBody = message.html ?? `<pre style="white-space:pre-wrap;font:15px/1.6 Arial,sans-serif">${escapeHtml(message.text ?? "")}</pre>`;
