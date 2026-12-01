@@ -63,9 +63,10 @@ export default function DashboardLayout({
                     <SidebarResizeBoundary />
                   </SidebarAside>
                   <div className="flex min-h-0 min-w-0 flex-col">
-                    <header className="flex h-16 w-full shrink-0 items-center gap-3 pr-4 text-sm">
-                      <MobileMenuButton className="ml-2" showMenu={false} />
-                      <MailSearchInput mobileEnd />
+                    {/* Phones: one Gmail-style bar — menu, "Search in mail", inbox avatar. */}
+                    <header className="flex h-16 w-full shrink-0 items-center gap-3 pr-4 text-sm max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:pl-1 max-md:pr-1 mailos-mobile-searchbar">
+                      <MobileMenuButton showBrand={false} />
+                      <MailSearchInput mobileBar />
                       {/* <Link
                         href="/settings/account"
                         className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200"

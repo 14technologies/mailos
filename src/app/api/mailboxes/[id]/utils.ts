@@ -3,6 +3,7 @@ import { domains, mailboxes, users } from "@/db/schema";
 import type { getDb } from "@/db";
 import type { MailboxUpdateValues } from "./types";
 import { capitalizeName } from "@/lib/names/capitalize";
+import { sanitizeSignature } from "@/lib/email/html-fragment-sanitizer";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -38,7 +39,7 @@ export function selectMailboxById(db: Db, mailboxId: string) {
 export function getMailboxUpdateValues(input: MailboxUpdateValues): MailboxUpdateValues {
 	const values: MailboxUpdateValues = {};
 	if ("displayName" in input) values.displayName = capitalizeName(input.displayName?.trim()) || null;
-	if ("signature" in input) values.signature = input.signature?.trim() || null;
+	if ("signature" in input) values.signature = sanitizeSignature(input.signature);
 	if ("autoReplyEnabled" in input) values.autoReplyEnabled = input.autoReplyEnabled;
 	if ("autoReplySubject" in input) values.autoReplySubject = input.autoReplySubject?.trim() || "Out of office";
 	if ("autoReplyBody" in input) values.autoReplyBody = input.autoReplyBody?.trim() || "";

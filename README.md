@@ -37,7 +37,7 @@ Sending and receiving cost nothing too: Cloudflare Email Routing receives mail f
 
 <p><a href="https://github.com/14technologies/mailos/releases/latest"><b>⬇ Download MailOS for Android (latest APK)</b></a></p>
 
-Version **1.0.5** · [direct link](https://github.com/14technologies/mailos/releases/download/android-v1.0.5/MailOS-Android-1.0.5.apk) · SHA-256 `d2fda641af822cc5ebb09c69ae467cd083ee07e3d9926118211cc56c533dc4c0`
+Version **1.0.8** · [direct link](https://github.com/14technologies/mailos/releases/download/android-v1.0.8/MailOS-Android-1.0.8.apk) · SHA-256 `0a6eae98ab47dff2c234bbcbea73ec87bfeab72c2a70c168c32f102a41d54d58`
 
 1. Open the link on your Android phone and download the APK.
 2. Tap the file. If Android asks, allow installing apps from your browser or Files app (**Install unknown apps**).

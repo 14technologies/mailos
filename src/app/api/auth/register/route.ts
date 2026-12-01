@@ -10,6 +10,7 @@ import { createEnrollmentGrant, SETUP_COOKIE } from "@/lib/auth/webauthn/grants"
 import { newId } from "@/lib/ids";
 import { firstRunRegisterSchema } from "@/lib/validators";
 import { addDomainForUser } from "@/lib/domains/service";
+import { ensureWebmailDomain } from "@/lib/domains/webmail-domain";
 import { rollbackDomainProvisioning } from "@/lib/domains/rollback";
 import type { DomainProvisioningChanges } from "@/lib/domains/types";
 import { ensureEmailRoutingRuleToWorker } from "@/lib/cloudflare-api";
@@ -88,6 +89,7 @@ export async function POST(request: Request) {
 	// domain row from ever being written, which is exactly when the orphaned zone
 	// config would go unnoticed.
 	let changes: DomainProvisioningChanges | null = null;
+	let registeredDomain: { zoneId: string; hostname: string } | null = null;
 	try {
 		await ensureBookingUsername(env, userId, email);
 		const added = await addDomainForUser(env, userId, domainName, {
@@ -95,8 +97,11 @@ export async function POST(request: Request) {
 			enableSending: firstRunParsed.data.enableSending ?? true,
 			replaceMxRecords: firstRunParsed.data.replaceMxRecords,
 			skipDns: firstRunParsed.data.skipDns,
+			// Attached below, once the account exists, so a failed registration leaves nothing behind.
+			webmail: false,
 		});
 		const domain = added.domain;
+		registeredDomain = domain;
 		changes = added.changes;
 		await ensureEmailRoutingRuleToWorker(env, domain.zoneId, email);
 		changes.createdAddressRules.push(email);
@@ -126,8 +131,13 @@ export async function POST(request: Request) {
 
 	// A passkey-only first account has no password, so it gets a one-time link
 	// that can only enrol a passkey. A session is issued after that succeeds.
+	// Sign-in address for the team: mail.<domain>. Best effort, never fails registration.
+	const webmail = registeredDomain && !firstRunParsed.data.skipDns
+		? await ensureWebmailDomain(env, registeredDomain.zoneId, registeredDomain.hostname)
+		: null;
 	const response = NextResponse.json({
 		ok: true,
+		webmail,
 		redirect: setupToken ? "/setup/passkey" : "/login",
 		...(setupToken ? { requiresPasskeySetup: true } : {}),
 	});

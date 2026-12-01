@@ -38,7 +38,7 @@ function DriveFrame({ children }: { children: React.ReactNode }) {
 					<MailboxSelector />
 				</header>
 				<main id="main-content" tabIndex={-1} className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-hidden md:pr-4">{children}</main>
-				<MobileBottomNav composeHref="/compose" />
+				<MobileBottomNav />
 			</div>
 		</div>
 	);

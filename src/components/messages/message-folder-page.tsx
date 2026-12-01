@@ -22,6 +22,7 @@ import { setMessageDragData } from "@/lib/messages/drag-utils";
 import { BulkMessageToolbar } from "./bulk-message-toolbar";
 import { useMessageListState } from "./message-list-state";
 import { SwipeableRow } from "./swipeable-row";
+import { PullToRefresh } from "./pull-to-refresh";
 import { MessageListRowActions } from "./message-list-row-actions";
 import { dispatchMessageCountsDelta, toggleMessageStar } from "./message-list-row-actions-utils";
 import { useMessageNavigation } from "./message-navigation";
@@ -209,12 +210,13 @@ function MessageListRow({
 		if (selectionMode || config.folder !== "drafts") onMessageNavigate(event);
 	}
 
+	const starToggle = config.folder === "inbox" && message.direction === "inbound";
 	if (compact) {
 		const compactRow = (
 			<div
 				role={swipeable ? undefined : "listitem"}
 				{...longPressHandlers}
-				className={clsx("mailos-message-row group grid gap-3 border-l-2 px-4 py-3 transition-colors", showCheckboxes ? "grid-cols-[20px_minmax(0,1fr)]" : "grid-cols-1", active || opening
+				className={clsx("mailos-message-row group relative grid gap-3 border-l-2 px-4 py-3", showCheckboxes ? "grid-cols-[20px_minmax(0,1fr)]" : "grid-cols-1", active || opening
 					? "border-l-blue-600 bg-blue-50"
 					: selected
 						? "border-l-transparent bg-neutral-50"
@@ -240,34 +242,50 @@ function MessageListRow({
 					onBlur={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
 					onTouchStart={config.folder === "drafts" ? undefined : navigation.prefetchNow}
 					aria-current={active ? "true" : undefined}
-					className="min-w-0"
+					className="flex min-w-0 gap-3"
 				>
+					{/* Gmail-style row: big avatar, then sender + time, subject, snippet. */}
+					{config.folder !== "drafts" && <PartyAvatar mailboxId={rowMessage.mailboxId} address={getMessagePartyAddress(rowMessage, config.folder)} name={party} className="mt-0.5 h-10 w-10 shrink-0 text-sm" />}
+					<span className="block min-w-0 flex-1">
 					<span className="flex items-baseline justify-between gap-3">
-						<span className={clsx(unread && "font-semibold",getMessagePartyClassName(rowMessage, config.folder), "inline-flex min-w-0 items-center gap-2")}>
-							{config.folder !== "drafts" && <PartyAvatar mailboxId={rowMessage.mailboxId} address={getMessagePartyAddress(rowMessage, config.folder)} name={party} className="h-6 w-6 text-[10px]" />}
+						<span className={clsx(unread ? "font-bold text-neutral-900" : "text-neutral-700", getMessagePartyClassName(rowMessage, config.folder), "inline-flex min-w-0 items-center text-[15px]")}>
 							{unread && <span className="sr-only">{t("list.unread")} </span>}
 							<span className="truncate">{party}</span>
 {message.mailboxLabel && <span className="ml-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
 
 							{(message.threadCount ?? 1) > 1 && (
-								<span className="ml-2 text-xs font-normal text-neutral-500">{message.threadCount}</span>
+								<span className="ml-1.5 text-xs font-normal text-neutral-500">{message.threadCount}</span>
 							)}
 						</span>
-						<span className={clsx(unread ?"font-medium":"text-neutral-500","shrink-0 text-[11px]")}>
+						<span className={clsx(unread ? "font-bold text-neutral-900" : "text-neutral-500", "shrink-0 text-xs")}>
 							<OpenedIndicator count={message.openCount} />
 							{message.scheduledAt ? formatScheduledSendTime(message.scheduledAt, t) : formatMessageListTimestamp(message.createdAt)}
 						</span>
 					</span>
 					<span
-						className={`mt-1 block truncate text-sm ${unread ? "font-semibold text-neutral-900" : "text-neutral-700"
+						className={`block truncate text-sm ${unread ? "font-bold text-neutral-900" : "text-neutral-700"
 							}`}
 					>
 						{message.subject ?? t("list.noSubject")}
 					</span>
-					<span className="mt-0.5 block truncate text-xs leading-5 text-neutral-500">
+					<span className={clsx("block truncate text-sm leading-5 text-neutral-500", starToggle && "pr-9")}>
 						{preview}
 					</span>
+					</span>
 				</Link>
+				{starToggle && (
+					<button
+						type="button"
+						onClick={() => {
+							void toggleMessageStar(message.id).then((result) => setStarred(result.starred));
+						}}
+						aria-label={t("message.star")}
+						aria-pressed={starred}
+						className="absolute bottom-1 right-1 flex h-10 w-10 items-center justify-center rounded-full"
+					>
+						<Icon className={`h-5 w-5 ${starred ? "fill-amber-400 text-amber-400" : "text-neutral-400"}`} />
+					</button>
+				)}
 			</div>
 		);
 		if (!swipeable) return compactRow;
@@ -780,6 +798,7 @@ export function MessageFolderPage({
 			)}
 
 			<div ref={scrollContainerRef} aria-busy={isLoading || isLoadingMore} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable">
+				<PullToRefresh scrollRef={scrollContainerRef} refreshing={isLoading} label={t("list.refresh")} />
 				{config.folder === "inbox" && !config.folderId && offset === 0 && !mailboxesLoading && <DueFollowUps mailboxId={selectedMailbox?.id} />}
 				<div role="list" aria-label={title} className="divide-y divide-neutral-100">
 					{messages.map((message) => (

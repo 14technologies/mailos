@@ -6,6 +6,7 @@ import CloudflareReceivingConfig from "./CloudflareReceivingConfig";
 import ReceivingSetupSection from "./ReceivingSetupSection";
 import SendingSetupSection from "./SendingSetupSection";
 import TrackingHostSection from "./TrackingHostSection";
+import WebmailSection from "./WebmailSection";
 import type { DnsAuthRecord, DomainDnsDetailsProps } from "./types";
 
 export default function DomainDnsDetails({
@@ -116,6 +117,7 @@ export default function DomainDnsDetails({
 				cloudflareConfig={cloudflareConfig}
 				cloudflareOk={!!sendingOk && audit?.dkim.status === "ok"}
 			/>
+			<WebmailSection domain={domain} />
 			{domain.sendingProvider !== "none" && <TrackingHostSection domain={domain} />}
 		</div>
 	);
