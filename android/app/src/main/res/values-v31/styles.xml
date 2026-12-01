@@ -1,5 +1,5 @@
 <resources>
-    <!-- Android 12+ system splash: MailOS plane on dark charcoal, then straight into the app. -->
+    <!-- Android 12+ launch screen: the plane flies in on a teal tile, then the app opens directly. -->
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#14B8A6</item>
@@ -11,6 +11,8 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowSplashScreenBackground">@color/mailos_surface</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/mailos_airplane_adaptive</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_plane_animated</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/mailos_teal_dark</item>
+        <item name="android:windowSplashScreenAnimationDuration">450</item>
     </style>
 </resources>
