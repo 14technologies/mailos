@@ -38,6 +38,8 @@ interface CloudflareEnv {
 	APNS_PRIVATE_KEY?: string;
 	/** Origin of a MailOS push relay (mailos-relay); lets this server push without APNS_* keys. */
 	APNS_RELAY_URL?: string;
+	/** Firebase service-account JSON used by the Worker to send FCM HTTP v1 messages. */
+	FCM_SERVICE_ACCOUNT_JSON?: string;
 	/** Spamhaus Data Query Service key; enables ZEN (sending IP) and DBL (domain) checks in spam analysis. */
 	SPAMHAUS_DQS_KEY?: string;
 	/** abuse.ch Auth-Key; enables URLhaus malware-host checks for links in incoming mail. */

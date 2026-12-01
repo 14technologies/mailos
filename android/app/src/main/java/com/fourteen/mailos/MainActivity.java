@@ -185,7 +185,10 @@ public final class MainActivity extends Activity {
                 }
                 if (isSameOrigin(Uri.parse(url))) {
                     syncThemeFromPage(view);
-                    requestNotificationPermissionOnFirstUse();
+                    if (isSignedInMailPage(url)) {
+                        requestNotificationPermissionOnFirstUse();
+                        FcmRegistration.sync(MainActivity.this);
+                    }
                 }
             }
 
@@ -443,6 +446,17 @@ public final class MainActivity extends Activity {
         return origin.getScheme().equalsIgnoreCase(target.getScheme())
                 && origin.getHost().equalsIgnoreCase(target.getHost())
                 && origin.getPort() == target.getPort();
+    }
+
+    /** Ask for notification permission after sign-in, not while someone is still logging in. */
+    private boolean isSignedInMailPage(String url) {
+        Uri page = Uri.parse(url);
+        String path = page.getPath();
+        if (path == null || path.isEmpty() || path.equals("/")) return false;
+        return !path.equals("/login") && !path.startsWith("/login/")
+                && !path.equals("/setup") && !path.startsWith("/setup/")
+                && !path.equals("/reset-password") && !path.startsWith("/reset-password/")
+                && !path.equals("/offline");
     }
 
     private void openExternal(Uri target) {

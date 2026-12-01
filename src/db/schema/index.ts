@@ -772,7 +772,8 @@ export const pushDevices = sqliteTable(
 		apiKeyId: text("api_key_id")
 			.notNull()
 			.references(() => apiKeys.id, { onDelete: "cascade" }),
-		platform: text("platform", { enum: ["apns"] }).notNull(),
+		sessionId: text("session_id").references(() => sessions.id, { onDelete: "cascade" }),
+		platform: text("platform", { enum: ["apns", "fcm"] }).notNull(),
 		token: text("token").notNull(),
 		environment: text("environment", { enum: ["production", "sandbox"] }).notNull().default("production"),
 		topic: text("topic").notNull(),
@@ -788,6 +789,7 @@ export const pushDevices = sqliteTable(
 		uniqueIndex("push_devices_platform_token_user_idx").on(table.platform, table.token, table.userId),
 		index("push_devices_user_idx").on(table.userId),
 		index("push_devices_api_key_idx").on(table.apiKeyId),
+		index("push_devices_session_idx").on(table.sessionId),
 	],
 );
 

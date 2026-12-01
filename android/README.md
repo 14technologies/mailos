@@ -8,11 +8,15 @@ This native Android app opens an existing MailOS server in a first-party WebView
 - Later launches go directly to `/inbox`; MailOS redirects to sign-in when needed.
 - The address is stored in private app preferences. Press Back at the inbox to open the native actions for reloading, changing servers, or closing the app.
 - The native app bar is hidden so the inbox fills the screen. Your teal paper-plane image is used for the launcher and first-run icon.
-- On Android 13 and later, MailOS asks for notification permission the first time the connected inbox opens and creates a private, sound-and-vibration “New mail” channel. Android presents this permission after installation, at first use; users can change it from the app’s system notification settings.
+- On Android 13 and later, MailOS asks for notification permission after sign-in and creates a private, sound-and-vibration “New mail” channel. Users can change it from the app’s system notification settings.
 - Same-server navigation stays in the app. External HTTPS links, `mailto:`, and `tel:` links open in their matching Android apps.
 - File attachments use Android's system file picker.
 
-Use an HTTPS URL for MailOS servers. The Android app rejects plain HTTP. New-mail notifications come from a background check that runs about every 15 minutes (Android's shortest background interval) using the app's own signed-in session; they show the sender, subject and preview and open that email. Instant push would need Firebase Cloud Messaging, which is not configured. Browser push and passkeys depend on Android WebView support; for those capabilities, install the MailOS PWA from Chrome on the same device.
+Use an HTTPS URL for MailOS servers. The Android app rejects plain HTTP. With Firebase Cloud Messaging configured, new-mail alerts arrive through Android's native push service while the app is closed, and tapping an alert opens that email. A 15-minute background check remains as a fallback when FCM is not active. Browser push and passkeys depend on Android WebView support; for those capabilities, install the MailOS PWA from Chrome on the same device.
+
+## Firebase Cloud Messaging
+
+The app's Firebase Android app must use package ID `com.fourteen.mailos`. Add the downloaded `google-services.json` at `app/google-services.json`; it is intentionally git-ignored. The Firebase project needs Cloud Messaging enabled. On the server side, grant the service account the Firebase Cloud Messaging API Admin role and store its JSON as the Cloudflare Worker secret `FCM_SERVICE_ACCOUNT_JSON`. Keep that private key out of source control and chat. Once both Firebase config pieces are in place, rebuild and install the app so it can register its FCM token after sign-in.
 
 ## Build a debug APK
 
@@ -32,7 +36,7 @@ Debug APKs are for testing and sideloading. A Play Store release needs a release
 
 ## Download the built APK
 
-**[Download MailOS for Android 1.0.5](https://github.com/14technologies/mailos/releases/latest)** (GitHub Releases) or [from this folder](releases/MailOS-Android-1.0.5-debug.apk). SHA-256 checksums are in [releases/SHA256SUMS.txt](releases/SHA256SUMS.txt). This debug-signed APK installs by sideloading; it is not a Google Play release.
+The latest published build is on [GitHub Releases](https://github.com/14technologies/mailos/releases/latest). The **1.0.6 APK** is available [from this folder](releases/MailOS-Android-1.0.6-debug.apk). SHA-256 checksums are in [releases/SHA256SUMS.txt](releases/SHA256SUMS.txt). This debug-signed APK installs by sideloading; it is not a Google Play release.
 
 ## Google Play preparation
 

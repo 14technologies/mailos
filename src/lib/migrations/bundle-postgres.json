@@ -332,6 +332,14 @@
       "statements": [
         "ALTER TABLE app_settings ADD COLUMN email_branding text;"
       ]
+    },
+    {
+      "name": "0009_mobile_fcm_push.sql",
+      "statements": [
+        "ALTER TABLE \"push_devices\" ADD COLUMN \"session_id\" text;",
+        "ALTER TABLE \"push_devices\" ADD CONSTRAINT \"push_devices_session_id_sessions_id_fk\" FOREIGN KEY (\"session_id\") REFERENCES \"sessions\"(\"id\") ON DELETE cascade;",
+        "CREATE INDEX \"push_devices_session_idx\" ON \"push_devices\" USING btree (\"session_id\");"
+      ]
     }
   ]
 }

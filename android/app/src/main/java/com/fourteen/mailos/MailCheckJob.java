@@ -86,6 +86,7 @@ public final class MailCheckJob extends JobService {
 
     private void check() throws Exception {
         if (appVisible) return;
+        if (getSharedPreferences("mailos_fcm", MODE_PRIVATE).getBoolean("fcm_push_active", false)) return;
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String origin = prefs.getString(SERVER_KEY, null);
         if (origin == null) return;

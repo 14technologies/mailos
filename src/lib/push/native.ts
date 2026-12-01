@@ -1,6 +1,7 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db";
-import { pushDevices } from "@/db/schema";
+import { apiKeys, pushDevices } from "@/db/schema";
+import { createDeviceKey } from "@/lib/auth/device-keys";
 import { newId } from "@/lib/ids";
 import type { NewMessageNotification } from "@/lib/realtime/types";
 import { encryptPreview, importApnsKey, signApnsJwt } from "./native-crypto";
@@ -22,12 +23,38 @@ function apnsConfig(env: CloudflareEnv): ApnsConfig | null {
 
 /** Whether this server can deliver a push at all: with its own APNs key or through a relay. */
 export function isNativePushConfigured(env: CloudflareEnv): boolean {
-	return apnsConfig(env) !== null || relayBaseUrl(env) !== null;
+	return apnsConfig(env) !== null || relayBaseUrl(env) !== null || fcmConfig(env) !== null;
 }
 
 /** Whether a registration with this token can be delivered: a relay handle needs the relay, an APNs token needs a key. */
 export function canDeliverTo(env: CloudflareEnv, token: string): boolean {
 	return isRelayHandle(token) ? relayBaseUrl(env) !== null : apnsConfig(env) !== null;
+}
+
+type FcmConfig = { projectId: string; clientEmail: string; privateKey: string; tokenUri: string };
+function fcmConfig(env: CloudflareEnv): FcmConfig | null {
+	try {
+		const value = env.FCM_SERVICE_ACCOUNT_JSON?.trim();
+		if (!value) return null;
+		const service = JSON.parse(value) as { project_id?: string; client_email?: string; private_key?: string; token_uri?: string };
+		if (!service.project_id || !service.client_email || !service.private_key) return null;
+		return { projectId: service.project_id, clientEmail: service.client_email, privateKey: service.private_key, tokenUri: service.token_uri || "https://oauth2.googleapis.com/token" };
+	} catch {
+		return null;
+	}
+}
+
+export function isFcmPushConfigured(env: CloudflareEnv): boolean {
+	return fcmConfig(env) !== null;
+}
+
+export async function getFcmDeviceKeyId(env: CloudflareEnv, userId: string, sessionId: string): Promise<string> {
+	const name = `MailOS Android ${sessionId}`;
+	const db = getDb(env);
+	const [existing] = await db.select({ id: apiKeys.id }).from(apiKeys)
+		.where(and(eq(apiKeys.userId, userId), eq(apiKeys.kind, "device"), eq(apiKeys.name, name))).limit(1);
+	if (existing) return existing.id;
+	return (await createDeviceKey(env, userId, name)).id;
 }
 
 /** APNs accepts a provider token for up to an hour; refresh well before. */
@@ -42,8 +69,65 @@ async function providerToken(config: ApnsConfig): Promise<string> {
 	return value;
 }
 
+let cachedFcmToken: { value: string; account: string; expiresAt: number } | null = null;
+function base64Url(bytes: Uint8Array): string {
+	let binary = "";
+	for (const byte of bytes) binary += String.fromCharCode(byte);
+	return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+async function fcmAccessToken(config: FcmConfig): Promise<string> {
+	const now = Math.floor(Date.now() / 1000);
+	if (cachedFcmToken?.account === config.clientEmail && cachedFcmToken.expiresAt > now + 60) return cachedFcmToken.value;
+	const pem = config.privateKey.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+	const binary = atob(pem);
+	const keyBytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+	const key = await crypto.subtle.importKey("pkcs8", keyBytes, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+	const header = base64Url(new TextEncoder().encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+	const claim = base64Url(new TextEncoder().encode(JSON.stringify({ iss: config.clientEmail, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: config.tokenUri, iat: now, exp: now + 3600 })));
+	const unsigned = `${header}.${claim}`;
+	const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned)));
+	const assertion = `${unsigned}.${base64Url(signature)}`;
+	const response = await fetch(config.tokenUri, {
+		method: "POST",
+		headers: { "content-type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }).toString(),
+	});
+	if (!response.ok) throw new Error(`Google OAuth token request failed (${response.status})`);
+	const result = await response.json() as { access_token?: string; expires_in?: number };
+	if (!result.access_token) throw new Error("Google OAuth token response did not include an access token");
+	cachedFcmToken = { value: result.access_token, account: config.clientEmail, expiresAt: now + (result.expires_in ?? 3600) };
+	return result.access_token;
+}
+
+async function sendFcm(config: FcmConfig, device: typeof pushDevices.$inferSelect, message: NewMessageNotification): Promise<"sent" | "gone" | "failed"> {
+	const accessToken = await fcmAccessToken(config);
+	const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(config.projectId)}/messages:send`, {
+		method: "POST",
+		headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+		body: JSON.stringify({ message: {
+			token: device.token,
+			data: {
+				title: device.previews ? (message.fromName || message.from || "New email") : "MailOS",
+				body: device.previews ? (message.subject || "New message") : "New message",
+				url: `${(device.clientRef || "").replace(/\/$/, "")}/inbox/${encodeURIComponent(message.messageId)}`,
+				messageId: message.messageId,
+				mailboxId: message.mailboxId,
+			},
+			android: { priority: "HIGH", ttl: "86400s" },
+		} }),
+	});
+	if (response.ok) return "sent";
+	const body = await response.json().catch(() => ({})) as { error?: { details?: Array<{ errorCode?: string }> } };
+	const codes = body.error?.details?.map((item) => item.errorCode) ?? [];
+	if (codes.includes("UNREGISTERED") || response.status === 404) return "gone";
+	console.warn(`FCM push failed (${response.status})`);
+	return "failed";
+}
+
 export type PushRegistration = {
-	platform: "apns";
+	platform: "apns" | "fcm";
+	sessionId?: string | null;
 	token: string;
 	environment: "production" | "sandbox";
 	topic: string;
@@ -60,15 +144,22 @@ export async function registerPushDevice(env: CloudflareEnv, userId: string, api
 	await getDb(env).delete(pushDevices).where(and(eq(pushDevices.apiKeyId, apiKeyId), ne(pushDevices.token, registration.token)));
 	await getDb(env)
 		.insert(pushDevices)
-		.values({ id: newId("pdev"), userId, apiKeyId, ...registration, createdAt: now, updatedAt: now })
+		.values({ id: newId("pdev"), userId, apiKeyId, sessionId: registration.sessionId ?? null, ...registration, createdAt: now, updatedAt: now })
 		.onConflictDoUpdate({
 			target: [pushDevices.platform, pushDevices.token, pushDevices.userId],
-			set: { apiKeyId, clientRef: registration.clientRef ?? null, environment: registration.environment, topic: registration.topic, publicKey: registration.publicKey, previews: registration.previews, updatedAt: now },
+			set: { apiKeyId, sessionId: registration.sessionId ?? null, clientRef: registration.clientRef ?? null, environment: registration.environment, topic: registration.topic, publicKey: registration.publicKey, previews: registration.previews, updatedAt: now },
 		});
 }
 
 export async function unregisterPushDevice(env: CloudflareEnv, apiKeyId: string): Promise<void> {
 	await getDb(env).delete(pushDevices).where(eq(pushDevices.apiKeyId, apiKeyId));
+}
+
+export async function unregisterFcmDevice(env: CloudflareEnv, userId: string, sessionId: string): Promise<void> {
+	const db = getDb(env);
+	const rows = await db.select({ apiKeyId: pushDevices.apiKeyId }).from(pushDevices)
+		.where(and(eq(pushDevices.userId, userId), eq(pushDevices.sessionId, sessionId), eq(pushDevices.platform, "fcm")));
+	if (rows.length) await db.delete(apiKeys).where(inArray(apiKeys.id, rows.map((row) => row.apiKeyId)));
 }
 
 /** The APNs JSON for one device: encrypted preview, or content-free when previews are off. */
@@ -97,6 +188,7 @@ export async function sendNativePush(env: CloudflareEnv, userIds: string[], mess
 		return;
 	}
 	const config = apnsConfig(env);
+	const firebase = fcmConfig(env);
 	const relay = relayBaseUrl(env);
 	let apnsToken: string | null = null;
 	if (config && devices.some((device) => !isRelayHandle(device.token))) {
@@ -109,6 +201,16 @@ export async function sendNativePush(env: CloudflareEnv, userIds: string[], mess
 	const stale: string[] = [];
 	const results = await Promise.allSettled(
 		devices.map(async (device) => {
+			if (device.platform === "fcm") {
+				if (!firebase) {
+					console.warn("FCM push skipped: FCM_SERVICE_ACCOUNT_JSON is not configured");
+					return;
+				}
+				const result = await sendFcm(firebase, device, message);
+				if (result === "gone") stale.push(device.id);
+				else if (result === "sent") console.info("FCM push sent");
+				return;
+			}
 			const payload = await buildApnsPayload(device, device.clientRef ?? device.userId, message);
 			const collapseId = message.messageId.slice(0, 64);
 			if (isRelayHandle(device.token)) {
