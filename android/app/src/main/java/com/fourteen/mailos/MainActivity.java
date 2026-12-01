@@ -35,7 +35,6 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -263,10 +262,6 @@ public final class MainActivity extends Activity {
         splash.setBackgroundColor(surfaceColor(darkTheme));
         splash.setClickable(true);
 
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_launcher_foreground);
-        logo.setContentDescription("MailOS");
-        splash.addView(logo, new LinearLayout.LayoutParams(dp(84), dp(84)));
 
         ProgressBar spinner = new ProgressBar(this);
         spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(20, 184, 166)));
@@ -291,8 +286,8 @@ public final class MainActivity extends Activity {
 
     private void showSplashError() {
         LinearLayout splash = splashView;
-        if (splash == null || splash.getChildCount() > 2) return;
-        splash.removeViewAt(1);
+        if (splash == null || splash.getChildCount() > 1) return;
+        splash.removeViewAt(0);
         TextView message = new TextView(this);
         message.setText("Can't reach MailOS.\nCheck your internet connection.");
         message.setTextColor(Color.rgb(154, 160, 166));
@@ -318,7 +313,7 @@ public final class MainActivity extends Activity {
             spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(20, 184, 166)));
             LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(26), dp(26));
             spinnerParams.topMargin = dp(28);
-            splash.addView(spinner, 1, spinnerParams);
+            splash.addView(spinner, 0, spinnerParams);
             webView.reload();
         });
     }
@@ -481,13 +476,6 @@ public final class MainActivity extends Activity {
             });
         }
 
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_launcher_foreground);
-        logo.setContentDescription("MailOS paper-plane icon");
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(64), dp(64));
-        logoParams.bottomMargin = dp(16);
-        form.addView(logo, logoParams);
 
         TextView title = new TextView(this);
         title.setText("MailOS");

@@ -5,6 +5,13 @@
 /** The store and license server. Override with the FOURTEEN_LICENSE_SERVER Worker variable. */
 export const FOURTEEN_STORE_URL = "https://14technologies.com";
 
+/**
+ * The store's Ed25519 public key (kid = first 8 hex chars of its SHA-256). Built in so
+ * licences activate with no setup; it is public by design and can only verify replies,
+ * never sign them. A self-run store overrides it with FOURTEEN_LICENSE_PUBLIC_KEY.
+ */
+export const FOURTEEN_STORE_PUBLIC_KEY = "ZkYXlff5EQlWk1TB2UTWIkIKuUkWKGFREzPQaRTNF7U=";
+
 /** Mailboxes (addresses) an installation may have without a license. */
 export const FREE_MAILBOX_LIMIT = 10;
 /** Other Free limits: one domain, 1 GB Drive per person, no AI assistant. */
