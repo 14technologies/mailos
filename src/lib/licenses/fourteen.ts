@@ -6,7 +6,7 @@
 // The reply is trusted only if the signature verifies against FOURTEEN_LICENSE_PUBLIC_KEY
 // and it echoes this request's one-time nonce, site and install id.
 import type { LicenseState, PaymugLicenseAction, PaymugLicenseResponse } from "./types";
-import { FOURTEEN_STORE_URL, MAILOS_PLANS, planForProduct, type MailosPlan } from "./mailos-plans";
+import { FOURTEEN_STORE_PUBLIC_KEY, FOURTEEN_STORE_URL, MAILOS_PLANS, planForProduct, type MailosPlan } from "./mailos-plans";
 
 export type FourteenToken = {
 	license?: number;
@@ -34,8 +34,8 @@ function base64ToBytes(value: string): Uint8Array<ArrayBuffer> {
 
 export function readFourteenConfig(env: CloudflareEnv): FourteenConfig {
 	const vars = env as unknown as Record<string, string | undefined>;
-	const key = vars.FOURTEEN_LICENSE_PUBLIC_KEY?.trim();
-	if (!key) throw new Error("License checks are not configured: set FOURTEEN_LICENSE_PUBLIC_KEY (Store → Settings → Product build settings on 14technologies.com).");
+	// Built-in 14technologies.com key unless the install points at its own store.
+	const key = vars.FOURTEEN_LICENSE_PUBLIC_KEY?.trim() || FOURTEEN_STORE_PUBLIC_KEY;
 	const publicKey = base64ToBytes(key);
 	if (publicKey.length !== 32) throw new Error("FOURTEEN_LICENSE_PUBLIC_KEY is not a valid Ed25519 public key.");
 	return { server: (vars.FOURTEEN_LICENSE_SERVER?.trim() || FOURTEEN_STORE_URL).replace(/\/+$/, ""), publicKey };

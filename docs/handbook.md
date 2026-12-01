@@ -10,7 +10,7 @@ Time needed: about 30 minutes. You need a Cloudflare account that manages your d
 
 - [ ] Your domain (for example `yourcompany.com`) uses **Cloudflare DNS**, on the Cloudflare account you will deploy to.
 - [ ] A **Workers Paid** plan if you want to send mail through Cloudflare (receiving works on the free plan).
-- [ ] If you bought **MailOS Pro or Team**: your order number and licence key from your 14 Technologies order email, and the **licence public key** we sent you (see step 5).
+- [ ] If you bought **MailOS Pro or Team**: your order number and the **licence key** from your 14 Technologies order email. Nothing else is needed for licensing.
 
 ## 2. Create the Cloudflare API token (`CF_TOKEN`)
 
@@ -50,15 +50,13 @@ Send yourself a test email from another address and reply to it.
 
 Skip this step on the free plan.
 
-1. Cloudflare dashboard → **Workers & Pages → mailos → Settings → Variables and Secrets → Add**.
-   - Type: **Text**
-   - Name: **`FOURTEEN_LICENSE_PUBLIC_KEY`**
-   - Value: the licence public key from your 14 Technologies order email (one line, ends with `=`).
-   - Press **Deploy**. (MailOS keeps dashboard variables across updates.)
-2. In MailOS go to **Admin → Update database** if it offers an update, then **Admin → Licenses**.
-3. Paste your licence key, press **Activate**. Team and Pro features (branding, more mailboxes) unlock at once.
+Your licence key arrives by email as soon as your payment is confirmed (card payments at once; bank transfers once we confirm the transfer). It is also under **My Account** on 14technologies.com.
 
-If you see *"License checks are not configured"*, step 1 is missing or was not deployed. If you see *"not a valid Ed25519 public key"*, the value was cut short when pasting.
+1. Open your final address, `https://mail.yourcompany.com`. The licence is registered to the address you activate from.
+2. Go to **Admin → Update database** if MailOS offers an update, then **Admin → Licenses**.
+3. Choose your plan, paste your licence key and press **Activate**. Pro and Team features unlock at once.
+
+MailOS 0.5.6 and later need no extra settings. On an older version that says *"License checks are not configured"*, update first (**Admin → General → Update**).
 
 ## 6. Sign in at `mail.yourcompany.com`
 
@@ -115,9 +113,8 @@ Set up MailOS (https://github.com/14technologies/mailos) for my business on my
 Cloudflare account. My email domain is: yourcompany.com
 
 Ask me, through a secret input, for: my Cloudflare account ID, a deployment API
-token (for Wrangler), a separate runtime token for the CF_TOKEN secret, and my
-MailOS licence public key if I have a Pro or Team plan. Never print, commit, or
-put any token in a command argument or tracked file.
+token (for Wrangler) and a separate runtime token for the CF_TOKEN secret.
+Never print, commit, or put any token in a command argument or tracked file.
 
 1. Read README.md, docs/deployment.md and docs/handbook.md first. Follow them.
 2. Deploy: keep the Worker name exactly "mailos"; create or reuse the D1
@@ -127,8 +124,8 @@ put any token in a command argument or tracked file.
 3. Check that CF_TOKEN has: Zone Read, DNS Edit, Zone Settings Edit, Email
    Routing Rules Edit and Workers Routes Edit on yourcompany.com, plus Account
    Email Sending Edit and Workers Scripts Edit. Tell me exactly what is missing.
-4. Set Worker variables (Text, then deploy): APP_URL = https://mail.yourcompany.com
-   and, if I gave one, FOURTEEN_LICENSE_PUBLIC_KEY = <my licence public key>.
+4. Set the Worker variable APP_URL = https://mail.yourcompany.com (Text, then
+   deploy). Licensing needs no variables.
 5. If yourcompany.com already has a "mail" DNS record, tell me before changing it.
 6. Give me: the workers.dev URL, and a short checklist of what I do in the
    browser: open /setup, connect yourcompany.com, create my admin account,
@@ -143,7 +140,7 @@ asking me first.
 
 | Problem | Fix |
 |---|---|
-| "License checks are not configured" | Add `FOURTEEN_LICENSE_PUBLIC_KEY` (step 5) and press Deploy. |
+| "License checks are not configured" | You are on a version before 0.5.6: **Admin → General → Update**, then activate again. |
 | `mail.` address shows "Not set up" | See the table in step 6. |
 | Mail is not arriving | **Admin → Domains** → open the domain → check the routing status and DNS checks. |
 | Can't send | You need a Workers Paid plan and Email Sending onboarded for the domain (**Compute → Email Service → Email Sending**). |

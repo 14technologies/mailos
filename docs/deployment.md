@@ -213,4 +213,4 @@ When adding a schema change, create a new uniquely named SQL file in `drizzle/mi
 
 ## Branding license
 
-Activate a purchased Pro or Team key from **Admin → Licenses**. MailOS sends the key to Paymug and stores only a one-way hash and the activation state. Apply all D1 migrations before activating a license.
+Activate a purchased Pro or Team key from **Admin → Licenses**. MailOS checks the key with the 14 Technologies store (`https://14technologies.com/wp-json/fourteen/v1/license/…`) and stores only a one-way hash and the activation state. Replies are Ed25519-signed; the store's public key is built into MailOS (`FOURTEEN_STORE_PUBLIC_KEY` in `src/lib/licenses/mailos-plans.ts`), so no variables are needed. A self-run store can override it with `FOURTEEN_LICENSE_PUBLIC_KEY` and `FOURTEEN_LICENSE_SERVER`. Apply all D1 migrations before activating a license.
