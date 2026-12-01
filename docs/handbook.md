@@ -106,6 +106,39 @@ On the phone: swipe a message right to mark read/unread, left to archive, pull d
 
 **Admin → General → Update** when a new version is available, then **Admin → Update database** if prompted. Your data and dashboard variables are kept.
 
+## Let an AI agent do it (optional)
+
+If you use an AI coding agent with terminal access (for example Claude Code), it can do steps 2–5 for you. Replace `yourcompany.com`, paste the prompt, and give it your tokens only when it asks through its secret input. You still finish in the browser: `/setup`, your admin account and licence activation.
+
+```text
+Set up MailOS (https://github.com/14technologies/mailos) for my business on my
+Cloudflare account. My email domain is: yourcompany.com
+
+Ask me, through a secret input, for: my Cloudflare account ID, a deployment API
+token (for Wrangler), a separate runtime token for the CF_TOKEN secret, and my
+MailOS licence public key if I have a Pro or Team plan. Never print, commit, or
+put any token in a command argument or tracked file.
+
+1. Read README.md, docs/deployment.md and docs/handbook.md first. Follow them.
+2. Deploy: keep the Worker name exactly "mailos"; create or reuse the D1
+   database, R2 bucket and queues listed in docs/deployment.md; install
+   dependencies and run npm run deploy. Store CF_TOKEN as a Worker secret.
+   Do not run remote D1 migrations by hand; MailOS /setup does that.
+3. Check that CF_TOKEN has: Zone Read, DNS Edit, Zone Settings Edit, Email
+   Routing Rules Edit and Workers Routes Edit on yourcompany.com, plus Account
+   Email Sending Edit and Workers Scripts Edit. Tell me exactly what is missing.
+4. Set Worker variables (Text, then deploy): APP_URL = https://mail.yourcompany.com
+   and, if I gave one, FOURTEEN_LICENSE_PUBLIC_KEY = <my licence public key>.
+5. If yourcompany.com already has a "mail" DNS record, tell me before changing it.
+6. Give me: the workers.dev URL, and a short checklist of what I do in the
+   browser: open /setup, connect yourcompany.com, create my admin account,
+   confirm Admin -> Domains -> Sign-in address shows Ready, then activate my
+   licence under Admin -> Licenses from https://mail.yourcompany.com.
+
+Do not delete DNS records, email routes or Workers you did not create without
+asking me first.
+```
+
 ## Troubleshooting
 
 | Problem | Fix |
