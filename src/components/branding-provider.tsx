@@ -55,25 +55,15 @@ export function BrandIcon({ width = 32, height = 32, alt = "", className = "" }:
 	if (branding.hasCustomIcon) {
 		return <img src={branding.iconUrl} width={width} height={height} alt={alt} className={`block shrink-0 object-contain ${className}`} />;
 	}
+	// Default MailOS icon: the same tile as the app icon (teal, white folded plane).
 	return (
-		<span
-			role={alt ? "img" : undefined}
-			aria-label={alt || undefined}
+		<img
+			src="/icon-192.png"
+			width={width}
+			height={height}
+			alt={alt}
 			aria-hidden={alt ? undefined : true}
-			className={`block shrink-0 text-blue-600 ${className}`}
-			style={{
-				width,
-				height,
-				backgroundColor: "currentColor",
-				maskImage: "url('/mailos-plane-mask.png')",
-				maskPosition: "center",
-				maskRepeat: "no-repeat",
-				maskSize: "contain",
-				WebkitMaskImage: "url('/mailos-plane-mask.png')",
-				WebkitMaskPosition: "center",
-				WebkitMaskRepeat: "no-repeat",
-				WebkitMaskSize: "contain",
-			}}
+			className={`block shrink-0 rounded-[22%] object-cover ${className}`}
 		/>
 	);
 }
