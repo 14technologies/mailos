@@ -60,6 +60,8 @@ public final class MainActivity extends Activity {
     private ProgressBar progressBar;
     private FrameLayout pageView;
     private LinearLayout splashView;
+    /** True once MailOS has painted; the system launch screen covers the time before that. */
+    private boolean pageShown;
     private String serverOrigin;
     private ValueCallback<Uri[]> fileChooserCallback;
     private OnBackInvokedCallback backInvokedCallback;
@@ -163,7 +165,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                if (splashView == null) {
+                if (pageShown) {
                     progressBar.setAlpha(1f);
                     progressBar.setVisibility(View.VISIBLE);
                 }
@@ -193,7 +195,14 @@ public final class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 // The app's own reconnecting screen handles later drops; this covers the very first
                 // launch before it has been stored.
-                if (request.isForMainFrame() && splashView != null) showSplashError();
+                if (!request.isForMainFrame() || pageShown) return;
+                // Only an offline first launch gets a screen of its own, with a retry button.
+                if (splashView == null) {
+                    splashView = buildSplash();
+                    page.addView(splashView, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                showSplashError();
             }
 
             // If Android stops the web engine to free memory, rebuild the screen instead of crashing.
@@ -236,9 +245,9 @@ public final class MainActivity extends Activity {
         progressBar.setVisibility(View.GONE);
         page.addView(progressBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
 
-        splashView = buildSplash();
-        page.addView(splashView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // No loading screen of our own: Android's launch screen (animated plane) shows until the
+        // first frame, then MailOS appears directly.
+        pageShown = false;
 
         setContentView(page);
         applySystemBarTheme(darkTheme);
@@ -246,7 +255,7 @@ public final class MainActivity extends Activity {
         webView.loadUrl(url);
     }
 
-    /** Branded launch screen shown until MailOS paints its first frame. */
+    /** Shown only when the first launch cannot reach MailOS (offline), with a retry button. */
     private LinearLayout buildSplash() {
         LinearLayout splash = new LinearLayout(this);
         splash.setOrientation(LinearLayout.VERTICAL);
@@ -255,12 +264,9 @@ public final class MainActivity extends Activity {
         splash.setClickable(true);
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.mailos_airplane);
+        logo.setImageResource(R.drawable.ic_launcher_foreground);
         logo.setContentDescription("MailOS");
         splash.addView(logo, new LinearLayout.LayoutParams(dp(84), dp(84)));
-        logo.setScaleX(0.92f);
-        logo.setScaleY(0.92f);
-        logo.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(new DecelerateInterpolator()).start();
 
         ProgressBar spinner = new ProgressBar(this);
         spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(20, 184, 166)));
@@ -271,10 +277,12 @@ public final class MainActivity extends Activity {
     }
 
     private void revealPage() {
+        pageShown = true;
         LinearLayout splash = splashView;
         if (splash == null) return;
         splashView = null;
-        splash.animate().alpha(0f).setDuration(220).setInterpolator(new DecelerateInterpolator())
+        // Short fade only; Android scales or skips it when the user turns animations off.
+        splash.animate().alpha(0f).setDuration(120).setInterpolator(new DecelerateInterpolator())
                 .withEndAction(() -> {
                     ViewGroup parent = (ViewGroup) splash.getParent();
                     if (parent != null) parent.removeView(splash);
@@ -474,7 +482,7 @@ public final class MainActivity extends Activity {
         }
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.mailos_airplane);
+        logo.setImageResource(R.drawable.ic_launcher_foreground);
         logo.setContentDescription("MailOS paper-plane icon");
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(64), dp(64));

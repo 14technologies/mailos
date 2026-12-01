@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch animation: the plane glides in from the lower left and settles, 450 ms. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:ordering="together"
+    android:interpolator="@android:interpolator/decelerate_cubic">
+    <objectAnimator
+        android:propertyName="translateX"
+        android:duration="450"
+        android:valueFrom="-22"
+        android:valueTo="0"
+        android:valueType="floatType" />
+    <objectAnimator
+        android:propertyName="translateY"
+        android:duration="450"
+        android:valueFrom="18"
+        android:valueTo="0"
+        android:valueType="floatType" />
+    <objectAnimator
+        android:propertyName="scaleX"
+        android:duration="450"
+        android:valueFrom="0.7"
+        android:valueTo="1"
+        android:valueType="floatType" />
+    <objectAnimator
+        android:propertyName="scaleY"
+        android:duration="450"
+        android:valueFrom="0.7"
+        android:valueTo="1"
+        android:valueType="floatType" />
+</set>

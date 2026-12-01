@@ -168,7 +168,7 @@ export function EmailBrandingEditor() {
 								</label>
 								<label className="flex cursor-pointer items-start gap-3 text-sm text-neutral-700">
 									<input type="checkbox" checked={settings.applyToOutbound} onChange={(event) => setSettings({ ...settings, applyToOutbound: event.target.checked })} className="mt-0.5 h-4 w-4 accent-teal-700" />
-									<span><span className="font-medium">Outbound messages</span><span className="mt-1 block text-xs text-neutral-500">Wrap mail sent from the composer with this layout.</span></span>
+									<span><span className="font-medium">Outbound messages</span><span className="mt-1 block text-xs text-neutral-500">Wrap mail sent from the composer with your own layout. The starter MailOS layout and logo are never added to people’s mail; edit the template and upload your logo first.</span></span>
 								</label>
 							</fieldset>
 						</div>

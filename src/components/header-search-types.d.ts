@@ -10,4 +10,6 @@ export type HeaderSearchProps = {
 	inputProps?: Record<string, string>;
 	// On phones, park the collapsed search icon at the right end of the header.
 	mobileEnd?: boolean;
+	// On phones, show the field inline at all times (no icon toggle); the header provides the pill.
+	mobileBar?: boolean;
 };
