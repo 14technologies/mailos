@@ -757,11 +757,6 @@ html.dark[data-accent="custom"] {
 	50% { opacity: 0.58; }
 }
 
-@keyframes mailos-action-response {
-	0% { scale: 0.95; }
-	60% { scale: 1.01; }
-	100% { scale: 1; }
-}
 
 @media (prefers-reduced-motion: no-preference) {
 	html {
@@ -783,23 +778,11 @@ html.dark[data-accent="custom"] {
 	/* Rows and buttons do not fade in on scroll or lift on hover: a mail list should read as
 	   steady and dense (Gmail), and those effects made long inboxes feel slow. */
 
-	/* Keep hover, focus, and pressed feedback consistent across native controls,
-	   Radix controls, and links without using transition: all. */
+	/* Hover colours ease slightly on desktop; taps get no movement at all (see below). */
 	:where(button:not(:disabled), a[href], [role="button"]:not([aria-disabled="true"]), [role="menuitem"], [role="option"], [role="tab"]) {
-		-webkit-tap-highlight-color: transparent;
-		transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
+		transition-property: color, background-color, border-color;
 		transition-duration: var(--motion-duration-fast);
 		transition-timing-function: var(--motion-ease-standard);
-	}
-
-	button:not(:disabled):active,
-	[role="button"]:not([aria-disabled="true"]):active {
-		scale: 0.96;
-	}
-
-	.mailos-action-feedback {
-		animation: mailos-action-response 420ms var(--motion-ease-emphasized) both;
-		transform-origin: center;
 	}
 
 	button[aria-busy="true"] {
@@ -851,7 +834,6 @@ html.dark[data-accent="custom"] {
 
 	#main-content > *,
 	#main-content .mailos-message-row,
-	.mailos-action-feedback,
 	button[aria-busy="true"],
 	[data-radix-popper-content-wrapper] > *,
 	[role="menu"][data-state="open"],
@@ -863,10 +845,6 @@ html.dark[data-accent="custom"] {
 		transition: none !important;
 	}
 
-	button:not(:disabled):active,
-	[role="button"]:not([aria-disabled="true"]):active {
-		scale: 1;
-	}
 }
 
 /* MailOS motion, part 2: phone-first polish. Transform and opacity only, every animation
@@ -944,7 +922,6 @@ html.dark[data-accent="custom"] {
 		transition: transform 160ms var(--motion-ease-standard), box-shadow 160ms var(--motion-ease-standard);
 	}
 	.mailos-compose-fab:active {
-		transform: scale(0.92);
 		box-shadow: 0 4px 10px -8px color-mix(in srgb, var(--color-blue-600) 75%, transparent);
 	}
 }
@@ -1171,4 +1148,14 @@ article.mailos-chat-backdrop {
 }
 .mailos-chat-bar {
 	margin-top: auto;
+}
+
+/* Taps, Gmail-style: an instant tint while the finger is down, no scaling or bouncing. */
+* { -webkit-tap-highlight-color: transparent; }
+@media (hover: none) {
+	.mailos-message-row:active,
+	:where(button:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="menuitem"]):active {
+		background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+		transition: none;
+	}
 }
