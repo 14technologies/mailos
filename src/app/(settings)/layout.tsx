@@ -37,7 +37,7 @@ export default function DashboardLayout({
                   </SidebarAside>
                   <div className="flex min-h-0 min-w-0 flex-col">
                     <header className="flex h-16 w-full shrink-0 items-center gap-4 pr-4 text-sm">
-                      <MobileMenuButton className="ml-2" />
+                      <MobileMenuButton className="ml-1" />
                       <MailSearchInput />
                       {/* <Link
                     href="/settings/account"
