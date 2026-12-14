@@ -5,6 +5,7 @@ import { ROW_GRID, StatusBadge, StatusRow } from "./status-row";
 import CloudflareReceivingConfig from "./CloudflareReceivingConfig";
 import ReceivingSetupSection from "./ReceivingSetupSection";
 import SendingSetupSection from "./SendingSetupSection";
+import SenderLogoSection from "./SenderLogoSection";
 import TrackingHostSection from "./TrackingHostSection";
 import WebmailSection from "./WebmailSection";
 import type { DnsAuthRecord, DomainDnsDetailsProps } from "./types";
@@ -118,6 +119,7 @@ export default function DomainDnsDetails({
 				cloudflareOk={!!sendingOk && audit?.dkim.status === "ok"}
 			/>
 			<WebmailSection domain={domain} />
+			{domain.sendingProvider !== "none" && <SenderLogoSection domain={domain} />}
 			{domain.sendingProvider !== "none" && <TrackingHostSection domain={domain} />}
 		</div>
 	);

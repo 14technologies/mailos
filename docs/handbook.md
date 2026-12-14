@@ -88,6 +88,16 @@ If it says **Not set up**:
 
 MailOS never adds its own footer or logo to mail you send.
 
+### Your logo in recipients' inboxes (BIMI)
+
+**Admin → Domains → your domain → Sender logo.** Inboxes that support BIMI show this logo next to your mail, in place of the grey initial.
+1. **Upload your logo as an SVG.** MailOS converts it to the strict format inboxes require: SVG Tiny PS, square, with no scripts or outside links, under 32 KB. If a file can't be converted, the page says what to change, such as removing an embedded photo or a filter.
+2. **Email policy (DMARC).** Logos only show for domains that quarantine or reject mail failing SPF and DKIM. Before you tap **Turn on enforcement**, make sure every service that sends as your domain (newsletters, invoicing, your website's contact form) is set up with SPF or DKIM, or that mail will go to spam.
+3. **BIMI record.** When Cloudflare manages your DNS, MailOS publishes `default._bimi.yourcompany.com` for you. Otherwise, copy the record shown and add it at your DNS provider.
+4. **Mark certificate (optional).** Yahoo Mail shows the logo with steps 1–3. Gmail and Apple Mail also need a Verified Mark Certificate (VMC, needs a registered trademark) or a Common Mark Certificate (CMC, needs the logo in public use for 12 months). Both are bought from a certificate authority such as DigiCert or Sectigo. Upload the `.pem` file they send, and MailOS adds it to the record.
+
+The logo and certificate are served from `https://mail.yourcompany.com/bimi/yourcompany.com.svg` and `.pem`, so MailOS must be reached over HTTPS. Inboxes cache logos, so a change can take a day or more to show.
+
 ## 9. Phones
 
 - **Android**: install the MailOS app (APK from the releases page), enter `https://mail.yourcompany.com` once, then sign in.
