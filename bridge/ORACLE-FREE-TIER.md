@@ -1,7 +1,8 @@
 # Run the MailOS bridge on Oracle Cloud (free)
 
-The MailOS bridge lets mail apps (the Gmail app on Android, Thunderbird, Outlook for Windows,
-Apple Mail) sign in to MailOS mailboxes over **POP3** (receive) and **SMTP** (send). MailOS itself
+The MailOS bridge lets mail apps (the Gmail app on iPhone and Android, the Outlook apps, Apple Mail,
+Thunderbird) sign in to MailOS mailboxes over **IMAP** (two-way sync), **POP3** (receive) and
+**SMTP** (send). MailOS itself
 runs on Cloudflare, which cannot accept mail-app connections, so the bridge needs a small always-on
 server. Oracle Cloud's **Always Free** tier runs it at no cost.
 
@@ -12,16 +13,19 @@ Cloudflare DNS. Nothing needs a paid plugin.
 
 | App | Works | How |
 |---|---|---|
-| Gmail app on **Android** | ✅ | Add account → Other → Personal (**POP3**) |
-| Thunderbird (Windows/Mac/Linux) | ✅ | Manual setup → POP3 |
-| Outlook for Windows (classic and new) | ✅ | Add account → Advanced → POP |
-| Apple Mail (iPhone, iPad, Mac) | ✅ | Add account → Other → **POP** |
+| Gmail app on **iPhone** | ✅ | Add account → **Other (IMAP)** |
+| Gmail app on **Android** | ✅ | Add account → Other → **Personal (IMAP)** |
+| Outlook **mobile** app (iPhone, Android) | ✅ | Add account → **IMAP** (advanced settings) |
+| Apple Mail (iPhone, iPad, Mac) | ✅ | Add account → Other → **IMAP** |
+| Thunderbird (Windows/Mac/Linux) | ✅ | Manual setup → IMAP |
+| Outlook for Windows (classic and new) | ✅ | Add account → Advanced → IMAP |
 | Gmail on the **web** | Send only | Google ended "Check mail from other accounts" (POP fetching) in 2026; "Send mail as" still works with the SMTP settings |
-| Gmail app on **iPhone**, Outlook **mobile** app | ❌ for now | These need IMAP, which the bridge does not offer yet |
 
-POP3 downloads the Inbox. Folders and read status do not sync back; deleting a message in the app
-moves it to MailOS Trash. The MailOS phone app (install from the browser, or the Android APK) is
-still the full experience.
+With **IMAP**, folders (Inbox, Drafts, Sent, Archive, Spam, Trash and your own), read and flagged status,
+moves and deletes sync both ways, and new mail shows up within about 20 seconds. Deleting moves to
+MailOS Trash. **POP3** is still there for apps that prefer it; it only downloads the Inbox. The MailOS
+phone app (install from the browser, or the Android APK) is still the full experience (scheduling,
+AI drafts, shared mailboxes and so on).
 
 ## Part 1: you, in the Oracle Cloud console (about 15 minutes)
 
@@ -36,7 +40,7 @@ Do these yourself in your browser; never share your Oracle password or paste it 
 2. **Note the public IP** shown on the instance page.
 3. **Open the ports:** Networking → Virtual cloud networks → your VCN → Security → **Security Lists** →
    Default Security List → **Add Ingress Rules**: Source CIDR `0.0.0.0/0`, IP protocol TCP, destination
-   ports **80, 110, 465, 587, 995** (one rule with `80,110,465,587,995` is fine). Port 22 (SSH) is open
+   ports **80, 110, 143, 465, 587, 993, 995** (one rule with `80,110,143,465,587,993,995` is fine). Port 22 (SSH) is open
    already.
 4. **Optional but recommended:** Oracle may reclaim Always Free VMs that stay almost idle for a week.
    Upgrading the account to **Pay As You Go** stops that; you still pay nothing while you stay within
@@ -60,7 +64,7 @@ sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapf
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 # Oracle's Ubuntu images block everything except SSH in iptables: open the bridge ports
-for p in 80 110 465 587 995; do sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport $p -j ACCEPT; done
+for p in 80 110 143 465 587 993 995; do sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport $p -j ACCEPT; done
 sudo netfilter-persistent save
 
 # Docker (official install script)
@@ -88,11 +92,17 @@ docker compose up -d --build bridge
 
 5. **Check it:**
    - On the server: `docker compose ps` shows the bridge running; `docker compose logs --tail 50 bridge` has no errors.
-   - From anywhere: `openssl s_client -connect connect.yourcompany.com:995 -quiet` prints `+OK MailOS POP3 ready`,
+   - From anywhere: `openssl s_client -connect connect.yourcompany.com:993 -quiet` prints `* OK [CAPABILITY ...] MailOS IMAP ready`,
+     `openssl s_client -connect connect.yourcompany.com:995 -quiet` prints `+OK MailOS POP3 ready`,
      and `openssl s_client -connect connect.yourcompany.com:465 -quiet` prints a `220` greeting.
    - Restart the VM once (`sudo reboot`) and check the bridge comes back by itself.
 
 **Updating later:** `cd ~/mailos && git pull && cd bridge && docker compose up -d --build bridge`
+
+**Already running a bridge from before IMAP?** Add ports **143 and 993** to the Security List (Part 1,
+step 3) and to iptables (`for p in 143 993; do sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport $p -j ACCEPT; done && sudo netfilter-persistent save`), then update as above.
+The bridge keeps IMAP message numbers in the `bridge-data` Docker volume; do not delete it, or mail
+apps will download every folder again.
 
 ## Part 3: each person, in their mail app
 
@@ -102,18 +112,22 @@ docker compose up -d --build bridge
 
 | Setting | Value |
 |---|---|
-| Account type | **POP3** |
-| Incoming server | `connect.yourcompany.com`, port **995**, **SSL/TLS** |
+| Account type | **IMAP** (or POP3 if you only want to download the Inbox) |
+| Incoming server | `connect.yourcompany.com`, IMAP port **993** **SSL/TLS** (POP3: port **995** SSL/TLS) |
 | Outgoing server | `connect.yourcompany.com`, port **465**, **SSL/TLS** (or 587 with STARTTLS) |
 | Username | the full email address, e.g. `you@yourcompany.com` |
 | Password | the app password from step 1 |
 
-**Gmail app on Android:** Settings → Add account → **Other** → enter the address → **Personal (POP3)** →
+**Gmail app on iPhone:** Settings → Add account → **Other (IMAP)** → enter the address and app password →
+the incoming and outgoing settings above.
+**Gmail app on Android:** Settings → Add account → **Other** → enter the address → **Personal (IMAP)** →
 app password → the incoming and outgoing settings above.
+**Outlook mobile app:** Add account → enter the address → **IMAP** (choose it under advanced/other
+account types) → the settings above.
 
 ## Security notes
 
 - Only people with a valid MailOS app password can sign in, and they can only send as addresses their
   MailOS account owns: the bridge is not an open relay.
-- With TLS configured, plain ports (110, 587) require STARTTLS before any password is sent.
+- With TLS configured, plain ports (143, 110, 587) require STARTTLS before any password is sent.
 - Keep SSH key-only (Oracle's default) and let unattended-upgrades install security updates.
