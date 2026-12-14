@@ -247,7 +247,7 @@ public final class MainActivity extends Activity {
         progressBar.setVisibility(View.GONE);
         page.addView(progressBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
 
-        // No loading screen of our own: Android's launch screen (animated plane) shows until the
+        // No loading screen of our own: Android's launch screen (animated MailOS mark) shows until the
         // first frame, then MailOS appears directly.
         pageShown = false;
 

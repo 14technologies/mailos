@@ -1,4 +1,5 @@
 import { withDatabase } from "./src/db/with-database";
+import { loadStoredCloudflareToken, withStoredCloudflareToken } from "./src/lib/setup/stored-cloudflare-token";
 import { withStorage } from "./src/lib/storage";
 import vinextHandler from "vinext/server/fetch-handler";
 import {
@@ -32,9 +33,16 @@ import { runFollowUpReminders } from "./src/lib/follow-ups/service";
 import { runCalendarReminders } from "./src/lib/calendar/reminders";
 export { RealtimeHub } from "./src/lib/realtime/hub";
 
+/** Storage, database and a Cloudflare token saved from the setup screen (see stored-cloudflare-token.ts). */
+async function withAppCredentials(rawEnv: CloudflareEnv): Promise<CloudflareEnv> {
+	const env = withDatabase(withStorage(rawEnv));
+	await loadStoredCloudflareToken(env);
+	return withStoredCloudflareToken(env);
+}
+
 export default {
 	async fetch(request: Request, rawEnv: CloudflareEnv, ctx: ExecutionContext) {
-		const env = withDatabase(withStorage(rawEnv));
+		const env = await withAppCredentials(rawEnv);
 		const url = new URL(request.url);
 		if (url.pathname === "/api/realtime") {
 			if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
@@ -59,7 +67,7 @@ export default {
 	},
 
 	async email(message: ForwardableEmailMessage, rawEnv: CloudflareEnv, ctx: ExecutionContext) {
-		const env = withDatabase(withStorage(rawEnv));
+		const env = await withAppCredentials(rawEnv);
 		try {
 			if (message.rawSize > 25 * 1024 * 1024) {
 				message.setReject("Message rejected: raw email exceeds the 25 MiB receiving limit. Send a download link instead.");
@@ -112,7 +120,7 @@ export default {
 	},
 
 	async queue(batch: MessageBatch, rawEnv: CloudflareEnv): Promise<void> {
-		const env = withDatabase(withStorage(rawEnv));
+		const env = await withAppCredentials(rawEnv);
 		for (const msg of batch.messages) {
 			try {
 				if (isInboundQueueMessage(msg.body)) {
@@ -142,7 +150,7 @@ export default {
 	},
 
 	async scheduled(controller: ScheduledController, rawEnv: CloudflareEnv, ctx: ExecutionContext) {
-		const env = withDatabase(withStorage(rawEnv));
+		const env = await withAppCredentials(rawEnv);
 		if (controller.cron === "0 2 * * *") ctx.waitUntil(runScheduledDatabaseBackup(env, new Date(controller.scheduledTime)));
 		ctx.waitUntil(runAgentMaintenance(env));
 		ctx.waitUntil(runTrashRetention(env, new Date(controller.scheduledTime)));

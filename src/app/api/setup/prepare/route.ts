@@ -3,6 +3,7 @@ import { hasAdminAccount } from "@/lib/auth/setup";
 import { getEnv } from "@/lib/cloudflare";
 import { getSetupRequirementChecks } from "@/lib/setup/configuration";
 import { migrateCleanDatabase } from "@/lib/setup/migration";
+import { loadStoredCloudflareToken } from "@/lib/setup/stored-cloudflare-token";
 
 export async function POST() {
 	const env = getEnv();

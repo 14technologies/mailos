@@ -504,15 +504,12 @@ button {
 .dark .hover\:bg-\[\#f2f6fc\]:hover,
 .dark .bg-\[\#f2f6fc\] { background-color: #21262a; }
 .dark .hover\:bg-\[\#e6ecf6\]:hover { background-color: #2a3035; }
-/* Gmail-style phone header: one rounded bar holding menu, search and avatar. */
+/* Phone header: one rounded bar holding menu, search and avatar. */
 @media (max-width: 767px) {
-	.mailos-mobile-searchbar { background-color: #eaf1fb; }
+	.mailos-mobile-searchbar { background-color: #eef1f3; }
 	.dark .mailos-mobile-searchbar { background-color: #383a3e; }
 	.mailos-mobile-searchbar form[role="search"] { background-color: transparent !important; }
 }
-/* Gmail-style tonal container (Compose button, active bottom tab) */
-.dark .bg-\[\#c2e7ff\] { background-color: #004a77; }
-.dark .text-\[\#001d35\] { color: #c2e7ff; }
 /* Soft shadows turn dark */
 .dark .shadow-neutral-200, .dark .shadow-neutral-300 { --tw-shadow-color: rgb(0 0 0 / 0.6); }
 /* HTML emails assume a white background: keep them on light "paper" inside the dark theme */

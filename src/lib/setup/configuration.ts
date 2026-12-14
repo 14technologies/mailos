@@ -34,7 +34,7 @@ export function getSetupRequirementChecks(env: CloudflareEnv): SetupRequirementC
 		{
 			key: "Cloudflare API credentials",
 			configured: hasApiToken || hasGlobalKey,
-			message: "Set CF_TOKEN, or set both CF_API_KEY and CF_EMAIL.",
+			message: "Connect your Cloudflare account below. (Advanced: a CF_TOKEN Worker secret also works.)",
 		},
 		{
 			key: database.driver === "d1" ? "D1 database" : "Database",

@@ -14,6 +14,7 @@ import {
   KeyRound,
   Bot,
   ShieldCheck,
+  Link2,
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "./language-provider";
@@ -57,6 +58,7 @@ const sections: { id?: string; labelKey?: TranslationKey; links: AdminNavLink[] 
     id: "Administration",
     labelKey: "admin.nav.administration",
     links: [
+      { href: "/connections", labelKey: "admin.nav.connections", icon: Link2, permission: "primary" },
       { href: "/api-keys", labelKey: "admin.nav.apiKeys", icon: KeyRound, permission: "primary" },
       { href: "/general", labelKey: "admin.nav.general", icon: Settings, permission: "primary" },
       { href: "/agent", labelKey: "admin.nav.agent", icon: Bot, permission: "primary" },

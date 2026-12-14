@@ -4,21 +4,21 @@
 	var BOXES = ['info@yourcompany.com', 'sales@yourcompany.com', 'support@yourcompany.com'];
 	var SEED = {
 		'info@yourcompany.com': [
-			{ from: 'Ayesha Khan', subj: 'New website and email for our clinic', body: 'Hi team,\n\nWe are opening a second branch next month and need professional email for 8 doctors and the front desk.\n\nCan you help us set up MailOS?\n\nThanks,\nAyesha', time: '9:41', unread: true, folder: 'inbox' },
-			{ from: 'Bank Alfalah', subj: 'Payment received: Rs 49,999', body: 'Dear customer,\n\nWe have received your payment of Rs 49,999 for invoice #1042.\n\nThis is an automated message.', time: '9:12', folder: 'inbox' },
-			{ from: 'Hamza Ali', subj: 'Meeting at 3pm today?', body: 'Hi,\n\nAre we still on for 3pm? I will bring the signed agreement.\n\nHamza', time: '8:55', unread: true, folder: 'inbox', star: true },
-			{ from: 'Google Workspace', subj: 'Your invoice: $84 for 12 users', body: 'This month: 12 users × $7 = $84.\n\nWith MailOS you would pay for the plan, not for every inbox.', time: 'Mon', folder: 'inbox' },
-			{ from: 'You', to: 'Sara Ahmed', subj: 'Welcome to 14 Technologies', body: 'Hi Sara,\n\nWelcome aboard! Your new address sara@yourcompany.com is ready.', time: 'Mon', folder: 'sent', self: true },
+			{ from: 'Olivia Bennett', subj: 'New website and email for our clinic', body: 'Hi team,\n\nWe are opening a second branch next month and need professional email for 8 doctors and the front desk.\n\nCan you help us set up MailOS?\n\nThanks,\nOlivia', time: '9:41', unread: true, folder: 'inbox' },
+			{ from: 'Northwind Bank', subj: 'Payment received: $1,250.00', body: 'Dear customer,\n\nWe have received your payment of $1,250.00 for invoice #1042.\n\nThis is an automated message.', time: '9:12', folder: 'inbox' },
+			{ from: 'Daniel Park', subj: 'Meeting at 3pm today?', body: 'Hi,\n\nAre we still on for 3pm? I will bring the signed agreement.\n\nDaniel', time: '8:55', unread: true, folder: 'inbox', star: true },
+			{ from: 'Accounts team', subj: 'Q3 budget review: notes attached', body: 'Hi all,\n\nThe notes from the Q3 budget review are attached. Please add your comments by Friday.', time: 'Mon', folder: 'inbox' },
+			{ from: 'You', to: 'Sofia Martins', subj: 'Welcome to the team', body: 'Hi Sofia,\n\nWelcome aboard! Your new address sofia@yourcompany.com is ready.', time: 'Mon', folder: 'sent', self: true },
 		],
 		'sales@yourcompany.com': [
-			{ from: 'Bilal Traders', subj: 'Order of 200 units: quotation please', body: 'Assalam o Alaikum,\n\nPlease send a quotation for 200 units with delivery to Lahore.\n\nBilal', time: '10:20', unread: true, folder: 'inbox' },
-			{ from: 'Zara Malik', subj: 'Re: Annual plan discount', body: 'Thanks! The 50% offer works for us. Please send the invoice.', time: '9:03', folder: 'inbox', star: true },
+			{ from: 'Atlas Supplies', subj: 'Order of 200 units: quotation please', body: 'Hello,\n\nPlease send a quotation for 200 units with delivery to our Rotterdam warehouse.\n\nMarco', time: '10:20', unread: true, folder: 'inbox' },
+			{ from: 'Emma Laurent', subj: 'Re: Annual plan discount', body: 'Thanks! The 50% offer works for us. Please send the invoice.', time: '9:03', folder: 'inbox', star: true },
 		],
 		'support@yourcompany.com': [
-			{ from: 'Usman Riaz', subj: 'Cannot log in on my phone', body: 'Hi support,\n\nI installed the app on my iPhone but notifications are not showing.\n\nUsman', time: '11:02', unread: true, folder: 'inbox' },
+			{ from: 'Liam Carter', subj: 'Cannot log in on my phone', body: 'Hi support,\n\nI installed the app on my iPhone but notifications are not showing.\n\nLiam', time: '11:02', unread: true, folder: 'inbox' },
 		],
 	};
-	var DRAFT = 'Hi Ayesha,\n\nThank you for your time today. Please find our quotation for the website, booking system and business email for your team.\n\nWe can start next Monday.\n\nBest regards,\nSales team';
+	var DRAFT = 'Hi Olivia,\n\nThank you for your time today. Please find our quotation for the website, booking system and business email for your team.\n\nWe can start next Monday.\n\nBest regards,\nSales team';
 	var TICK = '<svg class="mx-tick" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 	var STAR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg>';
 	var BACK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18 9 12l6-6"/></svg>';
@@ -118,7 +118,7 @@
 			send.disabled = true; send.innerHTML = '<span class="mx-spin"></span>';
 			setTimeout(function () {
 				send.innerHTML = TICK;
-				data[box].unshift({ from: 'You', to: 'Ayesha Khan', subj: q('[data-mx-subj]').textContent, body: DRAFT, time: 'Now', folder: 'sent', self: true });
+				data[box].unshift({ from: 'You', to: 'Olivia Bennett', subj: q('[data-mx-subj]').textContent, body: DRAFT, time: 'Now', folder: 'sent', self: true });
 				setTimeout(function () { closeComposer(); say('Sent ✓'); render(); }, 650);
 			}, 500);
 		});
@@ -136,9 +136,9 @@
 		function arrive() {
 			if (arrived) return; arrived = true;
 			setTimeout(function () {
-				data['info@yourcompany.com'].unshift({ from: 'Fatima Noor', subj: 'Can we start this week?', body: 'Hi,\n\nWe loved the demo. Can your team set up MailOS for our 25 staff this week?\n\nFatima', time: 'Now', unread: true, folder: 'inbox' });
+				data['info@yourcompany.com'].unshift({ from: 'Grace Okafor', subj: 'Can we start this week?', body: 'Hi,\n\nWe loved the demo. Can your team set up MailOS for our 25 staff this week?\n\nGrace', time: 'Now', unread: true, folder: 'inbox' });
 				if (box === 'info@yourcompany.com') render();
-				say('New email from Fatima Noor');
+				say('New email from Grace Okafor');
 			}, 3500);
 		}
 		if ('IntersectionObserver' in window) {

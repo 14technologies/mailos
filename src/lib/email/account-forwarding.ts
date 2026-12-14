@@ -4,12 +4,14 @@ import { users } from "@/db/schema";
 import { getEmailAddress } from "@/lib/email/address";
 import { resolveInboundAddress } from "@/lib/email/routing";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
+import { isStoredCloudflareToken } from "@/lib/setup/stored-cloudflare-token";
 
 export const MAILOS_FORWARDED_HEADER = "X-MailOS-Forwarded";
 
 /** Server-only secrets the loop-guard marker can be keyed with, in order of preference. */
 function markerSecret(env: CloudflareEnv): string | null {
-	return env.CF_TOKEN || env.CF_API_KEY || env.INBOUND_WEBHOOK_SECRET || null;
+	// A token pasted in the app can be replaced, which would orphan markers already sent.
+	return (isStoredCloudflareToken(env) ? undefined : env.CF_TOKEN) || env.CF_API_KEY || env.INBOUND_WEBHOOK_SECRET || null;
 }
 
 async function markerMac(secret: string): Promise<string> {

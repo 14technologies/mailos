@@ -25,7 +25,6 @@ export const locales = {
 	hi: { label: "हिन्दी" },
 	ar: { label: "العربية", dir: "rtl" },
 	bn: { label: "বাংলা" },
-	ur: { label: "اردو", dir: "rtl" },
 	mr: { label: "मराठी" },
 	te: { label: "తెలుగు" },
 	ko: { label: "한국어" },

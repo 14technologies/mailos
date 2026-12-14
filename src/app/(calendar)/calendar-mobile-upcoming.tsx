@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { SidebarHeader } from "@/components/sidebar-header";
+import { AppSwitcherLinks } from "@/components/app-switcher-links";
 import { useSidebar } from "@/components/sidebar-state";
 import { UpcomingSidebar } from "./upcoming-sidebar";
 
@@ -15,6 +16,7 @@ export function CalendarMobileUpcoming() {
 	return (
 		<div className="flex h-full min-h-0 flex-col">
 			<div className="shrink-0 px-3 pt-4"><SidebarHeader href="/inbox" /></div>
+			<AppSwitcherLinks current="calendar" className="shrink-0 border-b border-neutral-200/70 py-2" />
 			<div className="min-h-0 flex-1">
 				<UpcomingSidebar drawer refreshKey={mobileOpen} onSelect={(event) => {
 					toggle();
