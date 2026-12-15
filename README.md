@@ -101,6 +101,7 @@ The optional [MailOS bridge](bridge/) adds POP3 and SMTP so desktop and phone ma
 - **Email**: personal and shared mailboxes on your domain, conversations, instant search, snooze, follow-up reminders, read receipts, signatures and profile pictures.
 - **Routing rules**: store, forward, reject or sort incoming mail.
 - **Campaigns**: send one personal email to each person on an Excel or CSV list, with designed emails (logo, heading, button, footer), a test send first, pacing, pause and resume.
+- **Works with Claude and ChatGPT**: paste your MailOS address into Claude (Free plan too), ChatGPT or any MCP app, sign in, and let the AI read, sort, draft, send, schedule and run campaigns, with the permissions you choose.
 - **More free sending**: when Resend's free 100 a day are used, MailOS continues on free Mailjet and Brevo plans (about 600 a day); paste a key and it sets up the DNS itself.
 - **Several accounts**: stay signed in to more than one mailbox and switch from your profile picture.
 - **Sender logo (BIMI)** for every domain, and an optional **IMAP/SMTP bridge** for Outlook, Apple Mail and Thunderbird.

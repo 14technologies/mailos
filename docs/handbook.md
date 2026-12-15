@@ -172,6 +172,10 @@ All apps are free and open your own MailOS server: enter `mail.yourcompany.com` 
 
 **On a phone**: swipe a message right to mark read/unread, left to archive, pull down to refresh, and tap **Compose** at the bottom right. In the Android app, press Back at the inbox to reload or change the server.
 
+## Use MailOS from Claude, ChatGPT or another AI app
+
+In **Settings → API keys**, copy the address under **Use MailOS from Claude, ChatGPT or another AI app**. In Claude (Free plan too) go to Settings → Connectors → Add custom connector; in ChatGPT (plans with developer mode) go to Settings → Apps → Advanced → Developer mode → Create app. Paste the address, then sign in on the MailOS screen that opens and choose what the AI may do and in which mailboxes. The AI can then read, search, sort and draft mail and manage your calendar. Tick **Send and schedule without asking** and **Bulk campaigns** only if you want it to send and run campaigns by itself. To disconnect, select **Revoke** next to the app in Settings → API keys. More in [Email assistant and MCP](email-assistant-and-mcp.md).
+
 ## 11. Moving from Gmail, Outlook or another provider
 
 - **Import old mail**: **Settings → Import** (Gmail Takeout `.mbox`, IMAP, or a zip export).

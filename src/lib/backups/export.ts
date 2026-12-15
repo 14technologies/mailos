@@ -54,6 +54,8 @@ export const INTERNAL_TABLES = [
 	"campaign_recipients",
 	// Per-day send counts for overflow sending; they only matter for today and rebuild as mail is sent.
 	"sending_provider_usage",
+	// OAuth codes for connecting AI apps live 10 minutes and are single-use secrets.
+	"oauth_codes",
 	// WebAuthn ceremonies, step-up grants and enrolment links are short-lived,
 	// single-use bearer secrets. Restoring a stale one would be useless at best
 	// and dangerous at worst, so backups deliberately omit them.
