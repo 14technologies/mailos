@@ -55,7 +55,7 @@ export function BrandIcon({ width = 32, height = 32, alt = "", className = "" }:
 	if (branding.hasCustomIcon) {
 		return <img src={branding.iconUrl} width={width} height={height} alt={alt} className={`block shrink-0 object-contain ${className}`} />;
 	}
-	// Default MailOS icon: the same tile as the app icon (teal, white folded plane).
+	// Default MailOS icon: the same tile as the app icon (white tail-fin mark on black).
 	return (
 		<img
 			src="/icon-192.png"

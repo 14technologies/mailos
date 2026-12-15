@@ -158,7 +158,7 @@ public final class MailCheckJob extends JobService {
                 : new Notification.Builder(this);
         return builder
                 .setSmallIcon(R.drawable.ic_stat_mail)
-                .setColor(Color.rgb(20, 184, 166))
+                .setColor(Color.rgb(17, 17, 17))
                 .setCategory(Notification.CATEGORY_EMAIL)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)

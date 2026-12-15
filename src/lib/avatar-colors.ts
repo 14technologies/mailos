@@ -1,14 +1,15 @@
+// Neutral greys: MailOS is black and white. Letters stay dark for contrast in both themes.
 const avatarColors = [
-	{ background: "#FFCDD2", foreground: "#202124" },
-	{ background: "#F8BBD0", foreground: "#202124" },
-	{ background: "#E1BEE7", foreground: "#202124" },
-	{ background: "#C5CAE9", foreground: "#202124" },
-	{ background: "#BBDEFB", foreground: "#202124" },
-	{ background: "#B2DFDB", foreground: "#202124" },
-	{ background: "#C8E6C9", foreground: "#202124" },
-	{ background: "#FFE0B2", foreground: "#202124" },
-	{ background: "#D7CCC8", foreground: "#202124" },
-	{ background: "#CFD8DC", foreground: "#202124" },
+	{ background: "#E8EAED", foreground: "#202124" },
+	{ background: "#DADCE0", foreground: "#202124" },
+	{ background: "#CFD2D6", foreground: "#202124" },
+	{ background: "#C4C7CB", foreground: "#202124" },
+	{ background: "#B8BCC1", foreground: "#202124" },
+	{ background: "#D3D3D3", foreground: "#202124" },
+	{ background: "#E0E0E0", foreground: "#202124" },
+	{ background: "#C9C9C9", foreground: "#202124" },
+	{ background: "#BDBDBD", foreground: "#202124" },
+	{ background: "#D6D8DA", foreground: "#202124" },
 ];
 
 export function getAvatarColorStyle(identity: string): { backgroundColor: string; color: string } {

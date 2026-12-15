@@ -2,7 +2,7 @@
     <!-- Dark window from the very first frame: no white flash before MailOS appears. -->
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#14B8A6</item>
+        <item name="android:colorAccent">#E8EAED</item>
         <item name="android:windowBackground">@color/mailos_surface</item>
         <item name="android:colorBackground">@color/mailos_surface</item>
         <item name="android:statusBarColor">@color/mailos_surface</item>

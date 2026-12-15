@@ -1,5 +1,6 @@
-// Builds every MailOS icon from one drawing: a soft, rounded envelope with a friendly face:
-// two dot eyes and a smile. Run with `node scripts/brand/generate-icons.mjs` after changing the geometry.
+// Builds every MailOS icon from one drawing: a swept tail fin over a short wing, pointing right
+// (mail on its way). Black and white only. Run with `node scripts/brand/generate-icons.mjs` after
+// changing the geometry.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -9,58 +10,60 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const sharp = createRequire(join(root, "package.json"))("sharp");
 
 export const BRAND = {
-	tileFrom: "#0F766E",
-	tileTo: "#053F3B",
-	body: "#FFFFFF",
-	face: "#5EEAD4",
+	ink: "#111111",
+	paper: "#FFFFFF",
+	tile: "#111111",
 };
 
-// Geometry on a 512 grid. Line weights follow a face, not a sign: a fine outline, dot eyes a little
-// heavier than the line (so they read as pupils), and a wide, shallow smile with soft corners.
-const BODY = { x0: 104, y0: 140, x1: 408, y1: 372, r: 76, stroke: 26 };
-const EYES = { y: 226, left: 208, right: 304, size: 30 };
-const SMILE = { from: [188, 282], c1: [218, 318], c2: [294, 318], to: [324, 282], stroke: 22 };
+// The mark is drawn on its own grid (fin about 290 wide) and placed on the 512 icon grid by `place`.
+// Fin: flat top with a soft corner, a trailing edge that sweeps down into a sharp point, a flat base.
+// Wing: a thin blade under the fin, parallel to its base, narrowing to a point at the lower left.
+const FIN = [["M", 222, 236], ["H", 272], ["C", 302, 236, 320, 252, 340, 282], ["C", 382, 346, 432, 396, 513, 410], ["H", 342], ["C", 332, 410, 325, 405, 320, 398], ["Z"]];
+const WING = [["M", 300, 424], ["H", 436], ["L", 268, 498], ["L", 290, 432], ["C", 292, 427, 295, 424, 300, 424], ["Z"]];
+// Optical centre of the mark (a little left of the box centre, where the fin carries its weight).
+const CENTRE = [362, 367];
 
 const fmt = (v) => +v.toFixed(2);
 
-/** The mark as stroked paths: [{ key, d, width, role }], scaled about the 512 grid. */
+/** Path data for a shape list, scaled about the mark's centre onto a 512 grid (then by `scale`). */
+function pathData(shape, scale = 1, dx = 0, dy = 0) {
+	const k = 1.08 * scale;
+	const X = (v) => fmt((v - CENTRE[0]) * k + 256 * scale + dx);
+	const Y = (v) => fmt((v - CENTRE[1]) * k + 256 * scale + dy);
+	return shape.map(([cmd, ...v]) => {
+		if (cmd === "H") return `H${X(v[0])}`;
+		if (cmd === "Z") return "Z";
+		const pts = [];
+		for (let i = 0; i < v.length; i += 2) pts.push(`${X(v[i])} ${Y(v[i + 1])}`);
+		return cmd + pts.join(" ");
+	}).join(" ");
+}
+
+/** The mark as filled paths: [{ key, d }]. */
 function parts(scale = 1, dx = 0, dy = 0) {
-	const X = (v) => fmt(v * scale + dx), Y = (v) => fmt(v * scale + dy), r = fmt(BODY.r * scale);
-	const { x0, y0, x1, y1, r: k } = BODY;
-	const body = `M${X(x0 + k)} ${Y(y0)} H${X(x1 - k)} A${r} ${r} 0 0 1 ${X(x1)} ${Y(y0 + k)} V${Y(y1 - k)} A${r} ${r} 0 0 1 ${X(x1 - k)} ${Y(y1)} H${X(x0 + k)} A${r} ${r} 0 0 1 ${X(x0)} ${Y(y1 - k)} V${Y(y0 + k)} A${r} ${r} 0 0 1 ${X(x0 + k)} ${Y(y0)} Z`;
-	// A zero-length stroke with round caps draws a dot as wide as the stroke.
-	const eyes = `M${X(EYES.left)} ${Y(EYES.y)} L${X(EYES.left + 0.01)} ${Y(EYES.y)} M${X(EYES.right)} ${Y(EYES.y)} L${X(EYES.right + 0.01)} ${Y(EYES.y)}`;
-	const p = ([x, y]) => `${X(x)} ${Y(y)}`;
-	const smile = `M${p(SMILE.from)} C${p(SMILE.c1)} ${p(SMILE.c2)} ${p(SMILE.to)}`;
-	return [
-		{ key: "body", d: body, width: fmt(BODY.stroke * scale), role: "body" },
-		{ key: "eyes", d: eyes, width: fmt(EYES.size * scale), role: "face" },
-		{ key: "smile", d: smile, width: fmt(SMILE.stroke * scale), role: "face" },
-	];
+	return [{ key: "fin", d: pathData(FIN, scale, dx, dy) }, { key: "wing", d: pathData(WING, scale, dx, dy) }];
 }
 
-/** The glyph alone, in the given colours, scaled about the 512 grid. */
-function glyph({ body = BRAND.body, face = BRAND.face, scale = 1, dx = 0, dy = 0 } = {}) {
-	return parts(scale, dx, dy).map((part) => `<path d="${part.d}" fill="none" stroke="${part.role === "body" ? body : face}" stroke-width="${part.width}" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+/** The glyph alone, in one colour, scaled about the 512 grid. */
+function glyph({ color = BRAND.paper, scale = 1, dx = 0, dy = 0 } = {}) {
+	return parts(scale, dx, dy).map((part) => `<path d="${part.d}" fill="${color}"/>`).join("");
 }
 
-const gradient = `<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${BRAND.tileFrom}"/><stop offset="1" stop-color="${BRAND.tileTo}"/></linearGradient></defs>`;
-
-/** App tile with rounded corners (web, favicon, marketing). */
-export const tileSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${gradient}<rect width="512" height="512" rx="116" fill="url(#t)"/>${glyph()}</svg>`;
+/** App tile with rounded corners (web, favicon, marketing): white mark on black. */
+export const tileSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="116" fill="${BRAND.tile}"/>${glyph()}</svg>`;
 /** Full-bleed square for maskable/adaptive icons: the platform supplies the shape. */
 const bleedSvg = (glyphScale) => {
 	const s = glyphScale, d = 256 * (1 - s);
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${gradient}<rect width="512" height="512" fill="url(#t)"/>${glyph({ scale: s, dx: d, dy: d })}</svg>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="${BRAND.tile}"/>${glyph({ scale: s, dx: d, dy: d })}</svg>`;
 };
-const backgroundSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${gradient}<rect width="512" height="512" fill="url(#t)"/></svg>`;
+const backgroundSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="${BRAND.tile}"/></svg>`;
 // Android adaptive foreground: 108dp canvas, keep the glyph inside the 66dp safe circle.
 const foregroundSvg = () => {
 	const s = 0.6, d = 256 * (1 - s);
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${glyph({ scale: s, dx: d, dy: d })}</svg>`;
 };
 /** One-colour glyph for monochrome uses (Android themed icon, notification, print). */
-export const markSvg = (color = "currentColor") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${glyph({ body: color, face: color })}</svg>`;
+export const markSvg = (color = "currentColor") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${glyph({ color })}</svg>`;
 
 const png = (svg, size) => sharp(Buffer.from(svg), { density: 384 }).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
 
@@ -86,12 +89,12 @@ function write(path, data) {
 	console.log("wrote", path);
 }
 
-/** Stroked Android vector paths in the mark's geometry, scaled onto a canvas of `size` units. */
-function androidPaths(size, fill, { bodyColor = "#FFFFFFFF", faceColor = "#FFFFFFFF", names = false } = {}) {
+/** Filled Android vector paths in the mark's geometry, scaled onto a canvas of `size` units. */
+function androidPaths(size, fill, { color = "#FFFFFFFF", names = false } = {}) {
 	const scale = (fill * size) / 512, d = (size * (1 - fill)) / 2;
-	const tag = (part) => `<path${names ? ` android:name="${part.key}"` : ""} android:pathData="${part.d}" android:strokeColor="${part.role === "body" ? bodyColor : faceColor}" android:strokeWidth="${part.width}" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />`;
-	const [body, ...face] = parts(scale, d, d);
-	return { body: tag(body), face: face.map(tag), lift: fmt(24 * scale) };
+	const tag = (part) => `<path${names ? ` android:name="${part.key}"` : ""} android:pathData="${part.d}" android:fillColor="${color}" />`;
+	const [fin, wing] = parts(scale, d, d);
+	return { fin: tag(fin), wing: tag(wing), shift: fmt(-40 * scale) };
 }
 
 const vector = (size, dp, body, comment) => `<?xml version="1.0" encoding="utf-8"?>
@@ -108,20 +111,20 @@ ${body}
 
 // Themed icon (Android 13+): same safe-zone scale as the adaptive foreground.
 function androidMonochrome() {
-	const { body, face } = androidPaths(108, 0.6);
-	return vector(108, 108, [body, ...face].map((line) => "    " + line).join("\n"), "Themed icon (Android 13+): the MailOS mark in one colour, tinted by the launcher.");
+	const { fin, wing } = androidPaths(108, 0.6);
+	return vector(108, 108, [fin, wing].map((line) => "    " + line).join("\n"), "Themed icon (Android 13+): the MailOS mark in one colour, tinted by the launcher.");
 }
 
 function androidNotificationIcon() {
-	const { body, face } = androidPaths(24, 0.9);
-	return vector(24, 24, [body, ...face].map((line) => "    " + line).join("\n"), "Status-bar icon for new-mail notifications: the MailOS mark in one colour (Android tints it).");
+	const { fin, wing } = androidPaths(24, 0.95);
+	return vector(24, 24, [fin, wing].map((line) => "    " + line).join("\n"), "Status-bar icon for new-mail notifications: the MailOS mark in one colour (Android tints it).");
 }
 
 function androidSplash() {
-	const { body, face, lift } = androidPaths(108, 0.5, { faceColor: "#FF5EEAD4", names: true });
+	const { fin, wing, shift } = androidPaths(108, 0.5, { names: true });
 	return {
 		drawable: `<?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ launch screen icon: the face settles into the envelope and smiles.
+<!-- Android 12+ launch screen icon: the wing slides in under the fin.
      Generated by scripts/brand/generate-icons.mjs. -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
@@ -131,31 +134,30 @@ function androidSplash() {
             android:height="108dp"
             android:viewportWidth="108"
             android:viewportHeight="108">
-            ${body}
-            <group android:name="face">
-                ${face.join("\n                ")}
+            ${fin}
+            <group android:name="wingGroup">
+                ${wing}
             </group>
         </vector>
     </aapt:attr>
-    <target android:name="face" android:animation="@animator/mark_face_settle" />
-    <target android:name="eyes" android:animation="@animator/mark_face_fade" />
-    <target android:name="smile" android:animation="@animator/mark_face_fade" />
+    <target android:name="wingGroup" android:animation="@animator/mark_wing_slide" />
+    <target android:name="wing" android:animation="@animator/mark_wing_fade" />
 </animated-vector>
 `,
-		settle: `<?xml version="1.0" encoding="utf-8"?>
-<!-- Launch animation: the face settles into place, 420 ms. Generated by scripts/brand/generate-icons.mjs. -->
+		slide: `<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch animation: the wing slides in, 420 ms. Generated by scripts/brand/generate-icons.mjs. -->
 <objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
-    android:propertyName="translateY"
+    android:propertyName="translateX"
     android:duration="420"
     android:interpolator="@android:interpolator/decelerate_cubic"
-    android:valueFrom="${lift}"
+    android:valueFrom="${shift}"
     android:valueTo="0"
     android:valueType="floatType" />
 `,
 		fade: `<?xml version="1.0" encoding="utf-8"?>
 <objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
-    android:propertyName="strokeAlpha"
-    android:duration="260"
+    android:propertyName="fillAlpha"
+    android:duration="300"
     android:valueFrom="0"
     android:valueTo="1"
     android:valueType="floatType" />
@@ -165,7 +167,7 @@ function androidSplash() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 	write("public/brand/mailos-icon.svg", tileSvg());
-	write("public/brand/mailos-mark.svg", markSvg("#0F766E"));
+	write("public/brand/mailos-mark.svg", markSvg(BRAND.ink));
 	write("public/brand/mailos-mark-white.svg", markSvg("#FFFFFF"));
 	for (const size of [48, 96, 192, 512]) write(`public/icon-${size}.png`, await png(tileSvg(), size));
 	write("public/icon-maskable-512.png", await png(bleedSvg(0.72), 512));
@@ -182,6 +184,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 	write("android/app/src/main/res/drawable/ic_stat_mail.xml", androidNotificationIcon());
 	const splash = androidSplash();
 	write("android/app/src/main/res/drawable/splash_mark_animated.xml", splash.drawable);
-	write("android/app/src/main/res/animator/mark_face_settle.xml", splash.settle);
-	write("android/app/src/main/res/animator/mark_face_fade.xml", splash.fade);
+	write("android/app/src/main/res/animator/mark_wing_slide.xml", splash.slide);
+	write("android/app/src/main/res/animator/mark_wing_fade.xml", splash.fade);
 }

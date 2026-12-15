@@ -331,7 +331,7 @@ export function MailboxSelector({ initialUser }: MailboxSelectorProps = {}) {
 					<div
 						role="dialog"
 						aria-label={t("account.openMenu")}
-						className="z-90 overflow-y-auto border border-neutral-200 bg-[#eef3fb] p-3 shadow-2xl shadow-neutral-900/20 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[85dvh] max-md:rounded-t-[28px] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:absolute md:right-0 md:top-14 md:max-h-[82vh] md:w-[360px] md:rounded-[28px]"
+						className="z-90 overflow-y-auto border border-neutral-200 bg-[#efefef] p-3 shadow-2xl shadow-neutral-900/20 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[85dvh] max-md:rounded-t-[28px] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:absolute md:right-0 md:top-14 md:max-h-[82vh] md:w-[360px] md:rounded-[28px]"
 					>
 						<div className="mx-auto mb-2 h-1 w-10 rounded-full bg-neutral-300 md:hidden" aria-hidden="true" />
 						<div className="rounded-[22px] bg-white px-5 py-5">
@@ -365,7 +365,7 @@ export function MailboxSelector({ initialUser }: MailboxSelectorProps = {}) {
 							<Link
 								href="/settings/account"
 								onClick={() => setOpen(false)}
-								className="mt-4 flex items-center justify-center gap-2 rounded-full border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-800 hover:bg-[#f2f6fc]"
+								className="mt-4 flex items-center justify-center gap-2 rounded-full border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-800 hover:bg-[#f2f2f2]"
 							>
 								<Settings size={16} className="text-neutral-600" />
 								{t("account.manage")}
@@ -450,7 +450,7 @@ export function MailboxSelector({ initialUser }: MailboxSelectorProps = {}) {
 								<Link
 									href="/admin"
 									onClick={() => setOpen(false)}
-									className={`flex items-center gap-3 px-5 py-4 text-sm font-medium text-neutral-800 hover:bg-[#f2f6fc] ${adminActive ? "bg-teal-50" : ""}`}
+									className={`flex items-center gap-3 px-5 py-4 text-sm font-medium text-neutral-800 hover:bg-[#f2f2f2] ${adminActive ? "bg-teal-50" : ""}`}
 								>
 									<ShieldCheck size={18} className="text-neutral-600" />
 									{t("account.admin")}
@@ -460,7 +460,7 @@ export function MailboxSelector({ initialUser }: MailboxSelectorProps = {}) {
 							<button
 								type="button"
 								onClick={logout}
-								className="flex w-full items-center gap-3 border-t border-neutral-100 px-5 py-4 text-left text-sm font-medium text-neutral-800 first:border-t-0 hover:bg-[#f2f6fc]"
+								className="flex w-full items-center gap-3 border-t border-neutral-100 px-5 py-4 text-left text-sm font-medium text-neutral-800 first:border-t-0 hover:bg-[#f2f2f2]"
 							>
 								<LogOut size={18} className="text-neutral-600" />
 								{t("account.signOut")}
@@ -469,7 +469,7 @@ export function MailboxSelector({ initialUser }: MailboxSelectorProps = {}) {
 								<button
 									type="button"
 									onClick={logoutAll}
-									className="flex w-full items-center gap-3 border-t border-neutral-100 px-5 py-4 text-left text-sm font-medium text-neutral-800 hover:bg-[#f2f6fc]"
+									className="flex w-full items-center gap-3 border-t border-neutral-100 px-5 py-4 text-left text-sm font-medium text-neutral-800 hover:bg-[#f2f2f2]"
 								>
 									<LogOut size={18} className="text-neutral-600" />
 									{t("account.signOutAll")}
