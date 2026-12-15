@@ -8,6 +8,8 @@ export type BrowserAccount = {
 	name: string;
 	hasAvatar: boolean;
 	active: boolean;
+	/** Unread messages in the account's inboxes; null when it could not be counted. */
+	unread?: number | null;
 };
 
 export async function fetchBrowserAccounts(): Promise<BrowserAccount[]> {

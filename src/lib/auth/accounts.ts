@@ -2,6 +2,9 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { sessions, users } from "@/db/schema";
 import { hashSessionToken, SESSION_COOKIE } from "@/lib/auth/session";
+import type { SessionUser } from "@/lib/auth/types";
+
+type SessionUserRole = SessionUser["role"];
 
 /**
  * Browser-wide set of signed-in accounts. Holds session tokens only; the
@@ -47,6 +50,7 @@ export type AccountSummary = {
 	userId: string;
 	email: string;
 	name: string;
+	role: SessionUserRole;
 	hasAvatar: boolean;
 	avatarKey: string | null;
 	token: string;
@@ -71,6 +75,7 @@ export async function resolveAccounts(env: CloudflareEnv, tokens: string[]): Pro
 			userId: user.id,
 			email: user.email,
 			name: user.name,
+			role: user.role,
 			hasAvatar: !!user.avatarKey,
 			avatarKey: user.avatarKey,
 			token: tokens[i],
