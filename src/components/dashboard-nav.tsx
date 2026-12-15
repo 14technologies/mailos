@@ -11,6 +11,7 @@ import {
   CalendarClock,
   Clock,
   FileText,
+  Megaphone,
   Folder,
   FolderPlus,
   Inbox,
@@ -71,6 +72,7 @@ const links = [
   { href: "/sent", labelKey: "navigation.sent", icon: Send, preloadMessages: true },
   { href: "/scheduled", labelKey: "navigation.scheduled", icon: CalendarClock, preloadMessages: true },
   { href: "/drafts", labelKey: "navigation.drafts", icon: FileText, preloadMessages: true },
+  { href: "/campaigns", labelKey: "navigation.campaigns", icon: Megaphone },
   {
     href: "/archived",
     labelKey: "navigation.archived",

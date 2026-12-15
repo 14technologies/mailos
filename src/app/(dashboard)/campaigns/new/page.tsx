@@ -1,0 +1,466 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { AlertTriangle, ArrowLeft, FileSpreadsheet, Loader2, Upload } from "@/components/icons";
+import { useLanguage } from "@/components/language-provider";
+import { useSelectedMailbox } from "@/components/mailbox-provider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { authFetch } from "@/lib/auth/client";
+import { cleanEmail, isValidRecipientEmail, missingFields, renderMessage } from "@/lib/campaigns/merge";
+import { DEFAULT_SCHEDULE, SCHEDULE_LIMITS, type CampaignSchedule } from "@/lib/campaigns/schedule";
+import { readSpreadsheet, type SheetData } from "@/lib/campaigns/spreadsheet";
+import type { CampaignSummary, CreateCampaignInput } from "@/lib/campaigns/types";
+import type { TranslationKey } from "@/lib/i18n/types";
+import { cn } from "@/lib/utils";
+
+const DAY_KEYS: TranslationKey[] = ["campaigns.day.sun", "campaigns.day.mon", "campaigns.day.tue", "campaigns.day.wed", "campaigns.day.thu", "campaigns.day.fri", "campaigns.day.sat"];
+/** Monday first, the international (ISO) order. */
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function guessColumn(data: SheetData, test: RegExp, exclude: string[] = []): string | null {
+	return data.columns.find((c) => !exclude.includes(c) && test.test(c.trim())) ?? null;
+}
+
+/** The column whose values are mostly email addresses; a header named "Email" wins a tie. */
+function guessEmailColumn(data: SheetData): string {
+	const sample = data.rows.slice(0, 200);
+	let best = data.columns[0] ?? "";
+	let bestScore = -1;
+	for (const column of data.columns) {
+		const valid = sample.filter((row) => isValidRecipientEmail(cleanEmail(row[column] ?? ""))).length;
+		const score = valid * 2 + (/^(e-?mail|email address|e-?mail id|to)$/i.test(column.trim()) ? 1 : 0);
+		if (score > bestScore) { best = column; bestScore = score; }
+	}
+	return best;
+}
+
+function browserTimeZone(): string {
+	try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; }
+}
+
+function timeZones(current: string): string[] {
+	const intl = Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] };
+	const list = intl.supportedValuesOf ? intl.supportedValuesOf("timeZone") : [];
+	return [...new Set(["UTC", current, ...list])];
+}
+
+/** Rough number of sending days, from the daily limit and how many gaps fit in the sending hours. */
+function estimateDays(count: number, schedule: CampaignSchedule): number {
+	if (!count) return 0;
+	const [sh, sm] = schedule.windowStart.split(":").map(Number);
+	const [eh, em] = schedule.windowEnd.split(":").map(Number);
+	let minutes = (eh * 60 + em) - (sh * 60 + sm);
+	if (minutes <= 0) minutes += 24 * 60;
+	const averageGap = (schedule.minGapSeconds + schedule.maxGapSeconds) / 2;
+	const perDay = Math.max(1, Math.min(schedule.dailyLimit, Math.floor((minutes * 60) / averageGap) + 1));
+	return Math.ceil(count / perDay);
+}
+
+function Section({ step, title, description, children }: { step: number; title: string; description?: string; children: React.ReactNode }) {
+	return (
+		<section className="rounded-2xl border border-neutral-200 p-5 md:p-6" aria-labelledby={`step-${step}`}>
+			<div className="mb-4 flex items-start gap-3">
+				<span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-semibold text-white">{step}</span>
+				<div>
+					<h2 id={`step-${step}`} className="font-semibold text-neutral-900">{title}</h2>
+					{description && <p className="mt-0.5 text-sm text-neutral-600">{description}</p>}
+				</div>
+			</div>
+			{children}
+		</section>
+	);
+}
+
+export default function NewCampaignPage() {
+	const { t } = useLanguage();
+	const router = useRouter();
+	const { mailboxes } = useSelectedMailbox();
+	const fileInput = useRef<HTMLInputElement>(null);
+	const bodyRef = useRef<HTMLTextAreaElement>(null);
+	const subjectRef = useRef<HTMLInputElement>(null);
+	const [lastFocus, setLastFocus] = useState<"subject" | "body">("body");
+
+	const [fileName, setFileName] = useState("");
+	const [sheet, setSheet] = useState<SheetData | null>(null);
+	const [fileError, setFileError] = useState<string | null>(null);
+	const [reading, setReading] = useState(false);
+	const [dragging, setDragging] = useState(false);
+
+	const [emailColumn, setEmailColumn] = useState("");
+	const [nameColumn, setNameColumn] = useState("");
+	const [subjectColumn, setSubjectColumn] = useState("");
+	const [bodyColumn, setBodyColumn] = useState("");
+
+	const [name, setName] = useState("");
+	const [chosenSender, setSender] = useState("");
+	const [subject, setSubject] = useState("");
+	const [body, setBody] = useState("");
+	const [previewIndex, setPreviewIndex] = useState(0);
+
+	const [schedule, setSchedule] = useState<CampaignSchedule>({ ...DEFAULT_SCHEDULE, timeZone: browserTimeZone() });
+	const [startMode, setStartMode] = useState<"now" | "later">("now");
+	const [startLocal, setStartLocal] = useState("");
+	const [trackOpens, setTrackOpens] = useState(false);
+	const [unsubscribeLink, setUnsubscribeLink] = useState(true);
+	const [stopAfterFailures, setStopAfterFailures] = useState(5);
+	const [saving, setSaving] = useState<"draft" | "start" | null>(null);
+	const [submitError, setSubmitError] = useState<string | null>(null);
+
+	const senderOptions = useMemo(() => mailboxes.flatMap((mailbox) => {
+		const addresses = mailbox.senderAddresses?.length ? mailbox.senderAddresses : [`${mailbox.localPart}@${mailbox.hostname}`];
+		return addresses.map((address) => ({ value: `${mailbox.id}|${address}`, mailboxId: mailbox.id, address, label: mailbox.displayName ? `${mailbox.displayName} <${address}>` : address, displayName: mailbox.displayName }));
+	}), [mailboxes]);
+	// The first address is preselected until the user picks one.
+	const sender = chosenSender || senderOptions[0]?.value || "";
+	const zones = useMemo(() => timeZones(schedule.timeZone), [schedule.timeZone]);
+
+	async function loadFile(file: File) {
+		setReading(true);
+		setFileError(null);
+		try {
+			const data = await readSpreadsheet(file);
+			if (!data.rows.length) throw new Error("empty");
+			setSheet(data);
+			setFileName(file.name);
+			const email = guessEmailColumn(data);
+			setEmailColumn(email);
+			setNameColumn(guessColumn(data, /^(first[\s_-]?name|name|full[\s_-]?name|contact([\s_-]?name)?|company)$/i, [email]) ?? "");
+			const subjectCol = guessColumn(data, /subject/i, [email]) ?? "";
+			setSubjectColumn(subjectCol);
+			setBodyColumn(guessColumn(data, /^(body|message|email[\s_-]?(body|text|message|content)|content)$/i, [email, subjectCol]) ?? "");
+			setPreviewIndex(0);
+			if (!name) setName(file.name.replace(/\.[^.]+$/, ""));
+		} catch (error) {
+			const code = error instanceof Error ? error.message : "";
+			setFileError(code === "old-excel" ? t("campaigns.file.oldExcel") : code === "empty" ? t("campaigns.file.empty") : t("campaigns.file.unreadable"));
+		} finally {
+			setReading(false);
+		}
+	}
+
+	function onFile(event: ChangeEvent<HTMLInputElement>) {
+		const file = event.target.files?.[0];
+		if (file) void loadFile(file);
+		event.target.value = "";
+	}
+
+	function onDrop(event: DragEvent) {
+		event.preventDefault();
+		setDragging(false);
+		const file = event.dataTransfer.files?.[0];
+		if (file) void loadFile(file);
+	}
+
+	const checked = useMemo(() => {
+		if (!sheet || !emailColumn) return { valid: 0, invalid: 0, duplicate: 0 };
+		const seen = new Set<string>();
+		let valid = 0; let invalid = 0; let duplicate = 0;
+		for (const row of sheet.rows) {
+			const email = cleanEmail(row[emailColumn] ?? "");
+			if (!isValidRecipientEmail(email)) invalid++;
+			else if (seen.has(email)) duplicate++;
+			else { seen.add(email); valid++; }
+		}
+		return { valid, invalid, duplicate };
+	}, [sheet, emailColumn]);
+
+	function insertField(column: string) {
+		const token = `{{${column}}}`;
+		const target = lastFocus === "subject" ? subjectRef.current : bodyRef.current;
+		const value = lastFocus === "subject" ? subject : body;
+		const setValue = lastFocus === "subject" ? setSubject : setBody;
+		const start = target?.selectionStart ?? value.length;
+		const end = target?.selectionEnd ?? value.length;
+		setValue(value.slice(0, start) + token + value.slice(end));
+		requestAnimationFrame(() => {
+			target?.focus();
+			target?.setSelectionRange(start + token.length, start + token.length);
+		});
+	}
+
+	const row = sheet?.rows[previewIndex] ?? {};
+	const previewSubjectTemplate = subjectColumn && row[subjectColumn]?.trim() ? row[subjectColumn] : subject;
+	const previewBodyTemplate = bodyColumn && row[bodyColumn]?.trim() ? row[bodyColumn] : body;
+	const preview = sheet ? renderMessage(previewSubjectTemplate, previewBodyTemplate, { email: cleanEmail(row[emailColumn] ?? ""), name: nameColumn ? row[nameColumn] ?? "" : "", ...row }, { unsubscribeUrl: unsubscribeLink ? "https://…/unsubscribe" : null, footer: t("campaigns.unsubscribeFooter") }) : null;
+	const unknownFields = sheet ? missingFields(`${subject}\n${body}`, [...sheet.columns, "email", "name"]) : [];
+	const days = estimateDays(checked.valid, schedule);
+
+	const problems: string[] = [];
+	if (!sheet) problems.push(t("campaigns.problem.file"));
+	if (sheet && !checked.valid) problems.push(t("campaigns.problem.noValid"));
+	if (!sender) problems.push(t("campaigns.problem.sender"));
+	if (!subject.trim() && !subjectColumn) problems.push(t("campaigns.problem.subject"));
+	if (!body.trim() && !bodyColumn) problems.push(t("campaigns.problem.body"));
+	if (startMode === "later" && !startLocal) problems.push(t("campaigns.problem.startTime"));
+	if (!schedule.days.length) problems.push(t("campaigns.problem.days"));
+
+	function updateSchedule(patch: Partial<CampaignSchedule>) {
+		setSchedule((current) => ({ ...current, ...patch }));
+	}
+
+	async function save(start: boolean) {
+		if (!sheet || problems.length) return;
+		const option = senderOptions.find((o) => o.value === sender);
+		if (!option) return;
+		setSaving(start ? "start" : "draft");
+		setSubmitError(null);
+		try {
+			const startAt = startMode === "later" && startLocal ? new Date(startLocal).toISOString() : null;
+			const input: CreateCampaignInput = {
+				name: name.trim() || fileName,
+				mailboxId: option.mailboxId,
+				fromAddress: option.displayName ? `"${option.displayName.replace(/"/g, "")}" <${option.address}>` : option.address,
+				subjectTemplate: subject,
+				bodyTemplate: body,
+				settings: {
+					schedule: { ...schedule, startAt },
+					columns: { email: emailColumn, name: nameColumn || null, subject: subjectColumn || null, body: bodyColumn || null },
+					trackOpens,
+					unsubscribeLink,
+					stopAfterFailures,
+				},
+				rows: sheet.rows,
+			};
+			const response = await authFetch("/api/campaigns", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
+			const data = await response.json() as { campaign?: CampaignSummary; error?: string };
+			if (!response.ok || !data.campaign) throw new Error(data.error || t("campaigns.saveFailed"));
+			if (start) {
+				const started = await authFetch(`/api/campaigns/${data.campaign.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "start" }) });
+				if (!started.ok) {
+					const failure = await started.json().catch(() => ({})) as { error?: string };
+					throw new Error(failure.error || t("campaigns.startFailed"));
+				}
+			}
+			router.push(`/campaigns/${data.campaign.id}`);
+		} catch (error) {
+			setSubmitError(error instanceof Error ? error.message : t("campaigns.saveFailed"));
+			setSaving(null);
+		}
+	}
+
+	const columnOptions = sheet?.columns ?? [];
+
+	return (
+		<div className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8">
+			<Link href="/campaigns" className="mb-4 inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-neutral-900">
+				<ArrowLeft className="h-4 w-4" />{t("navigation.campaigns")}
+			</Link>
+			<h1 className="text-2xl font-semibold text-neutral-900">{t("campaigns.new")}</h1>
+			<p className="mt-1 mb-6 text-sm text-neutral-600">{t("campaigns.newIntro")}</p>
+
+			<div className="space-y-5">
+				<Section step={1} title={t("campaigns.step.file")} description={t("campaigns.step.fileHint")}>
+					<div
+						onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+						onDragLeave={() => setDragging(false)}
+						onDrop={onDrop}
+						className={cn("flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors", dragging ? "border-teal-600 bg-teal-50" : "border-neutral-300")}
+					>
+						{reading ? <Loader2 className="h-7 w-7 animate-spin text-teal-700" /> : sheet ? <FileSpreadsheet className="h-7 w-7 text-teal-700" /> : <Upload className="h-7 w-7 text-neutral-500" />}
+						{sheet ? (
+							<p className="text-sm text-neutral-800"><span className="font-medium">{fileName}</span> · {t("campaigns.file.rows", { count: sheet.rows.length })}</p>
+						) : (
+							<p className="text-sm text-neutral-700">{t("campaigns.file.drop")}</p>
+						)}
+						<input ref={fileInput} type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={onFile} aria-label={t("campaigns.file.choose")} />
+						<Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>{sheet ? t("campaigns.file.replace") : t("campaigns.file.choose")}</Button>
+					</div>
+					{fileError && <p role="alert" className="mt-3 text-sm text-red-700">{fileError}</p>}
+					{sheet && (
+						<div className="mt-4 overflow-x-auto rounded-xl border border-neutral-200">
+							<table className="w-full min-w-max text-left text-xs">
+								<thead className="bg-neutral-50 text-neutral-600"><tr>{sheet.columns.map((c) => <th key={c} className="px-3 py-2 font-medium">{c}</th>)}</tr></thead>
+								<tbody>
+									{sheet.rows.slice(0, 3).map((r, i) => (
+										<tr key={i} className="border-t border-neutral-100">{sheet.columns.map((c) => <td key={c} className="max-w-[16rem] truncate px-3 py-2 text-neutral-800">{r[c]}</td>)}</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					)}
+				</Section>
+
+				<Section step={2} title={t("campaigns.step.columns")} description={t("campaigns.step.columnsHint")}>
+					<div className="grid gap-4 sm:grid-cols-2">
+						{([
+							["campaigns.column.email", emailColumn, setEmailColumn, false],
+							["campaigns.column.name", nameColumn, setNameColumn, true],
+							["campaigns.column.subject", subjectColumn, setSubjectColumn, true],
+							["campaigns.column.body", bodyColumn, setBodyColumn, true],
+						] as [TranslationKey, string, (v: string) => void, boolean][]).map(([label, value, setValue, optional]) => (
+							<div key={label} className="space-y-1.5">
+								<Label htmlFor={label}>{t(label)}</Label>
+								<Select id={label} containerClassName="flex h-10 w-full" value={value} onChange={(event) => setValue(event.target.value)} disabled={!sheet}>
+									{optional && <option value="">{t("campaigns.column.none")}</option>}
+									{columnOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+								</Select>
+							</div>
+						))}
+					</div>
+					{sheet && (
+						<p className="mt-4 text-sm text-neutral-700">
+							{t("campaigns.check.valid", { count: checked.valid })}
+							{checked.invalid > 0 && <span className="text-amber-800"> · {t("campaigns.check.invalid", { count: checked.invalid })}</span>}
+							{checked.duplicate > 0 && <span className="text-amber-800"> · {t("campaigns.check.duplicate", { count: checked.duplicate })}</span>}
+						</p>
+					)}
+				</Section>
+
+				<Section step={3} title={t("campaigns.step.message")} description={t("campaigns.step.messageHint")}>
+					<div className="grid gap-4 sm:grid-cols-2">
+						<div className="space-y-1.5">
+							<Label htmlFor="campaign-name">{t("campaigns.field.name")}</Label>
+							<Input id="campaign-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={200} />
+						</div>
+						<div className="space-y-1.5">
+							<Label htmlFor="campaign-from">{t("campaigns.field.from")}</Label>
+							<Select id="campaign-from" containerClassName="flex h-10 w-full" value={sender} onChange={(event) => setSender(event.target.value)}>
+								{senderOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+							</Select>
+						</div>
+					</div>
+					<div className="mt-4 space-y-1.5">
+						<Label htmlFor="campaign-subject">{t("campaigns.field.subject")}</Label>
+						<Input id="campaign-subject" ref={subjectRef} value={subject} onFocus={() => setLastFocus("subject")} onChange={(event) => setSubject(event.target.value)} maxLength={998} placeholder={subjectColumn ? t("campaigns.field.fromColumn", { column: subjectColumn }) : t("campaigns.field.subjectPlaceholder")} />
+					</div>
+					<div className="mt-4 space-y-1.5">
+						<Label htmlFor="campaign-body">{t("campaigns.field.body")}</Label>
+						<Textarea id="campaign-body" ref={bodyRef} value={body} onFocus={() => setLastFocus("body")} onChange={(event) => setBody(event.target.value)} rows={10} placeholder={bodyColumn ? t("campaigns.field.fromColumn", { column: bodyColumn }) : t("campaigns.field.bodyPlaceholder")} />
+					</div>
+					{sheet && (
+						<div className="mt-3">
+							<p className="mb-2 text-xs text-neutral-600">{t("campaigns.field.insert")}</p>
+							<div className="flex flex-wrap gap-1.5">
+								{sheet.columns.filter((c) => c !== subjectColumn && c !== bodyColumn).map((c) => (
+									<button key={c} type="button" onClick={() => insertField(c)} className="rounded-full border border-neutral-300 px-2.5 py-1 text-xs text-neutral-800 hover:border-teal-600 hover:bg-teal-50">{`{{${c}}}`}</button>
+								))}
+							</div>
+							<p className="mt-2 text-xs text-neutral-500">{t("campaigns.field.fallbackTip")}</p>
+						</div>
+					)}
+					{unknownFields.length > 0 && (
+						<p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{t("campaigns.field.unknown", { fields: unknownFields.join(", ") })}</p>
+					)}
+					{preview && (
+						<div className="mt-5 rounded-xl border border-neutral-200">
+							<div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 px-4 py-2.5">
+								<span className="text-sm font-medium text-neutral-800">{t("campaigns.preview.title", { row: previewIndex + 1, total: sheet?.rows.length ?? 0 })}</span>
+								<div className="flex gap-1.5">
+									<Button type="button" variant="outline" size="sm" disabled={previewIndex === 0} onClick={() => setPreviewIndex((i) => Math.max(0, i - 1))}>{t("campaigns.preview.previous")}</Button>
+									<Button type="button" variant="outline" size="sm" disabled={!sheet || previewIndex >= sheet.rows.length - 1} onClick={() => setPreviewIndex((i) => i + 1)}>{t("campaigns.preview.next")}</Button>
+								</div>
+							</div>
+							<div className="space-y-1 px-4 py-3 text-sm">
+								<p className="text-neutral-600">{t("campaigns.preview.to")} <span className="text-neutral-900">{cleanEmail(row[emailColumn] ?? "") || "—"}</span></p>
+								<p className="text-neutral-600">{t("campaigns.preview.subject")} <span className="font-medium text-neutral-900">{preview.subject || "—"}</span></p>
+							</div>
+							<div className="border-t border-neutral-100 px-4 py-3 text-sm leading-relaxed text-neutral-900 [&_a]:text-teal-700 [&_a]:underline" dangerouslySetInnerHTML={{ __html: preview.html }} />
+						</div>
+					)}
+				</Section>
+
+				<Section step={4} title={t("campaigns.step.sending")} description={t("campaigns.step.sendingHint")}>
+					<div className="grid gap-4 sm:grid-cols-2">
+						<div className="space-y-1.5">
+							<Label htmlFor="campaign-start">{t("campaigns.send.start")}</Label>
+							<Select id="campaign-start" containerClassName="flex h-10 w-full" value={startMode} onChange={(event) => setStartMode(event.target.value as "now" | "later")}>
+								<option value="now">{t("campaigns.send.startNow")}</option>
+								<option value="later">{t("campaigns.send.startLater")}</option>
+							</Select>
+						</div>
+						{startMode === "later" && (
+							<div className="space-y-1.5">
+								<Label htmlFor="campaign-start-at">{t("campaigns.send.startAt")}</Label>
+								<Input id="campaign-start-at" type="datetime-local" value={startLocal} onChange={(event) => setStartLocal(event.target.value)} />
+							</div>
+						)}
+						<div className="space-y-1.5">
+							<Label htmlFor="campaign-tz">{t("campaigns.send.timeZone")}</Label>
+							<Select id="campaign-tz" containerClassName="flex h-10 w-full" value={schedule.timeZone} onChange={(event) => updateSchedule({ timeZone: event.target.value })}>
+								{zones.map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, " ")}</option>)}
+							</Select>
+						</div>
+						<div className="space-y-1.5">
+							<Label htmlFor="campaign-daily">{t("campaigns.send.dailyLimit")}</Label>
+							<Input id="campaign-daily" type="number" min={1} max={SCHEDULE_LIMITS.maxDailyLimit} value={schedule.dailyLimit} onChange={(event) => updateSchedule({ dailyLimit: Math.max(1, Math.min(SCHEDULE_LIMITS.maxDailyLimit, Number(event.target.value) || 1)) })} />
+							<p className="text-xs text-neutral-500">{t("campaigns.send.dailyLimitHint")}</p>
+						</div>
+						<div className="space-y-1.5">
+							<Label>{t("campaigns.send.gap")}</Label>
+							<div className="flex items-center gap-2">
+								<Input aria-label={t("campaigns.send.gapMin")} type="number" min={SCHEDULE_LIMITS.minGapSeconds} value={schedule.minGapSeconds} onChange={(event) => updateSchedule({ minGapSeconds: Math.max(SCHEDULE_LIMITS.minGapSeconds, Number(event.target.value) || SCHEDULE_LIMITS.minGapSeconds) })} />
+								<span className="text-sm text-neutral-600">–</span>
+								<Input aria-label={t("campaigns.send.gapMax")} type="number" min={schedule.minGapSeconds} value={schedule.maxGapSeconds} onChange={(event) => updateSchedule({ maxGapSeconds: Math.max(schedule.minGapSeconds, Number(event.target.value) || schedule.minGapSeconds) })} />
+								<span className="shrink-0 text-sm text-neutral-600">{t("campaigns.send.seconds")}</span>
+							</div>
+							<p className="text-xs text-neutral-500">{t("campaigns.send.gapHint")}</p>
+						</div>
+						<div className="space-y-1.5">
+							<Label>{t("campaigns.send.hours")}</Label>
+							<div className="flex items-center gap-2">
+								<Input aria-label={t("campaigns.send.hoursFrom")} type="time" value={schedule.windowStart} onChange={(event) => updateSchedule({ windowStart: event.target.value || "00:00" })} />
+								<span className="text-sm text-neutral-600">–</span>
+								<Input aria-label={t("campaigns.send.hoursTo")} type="time" value={schedule.windowEnd} onChange={(event) => updateSchedule({ windowEnd: event.target.value || "00:00" })} />
+							</div>
+						</div>
+					</div>
+					<fieldset className="mt-4">
+						<legend className="mb-2 text-sm font-medium text-neutral-800">{t("campaigns.send.days")}</legend>
+						<div className="flex flex-wrap gap-1.5">
+							{DAY_ORDER.map((day) => {
+								const on = schedule.days.includes(day);
+								return (
+									<button key={day} type="button" aria-pressed={on} onClick={() => updateSchedule({ days: on ? schedule.days.filter((d) => d !== day) : [...schedule.days, day].sort() })}
+										className={cn("min-w-12 rounded-full border px-3 py-1.5 text-sm", on ? "border-teal-700 bg-teal-700 text-white" : "border-neutral-300 text-neutral-700 hover:bg-neutral-50")}>
+										{t(DAY_KEYS[day])}
+									</button>
+								);
+							})}
+						</div>
+					</fieldset>
+					<div className="mt-5 space-y-4">
+						{([
+							[unsubscribeLink, setUnsubscribeLink, "campaigns.send.unsubscribe", "campaigns.send.unsubscribeHint"],
+							[trackOpens, setTrackOpens, "campaigns.send.trackOpens", "campaigns.send.trackOpensHint"],
+						] as [boolean, (v: boolean) => void, TranslationKey, TranslationKey][]).map(([value, setValue, label, hint]) => (
+							<div key={label} className="flex items-start justify-between gap-4">
+								<div><p className="text-sm font-medium text-neutral-800">{t(label)}</p><p className="text-xs text-neutral-500">{t(hint)}</p></div>
+								<Switch checked={value} onCheckedChange={setValue} aria-label={t(label)} />
+							</div>
+						))}
+						<div className="flex items-start justify-between gap-4">
+							<div><Label htmlFor="campaign-stop" className="text-sm font-medium text-neutral-800">{t("campaigns.send.stopAfter")}</Label><p className="text-xs text-neutral-500">{t("campaigns.send.stopAfterHint")}</p></div>
+							<Input id="campaign-stop" type="number" min={0} max={100} className="w-20" value={stopAfterFailures} onChange={(event) => setStopAfterFailures(Math.max(0, Math.min(100, Number(event.target.value) || 0)))} />
+						</div>
+					</div>
+					{!unsubscribeLink && <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{t("campaigns.send.unsubscribeWarning")}</p>}
+				</Section>
+
+				<section className="rounded-2xl bg-neutral-50 p-5 md:p-6">
+					<h2 className="font-semibold text-neutral-900">{t("campaigns.review.title")}</h2>
+					{sheet && checked.valid > 0 && <p className="mt-1 text-sm text-neutral-700">{t("campaigns.review.summary", { count: checked.valid, days, limit: schedule.dailyLimit })}</p>}
+					{problems.length > 0 && (
+						<ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-neutral-700">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+					)}
+					{submitError && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{submitError}</p>}
+					<div className="mt-4 flex flex-wrap gap-2">
+						<Button type="button" disabled={!!problems.length || !!saving} onClick={() => void save(true)}>
+							{saving === "start" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{startMode === "later" ? t("campaigns.review.schedule") : t("campaigns.review.start")}
+						</Button>
+						<Button type="button" variant="outline" disabled={!!problems.length || !!saving} onClick={() => void save(false)}>
+							{saving === "draft" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("campaigns.review.draft")}
+						</Button>
+					</div>
+					<p className="mt-3 text-xs text-neutral-500">{t("campaigns.review.consent")}</p>
+				</section>
+			</div>
+		</div>
+	);
+}

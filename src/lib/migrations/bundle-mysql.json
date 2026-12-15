@@ -315,6 +315,23 @@
         "ALTER TABLE `push_devices` ADD CONSTRAINT `push_devices_session_id_sessions_id_fk` FOREIGN KEY (`session_id`) REFERENCES `sessions`(`id`) ON DELETE cascade;",
         "CREATE INDEX `push_devices_session_idx` ON `push_devices` (`session_id`);"
       ]
+    },
+    {
+      "name": "0010_add_campaigns.sql",
+      "statements": [
+        "CREATE TABLE `campaigns` (\n\t`id` varchar(191) NOT NULL,\n\t`user_id` varchar(191) NOT NULL,\n\t`mailbox_id` varchar(191) NOT NULL,\n\t`from_address` longtext NOT NULL,\n\t`name` longtext NOT NULL,\n\t`status` varchar(64) NOT NULL DEFAULT 'draft',\n\t`subject_template` longtext NOT NULL,\n\t`body_template` longtext NOT NULL,\n\t`settings` longtext NOT NULL DEFAULT ('{}'),\n\t`total` bigint NOT NULL DEFAULT 0,\n\t`sent` bigint NOT NULL DEFAULT 0,\n\t`failed` bigint NOT NULL DEFAULT 0,\n\t`skipped` bigint NOT NULL DEFAULT 0,\n\t`consecutive_failures` bigint NOT NULL DEFAULT 0,\n\t`next_send_at` bigint,\n\t`pause_reason` longtext,\n\t`created_at` bigint NOT NULL,\n\t`updated_at` bigint NOT NULL,\n\t`started_at` bigint,\n\t`finished_at` bigint,\n\tCONSTRAINT `campaigns_id` PRIMARY KEY(`id`)\n);",
+        "CREATE TABLE `campaign_recipients` (\n\t`id` varchar(191) NOT NULL,\n\t`campaign_id` varchar(191) NOT NULL,\n\t`position` bigint NOT NULL,\n\t`email` longtext NOT NULL,\n\t`name` longtext,\n\t`fields` longtext NOT NULL DEFAULT ('{}'),\n\t`status` varchar(64) NOT NULL DEFAULT 'pending',\n\t`message_id` longtext,\n\t`error` longtext,\n\t`unsubscribe_token` varchar(191) NOT NULL,\n\t`scheduled_for` bigint,\n\t`sent_at` bigint,\n\tCONSTRAINT `campaign_recipients_id` PRIMARY KEY(`id`)\n);",
+        "CREATE TABLE `campaign_suppressions` (\n\t`id` varchar(191) NOT NULL,\n\t`user_id` varchar(191) NOT NULL,\n\t`email` varchar(320) NOT NULL,\n\t`reason` varchar(64) NOT NULL DEFAULT 'unsubscribed',\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `campaign_suppressions_id` PRIMARY KEY(`id`)\n);",
+        "ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE `campaigns` ADD CONSTRAINT `campaigns_mailbox_id_mailboxes_id_fk` FOREIGN KEY (`mailbox_id`) REFERENCES `mailboxes`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE `campaign_recipients` ADD CONSTRAINT `campaign_recipients_campaign_id_campaigns_id_fk` FOREIGN KEY (`campaign_id`) REFERENCES `campaigns`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE `campaign_suppressions` ADD CONSTRAINT `campaign_suppressions_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;",
+        "CREATE INDEX `campaigns_user_idx` ON `campaigns` (`user_id`,`created_at`);",
+        "CREATE INDEX `campaigns_due_idx` ON `campaigns` (`status`,`next_send_at`);",
+        "CREATE INDEX `campaign_recipients_campaign_idx` ON `campaign_recipients` (`campaign_id`,`status`,`position`);",
+        "CREATE UNIQUE INDEX `campaign_recipients_token_idx` ON `campaign_recipients` (`unsubscribe_token`);",
+        "CREATE UNIQUE INDEX `campaign_suppressions_user_email_idx` ON `campaign_suppressions` (`user_id`,`email`);"
+      ]
     }
   ]
 }
