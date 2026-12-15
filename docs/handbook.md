@@ -152,12 +152,21 @@ MailOS does the rest: it checks the key, adds every domain you send from to the 
 
 Every recipient counts as one email (one message to 3 people uses 3). The card shows how many each service sent today; counts reset at midnight UTC. **Limits and order** lets you change each service's daily number, switch one off or change the order. A service that reports its quota is used up is skipped for the rest of the day. If every service is full, campaign and scheduled emails wait and go out just after midnight UTC; an email you send right away fails with a message saying the daily limit is reached, so you can send it later. Replies to mail sent through Mailjet may not join the original conversation, because Mailjet sets its own message ID.
 
-## 10. Phones
+## 10. Apps for phones and computers
 
-- **Android**: install the MailOS app (APK from the releases page), enter `https://mail.yourcompany.com` once, then sign in.
-- **iPhone / any phone**: open `https://mail.yourcompany.com` in the browser → Share → **Add to Home Screen**. It works like an app and can show notifications.
+All apps are free and open your own MailOS server: enter `mail.yourcompany.com` once, then sign in. Download them from the [MailOS page](https://14technologies.github.io/mailos/#apps) or [GitHub Releases](https://github.com/14technologies/mailos/releases).
 
-On the phone: swipe a message right to mark read/unread, left to archive, pull down to refresh, and tap **Compose** at the bottom right.
+| Device | How to install | Notes |
+|---|---|---|
+| **Windows** 10 and 11 | Run `MailOS-Windows-x64-Setup.exe` (ARM PCs: the arm64 file; no install: the Portable file). | Windows may say "Windows protected your PC": choose **More info → Run anyway**. |
+| **Mac** (macOS 12+, Apple silicon and Intel) | Open `MailOS-macOS.dmg` and drag MailOS to Applications. | The first time, right-click MailOS → **Open**, or System Settings → Privacy & Security → **Open Anyway**. |
+| **Linux** | `MailOS-Linux-x64.AppImage` (any distribution), the `.deb` (Ubuntu, Debian) or the `.rpm` (Fedora). ARM64 builds are on the release page. | Make the AppImage runnable: `chmod +x MailOS-Linux-x64.AppImage`. |
+| **Android** 8+ | Open `MailOS-Android.apk` on the phone and allow installing from your browser. | New-mail notifications even when the app is closed. |
+| **iPhone / iPad** (iOS 16.4+) | Open your MailOS address in Safari → Share → **Add to Home Screen**. | Own icon, full screen and push notifications. An App Store version needs an Apple Developer account; until then, developers can sideload the unsigned `MailOS-iPhone-unsigned.ipa`. |
+
+**On a computer** the app keeps running near the clock (menu bar on Mac) when you close its window, so new mail still shows up as a notification, and the icon shows your unread count. Right-click the icon for **New email**, **Calendar**, **Drive**, **Start MailOS when I sign in**, **Change server**, **Check for updates** and **Quit**. Shortcuts: Ctrl+N (⌘N on Mac) new email, Ctrl+1 inbox, Ctrl+2 calendar, Ctrl+3 Drive. Links to other websites open in your normal browser. The app tells you when a new version is out.
+
+**On a phone**: swipe a message right to mark read/unread, left to archive, pull down to refresh, and tap **Compose** at the bottom right. In the Android app, press Back at the inbox to reload or change the server.
 
 ## 11. Moving from Gmail, Outlook or another provider
 

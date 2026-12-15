@@ -53,6 +53,7 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
             webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
+        themeObservation = webView.observe(\.themeColor, options: [.new]) { [weak self] _, _ in self?.matchPageColor() }
         buildOfflineView()
         load(path: startPath)
     }
@@ -127,10 +128,29 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         offline.isHidden = true
-        if isSameServer(webView.url), let path = webView.url?.path, !path.hasPrefix("/login"), !path.hasPrefix("/setup") {
-            MailCheck.signedInAt(server: server)
-            askForNotifications()
+        matchPageColor()
+        guard isSameServer(webView.url) else { return }
+        // Ask for notifications only once someone is signed in (the inbox can redirect to sign-in after loading).
+        webView.callAsyncJavaScript("const r = await fetch('/api/auth/me', { credentials: 'include' }); return r.ok;", arguments: [:], in: nil, in: .page) { [weak self] result in
+            guard let self, case .success(let value) = result, (value as? Bool) == true || (value as? NSNumber)?.boolValue == true else { return }
+            MailCheck.signedInAt(server: self.server)
+            self.askForNotifications()
         }
+    }
+
+    // MARK: Status bar colour follows the page
+
+    private var themeObservation: NSKeyValueObservation?
+    private var statusBarStyle: UIStatusBarStyle = .default
+    override var preferredStatusBarStyle: UIStatusBarStyle { statusBarStyle }
+
+    private func matchPageColor() {
+        let color = webView.themeColor ?? webView.underPageBackgroundColor ?? .systemBackground
+        view.backgroundColor = color
+        var white: CGFloat = 1
+        color.resolvedColor(with: traitCollection).getWhite(&white, alpha: nil)
+        statusBarStyle = white < 0.5 ? .lightContent : .darkContent
+        setNeedsStatusBarAppearanceUpdate()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

@@ -36,7 +36,7 @@ Debug APKs are for testing and sideloading. A Play Store release needs a release
 
 ## Download the built APK
 
-**[Download MailOS for Android 1.0.13](https://github.com/14technologies/mailos/releases/latest)** (GitHub Releases) or [from this folder](releases/MailOS-Android-1.0.13.apk). SHA-256 checksums are in [releases/SHA256SUMS.txt](releases/SHA256SUMS.txt). This debug-signed APK installs by sideloading; it is not a Google Play release.
+**[Download MailOS for Android 1.0.13](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk)**, part of the [MailOS apps release](https://github.com/14technologies/mailos/releases/tag/apps-v1.0.0) together with Windows, macOS, Linux and iPhone; checksums are in its `SHA256SUMS.txt`. Since 1.0.12 the APK is signed with the MailOS upload key (`CN=MailOS Upload Key, O=14 Technologies`); phones with an older debug-signed build must uninstall it first. It installs by sideloading; it is not a Google Play release. The files in `releases/` are old debug builds kept for reference.
 
 ## Google Play preparation
 
