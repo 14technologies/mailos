@@ -30,6 +30,26 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         config.allowsInlineMediaPlayback = true
         config.applicationNameForUserAgent = "MailOSiOS/\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1")"
         config.defaultWebpagePreferences.preferredContentMode = .mobile
+        // Tells the app when the page switches between light and dark, so the bars follow it.
+        let watchTheme = """
+        (() => {
+          let last = '';
+          const send = () => {
+            const c = document.body ? getComputedStyle(document.body).backgroundColor : '';
+            if (c !== last) { last = c; window.webkit.messageHandlers.pageColor.postMessage(c); }
+          };
+          const watch = () => {
+            const o = new MutationObserver(() => setTimeout(send, 50));
+            o.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+            if (document.body) o.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+            matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setTimeout(send, 50));
+            send();
+          };
+          if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
+        })();
+        """
+        config.userContentController.addUserScript(WKUserScript(source: watchTheme, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        config.userContentController.add(PageColorRelay(owner: self), name: "pageColor")
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -144,13 +164,37 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
     private var statusBarStyle: UIStatusBarStyle = .default
     override var preferredStatusBarStyle: UIStatusBarStyle { statusBarStyle }
 
+    /// Paints the strips above and below the page (status bar, home bar) in the page's own
+    /// background colour, which follows the person's light or dark theme.
+    fileprivate func pageColorChanged() { matchPageColor() }
+
     private func matchPageColor() {
-        let color = webView.themeColor ?? webView.underPageBackgroundColor ?? .systemBackground
-        view.backgroundColor = color
-        var white: CGFloat = 1
-        color.resolvedColor(with: traitCollection).getWhite(&white, alpha: nil)
-        statusBarStyle = white < 0.5 ? .lightContent : .darkContent
-        setNeedsStatusBarAppearanceUpdate()
+        let script = """
+        (() => {
+          const pick = (el) => el && getComputedStyle(el).backgroundColor;
+          const clear = (c) => !c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)';
+          let c = pick(document.body);
+          if (clear(c)) c = pick(document.documentElement);
+          if (clear(c)) return null;
+          const m = c.match(/[\\d.]+/g);
+          return m ? m.slice(0, 3).map(Number) : null;
+        })()
+        """
+        webView.evaluateJavaScript(script) { [weak self] result, _ in
+            guard let self else { return }
+            var color = self.webView.underPageBackgroundColor ?? .systemBackground
+            if let rgb = result as? [NSNumber], rgb.count == 3 {
+                color = UIColor(red: CGFloat(truncating: rgb[0]) / 255, green: CGFloat(truncating: rgb[1]) / 255,
+                                blue: CGFloat(truncating: rgb[2]) / 255, alpha: 1)
+            }
+            self.view.backgroundColor = color
+            self.webView.backgroundColor = color
+            self.webView.underPageBackgroundColor = color
+            var white: CGFloat = 1
+            color.resolvedColor(with: self.traitCollection).getWhite(&white, alpha: nil)
+            self.statusBarStyle = white < 0.5 ? .lightContent : .darkContent
+            self.setNeedsStatusBarAppearanceUpdate()
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -284,3 +328,13 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         ])
     }
 }
+
+/// Passes page colour changes to the web view screen without keeping it alive.
+private final class PageColorRelay: NSObject, WKScriptMessageHandler {
+    weak var owner: WebViewController?
+    init(owner: WebViewController) { self.owner = owner }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        owner?.pageColorChanged()
+    }
+}
+

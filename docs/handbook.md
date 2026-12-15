@@ -160,7 +160,7 @@ All apps are free and open your own MailOS server: enter `mail.yourcompany.com` 
 |---|---|---|
 | **Windows** 10 and 11 | Run `MailOS-Windows-Setup.exe` (also on ARM PCs; no install: the Portable file). | Windows may say "Windows protected your PC": choose **More info → Run anyway**. |
 | **Mac** (macOS 12+, Apple silicon and Intel) | Open `MailOS-macOS.dmg` and drag MailOS to Applications. | The first time, right-click MailOS → **Open**, or System Settings → Privacy & Security → **Open Anyway**. |
-| **Linux** | `MailOS-Linux-x64.AppImage` (any distribution), the `.deb` (Ubuntu, Debian) or the `.rpm` (Fedora). ARM64 builds are on the release page. | Make the AppImage runnable: `chmod +x MailOS-Linux-x64.AppImage`. |
+| **Linux** | `MailOS-Linux-x86_64.AppImage` (any distribution), the `.deb` (Ubuntu, Debian) or the `.rpm` (Fedora). ARM64 builds are on the release page. | Make the AppImage runnable: `chmod +x MailOS-Linux-x86_64.AppImage`. |
 | **Android** 8+ | Open `MailOS-Android.apk` on the phone and allow installing from your browser. | New-mail notifications even when the app is closed. |
 | **iPhone / iPad** (iOS 16.4+) | Open your MailOS address in Safari → Share → **Add to Home Screen**. | Own icon, full screen and push notifications. An App Store version needs an Apple Developer account; until then, developers can sideload the unsigned `MailOS-iPhone-unsigned.ipa`. |
 

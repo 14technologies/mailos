@@ -9,7 +9,7 @@
       "windows": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Setup.exe",
       "windowsPortable": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Portable.exe",
       "mac": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.dmg",
-      "linuxAppImage": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-x64.AppImage",
+      "linuxAppImage": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-x86_64.AppImage",
       "linuxAppImageArm64": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-arm64.AppImage"
     }
   },
