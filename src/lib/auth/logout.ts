@@ -20,3 +20,15 @@ export async function logoutClientSession(): Promise<boolean> {
 	setClientSessionToken(nextToken);
 	return true;
 }
+
+/** Ends every account signed in on this browser. */
+export async function logoutAllClientSessions(): Promise<void> {
+	try {
+		await authFetch("/api/auth/logout?all=1", { method: "POST", redirectOnUnauthorized: false });
+	} catch {
+		// Local sign-out must complete even when the server request is unavailable.
+	} finally {
+		clearClientSessionToken();
+		setAppBadgeCount(0);
+	}
+}
