@@ -540,6 +540,13 @@
       "when": 1794420000000,
       "tag": "0085_mobile_fcm_push",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1797300000000,
+      "tag": "0086_add_campaigns",
+      "breakpoints": true
     }
   ]
 }

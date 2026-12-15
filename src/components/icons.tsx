@@ -114,6 +114,7 @@ import {
 	SaveIcon as HugeSaveIcon,
 	SearchIcon as HugeSearchIcon,
 	SendIcon as HugeSendIcon,
+	Megaphone01Icon as HugeMegaphoneIcon,
 	ServerIcon as HugeServerIcon,
 	Settings02Icon as HugeSettings02Icon,
 	SettingsIcon as HugeSettingsIcon,
@@ -277,6 +278,7 @@ export const Route = createIcon(HugeRouteIcon, "Route");
 export const Save = createIcon(HugeSaveIcon, "Save");
 export const Search = createIcon(HugeSearchIcon, "Search");
 export const Send = createIcon(HugeSendIcon, "Send");
+export const Megaphone = createIcon(HugeMegaphoneIcon, "Megaphone");
 export const Server = createIcon(HugeServerIcon, "Server");
 export const Settings = createIcon(HugeSettingsIcon, "Settings");
 export const Settings2 = createIcon(HugeSettings02Icon, "Settings2");

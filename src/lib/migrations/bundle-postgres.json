@@ -340,6 +340,23 @@
         "ALTER TABLE \"push_devices\" ADD CONSTRAINT \"push_devices_session_id_sessions_id_fk\" FOREIGN KEY (\"session_id\") REFERENCES \"sessions\"(\"id\") ON DELETE cascade;",
         "CREATE INDEX \"push_devices_session_idx\" ON \"push_devices\" USING btree (\"session_id\");"
       ]
+    },
+    {
+      "name": "0010_add_campaigns.sql",
+      "statements": [
+        "CREATE TABLE \"campaigns\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"user_id\" text NOT NULL,\n\t\"mailbox_id\" text NOT NULL,\n\t\"from_address\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"status\" text DEFAULT 'draft' NOT NULL,\n\t\"subject_template\" text NOT NULL,\n\t\"body_template\" text NOT NULL,\n\t\"settings\" text DEFAULT '{}' NOT NULL,\n\t\"total\" bigint DEFAULT 0 NOT NULL,\n\t\"sent\" bigint DEFAULT 0 NOT NULL,\n\t\"failed\" bigint DEFAULT 0 NOT NULL,\n\t\"skipped\" bigint DEFAULT 0 NOT NULL,\n\t\"consecutive_failures\" bigint DEFAULT 0 NOT NULL,\n\t\"next_send_at\" bigint,\n\t\"pause_reason\" text,\n\t\"created_at\" bigint NOT NULL,\n\t\"updated_at\" bigint NOT NULL,\n\t\"started_at\" bigint,\n\t\"finished_at\" bigint\n);",
+        "CREATE TABLE \"campaign_recipients\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"campaign_id\" text NOT NULL,\n\t\"position\" bigint NOT NULL,\n\t\"email\" text NOT NULL,\n\t\"name\" text,\n\t\"fields\" text DEFAULT '{}' NOT NULL,\n\t\"status\" text DEFAULT 'pending' NOT NULL,\n\t\"message_id\" text,\n\t\"error\" text,\n\t\"unsubscribe_token\" text NOT NULL,\n\t\"scheduled_for\" bigint,\n\t\"sent_at\" bigint\n);",
+        "CREATE TABLE \"campaign_suppressions\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"user_id\" text NOT NULL,\n\t\"email\" text NOT NULL,\n\t\"reason\" text DEFAULT 'unsubscribed' NOT NULL,\n\t\"created_at\" bigint NOT NULL\n);",
+        "ALTER TABLE \"campaigns\" ADD CONSTRAINT \"campaigns_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE \"campaigns\" ADD CONSTRAINT \"campaigns_mailbox_id_mailboxes_id_fk\" FOREIGN KEY (\"mailbox_id\") REFERENCES \"public\".\"mailboxes\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE \"campaign_recipients\" ADD CONSTRAINT \"campaign_recipients_campaign_id_campaigns_id_fk\" FOREIGN KEY (\"campaign_id\") REFERENCES \"public\".\"campaigns\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "ALTER TABLE \"campaign_suppressions\" ADD CONSTRAINT \"campaign_suppressions_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+        "CREATE INDEX \"campaigns_user_idx\" ON \"campaigns\" USING btree (\"user_id\",\"created_at\");",
+        "CREATE INDEX \"campaigns_due_idx\" ON \"campaigns\" USING btree (\"status\",\"next_send_at\");",
+        "CREATE INDEX \"campaign_recipients_campaign_idx\" ON \"campaign_recipients\" USING btree (\"campaign_id\",\"status\",\"position\");",
+        "CREATE UNIQUE INDEX \"campaign_recipients_token_idx\" ON \"campaign_recipients\" USING btree (\"unsubscribe_token\");",
+        "CREATE UNIQUE INDEX \"campaign_suppressions_user_email_idx\" ON \"campaign_suppressions\" USING btree (\"user_id\",\"email\");"
+      ]
     }
   ]
 }

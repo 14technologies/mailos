@@ -1266,6 +1266,64 @@ export const importJobs = sqliteTable("import_jobs", {
 	finishedAt: timestamp("finished_at"),
 }, (t) => [index("import_jobs_user_idx").on(t.userId, t.createdAt), index("import_jobs_status_idx").on(t.status, t.updatedAt)]);
 
+/**
+ * Bulk sends (mail merge). A campaign holds the template and the sending plan; each spreadsheet row
+ * becomes one recipient. The 5-minute cron hands due recipients to the normal outbound queue, so each
+ * message is sent, stored in Sent and tracked exactly like one written in the composer.
+ */
+export const campaigns = sqliteTable("campaigns", {
+	id: text("id").primaryKey(),
+	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+	mailboxId: text("mailbox_id").notNull().references(() => mailboxes.id, { onDelete: "cascade" }),
+	fromAddress: text("from_address").notNull(),
+	name: text("name").notNull(),
+	status: text("status", { enum: ["draft", "running", "paused", "completed", "cancelled"] }).notNull().default("draft"),
+	subjectTemplate: text("subject_template").notNull(),
+	bodyTemplate: text("body_template").notNull(),
+	// Sending plan and column mapping (JSON, see CampaignSettings).
+	settings: text("settings").notNull().default("{}"),
+	total: integer("total").notNull().default(0),
+	sent: integer("sent").notNull().default(0),
+	failed: integer("failed").notNull().default(0),
+	skipped: integer("skipped").notNull().default(0),
+	consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+	// When the next recipient is due; the cron only looks at campaigns due within its window.
+	nextSendAt: timestamp("next_send_at"),
+	pauseReason: text("pause_reason"),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+	startedAt: timestamp("started_at"),
+	finishedAt: timestamp("finished_at"),
+}, (t) => [index("campaigns_user_idx").on(t.userId, t.createdAt), index("campaigns_due_idx").on(t.status, t.nextSendAt)]);
+
+export const campaignRecipients = sqliteTable("campaign_recipients", {
+	id: text("id").primaryKey(),
+	campaignId: text("campaign_id").notNull().references(() => campaigns.id, { onDelete: "cascade" }),
+	position: integer("position").notNull(),
+	email: text("email").notNull(),
+	name: text("name"),
+	// The spreadsheet row (JSON object of column name to value), used for {{merge fields}}.
+	fields: text("fields").notNull().default("{}"),
+	status: text("status", { enum: ["pending", "queued", "sent", "failed", "skipped", "unsubscribed"] }).notNull().default("pending"),
+	messageId: text("message_id"),
+	error: text("error"),
+	unsubscribeToken: text("unsubscribe_token").notNull(),
+	scheduledFor: timestamp("scheduled_for"),
+	sentAt: timestamp("sent_at"),
+}, (t) => [
+	index("campaign_recipients_campaign_idx").on(t.campaignId, t.status, t.position),
+	uniqueIndex("campaign_recipients_token_idx").on(t.unsubscribeToken),
+]);
+
+/** Addresses that asked not to receive bulk mail from this account; every campaign skips them. */
+export const campaignSuppressions = sqliteTable("campaign_suppressions", {
+	id: text("id").primaryKey(),
+	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+	email: text("email").notNull(),
+	reason: text("reason", { enum: ["unsubscribed", "manual"] }).notNull().default("unsubscribed"),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [uniqueIndex("campaign_suppressions_user_email_idx").on(t.userId, t.email)]);
+
 export const schema = {
 	users,
 	domains,
@@ -1308,4 +1366,7 @@ export const schema = {
 	agentSendApprovals,
 	mcpKeyMailboxes,
 	importJobs,
+	campaigns,
+	campaignRecipients,
+	campaignSuppressions,
 };

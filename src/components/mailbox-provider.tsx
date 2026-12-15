@@ -58,6 +58,8 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
 	const [mailboxes, setMailboxes] = useState<MailboxOption[]>([]);
 	const [selectedMailbox, setSelectedMailboxState] = useState<MailboxOption | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
+	// Bumped when the signed-in account changes, so the list reloads for the new account.
+	const [sessionVersion, setSessionVersion] = useState(0);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -91,13 +93,14 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [sessionVersion]);
 
 	useEffect(() => {
 		function resetMailboxState() {
 			setMailboxes([]);
 			setSelectedMailboxState(null);
 			setIsLoading(true);
+			setSessionVersion((version) => version + 1);
 		}
 
 		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, resetMailboxState);

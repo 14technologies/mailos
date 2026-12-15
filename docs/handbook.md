@@ -88,19 +88,61 @@ If it says **Not set up**:
 
 MailOS never adds its own footer or logo to mail you send.
 
-## 9. Phones
+### Your logo in recipients' inboxes (BIMI)
+
+**Admin → Domains → your domain → Sender logo.** Inboxes that support BIMI show this logo next to your mail, in place of the grey initial.
+1. **Upload your logo as an SVG.** MailOS converts it to the strict format inboxes require: SVG Tiny PS, square, with no scripts or outside links, under 32 KB. If a file can't be converted, the page says what to change, such as removing an embedded photo or a filter.
+2. **Email policy (DMARC).** Logos only show for domains that quarantine or reject mail failing SPF and DKIM. Before you tap **Turn on enforcement**, make sure every service that sends as your domain (newsletters, invoicing, your website's contact form) is set up with SPF or DKIM, or that mail will go to spam.
+3. **BIMI record.** When Cloudflare manages your DNS, MailOS publishes `default._bimi.yourcompany.com` for you. Otherwise, copy the record shown and add it at your DNS provider.
+4. **Mark certificate (optional).** Yahoo Mail shows the logo with steps 1–3. Gmail and Apple Mail also need a Verified Mark Certificate (VMC, needs a registered trademark) or a Common Mark Certificate (CMC, needs the logo in public use for 12 months). Both are bought from a certificate authority such as DigiCert or Sectigo. Upload the `.pem` file they send, and MailOS adds it to the record.
+
+The logo and certificate are served from `https://mail.yourcompany.com/bimi/yourcompany.com.svg` and `.pem`, so MailOS must be reached over HTTPS. Inboxes cache logos, so a change can take a day or more to show.
+
+## 9. Campaigns (bulk sending)
+
+**Campaigns** in the sidebar sends one personal email to every row of a spreadsheet. MailOS sends them from its server on the schedule you choose, so you can close the browser once a campaign is started.
+
+1. **Upload a list.** A CSV or Excel `.xlsx` file, one contact per row, column names in the first row (up to 10,000 rows). Old `.xls` files can't be read: in Excel, use **Save As → .xlsx or CSV**.
+2. **Match the columns.** Pick the column that holds the email address; MailOS guesses it for you. Optionally pick a name column, and a subject or message column if some rows should have their own text. Invalid and repeated addresses are counted and skipped.
+3. **Write the message.** Plain text. Click a column name to insert it as a field, for example `Hello {{First name}},`. Add a fallback for empty cells after a bar: `{{First name|there}}`. The preview shows the exact email for each row; use **Previous / Next** to check a few.
+4. **Choose when to send.**
+   - **Start**: as soon as you start it, or at a set date and time.
+   - **Time zone, sending hours and days**: for example 09:00–17:00, Monday to Friday, in the recipients' time zone. Emails due outside these hours wait for the next opening.
+   - **Emails per day**: the most MailOS sends in one day; the rest continue the next sending day.
+   - **Wait between emails**: a random wait between the shortest and longest you set (at least 10 seconds), so mail doesn't leave at machine-like intervals.
+   - **Pause after failures in a row**: stops the campaign if that many emails fail one after another (default 5), so you can fix the cause.
+5. **Review and start**, or **Save as draft** to start later.
+
+**While it runs**, the campaign page shows sent, scheduled, waiting, failed, skipped and unsubscribed counts, the next send time and every recipient's status. From there you can:
+- **Pause / Resume**: pausing also pulls back emails that were scheduled but not yet sent.
+- **Cancel campaign**: nothing more is sent. This can't be undone.
+- **Send me a test**: sends the first row's email to your own address with `[Test]` in the subject.
+- **Download results**: a CSV of every recipient with status, time and any error.
+
+Every campaign email appears in **Sent** like any other mail, and replies arrive in your inbox.
+
+**Unsubscribe.** By default each email gets an unsubscribe link and the one-click unsubscribe header that Gmail and Yahoo require for bulk mail. Someone who unsubscribes is never emailed by any of your later campaigns either. You can turn the link off, but more of your mail may then go to spam, and many countries' laws require it for marketing email.
+
+**Staying out of spam folders**
+- Only email people who expect to hear from you or whose work makes your message relevant to them.
+- On a new address or domain, start with 20–50 emails a day and increase slowly over a few weeks.
+- Keep the gap at 2–5 minutes or more, and send during working hours.
+- Make sure your domain's SPF, DKIM and DMARC show green under **Admin → Domains**.
+- Leave **Track opens** off unless you need it: the tracking image can lower delivery.
+
+## 10. Phones
 
 - **Android**: install the MailOS app (APK from the releases page), enter `https://mail.yourcompany.com` once, then sign in.
 - **iPhone / any phone**: open `https://mail.yourcompany.com` in the browser → Share → **Add to Home Screen**. It works like an app and can show notifications.
 
 On the phone: swipe a message right to mark read/unread, left to archive, pull down to refresh, and tap **Compose** at the bottom right.
 
-## 10. Moving from Gmail, Outlook or another provider
+## 11. Moving from Gmail, Outlook or another provider
 
 - **Import old mail**: **Settings → Import** (Gmail Takeout `.mbox`, IMAP, or a zip export).
 - **Switching MX**: step 4 can replace the old provider's MX records. Mail starts arriving in MailOS within minutes; keep the old account open for a week in case a sender's server cached the old records.
 
-## 11. Updating
+## 12. Updating
 
 **Admin → General → Update** when a new version is available, then **Admin → Update database** if prompted. Your data and dashboard variables are kept.
 

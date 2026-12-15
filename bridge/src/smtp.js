@@ -30,7 +30,7 @@ export function withEnvelopeBcc(raw, envelopeRecipients) {
 	return Buffer.concat([Buffer.from(`Bcc: ${extra.join(", ")}\r\n`, "latin1"), raw]);
 }
 
-export function createSmtpServer({ authenticate, tlsOptions, secure, maxSize = 25 * 1024 * 1024, log = () => {} }) {
+export function createSmtpServer({ authenticate, tlsOptions, secure, maxSize = 25 * 1024 * 1024, log = () => {}, onSent = () => {} }) {
 	return new SMTPServer({
 		name: process.env.BRIDGE_HOSTNAME || "mailos-bridge",
 		banner: "MailOS SMTP submission (by 14 Technologies)",
@@ -84,6 +84,15 @@ export function createSmtpServer({ authenticate, tlsOptions, secure, maxSize = 2
 					const raw = withEnvelopeBcc(Buffer.concat(chunks), session.envelope.rcptTo.map((r) => r.address));
 					const id = await auth.client.sendRaw({ raw, draftsId: auth.mailbox.drafts, identityId: session.identityId });
 					log("smtp sent", auth.address, id);
+					// Lets IMAP APPEND of the app's "sent copy" point at the message MailOS filed in Sent.
+					const messageId = readHeaders(raw).find(([name]) => name === "message-id")?.[1];
+					if (id && messageId) {
+						try {
+							onSent(auth.address, messageId, id);
+						} catch (error) {
+							log("smtp sent record", error?.message);
+						}
+					}
 					callback(null, `Message accepted by MailOS${id ? ` (${id})` : ""}`);
 				} catch (error) {
 					log("smtp send failed", auth.address, error?.message);

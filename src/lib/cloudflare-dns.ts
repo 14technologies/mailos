@@ -34,6 +34,19 @@ export async function deleteDnsRecord(
 	});
 }
 
+/** Changes the content of an existing record, keeping its name, type and TTL. */
+export async function updateDnsRecordContent(
+	env: CloudflareEnv,
+	zoneId: string,
+	recordId: string,
+	content: string,
+): Promise<CfDnsRecord> {
+	return cfRequest<CfDnsRecord>(env, `/zones/${zoneId}/dns_records/${recordId}`, {
+		method: "PATCH",
+		body: JSON.stringify({ content }),
+	});
+}
+
 export async function createDnsRecord(
 	env: CloudflareEnv,
 	zoneId: string,

@@ -7,18 +7,25 @@ services:
     environment:
       TLS_CERT: /certs/live/${BRIDGE_HOSTNAME}/fullchain.pem
       TLS_KEY: /certs/live/${BRIDGE_HOSTNAME}/privkey.pem
+      # IMAP UIDs must survive restarts and rebuilds, so the store is on a volume.
+      BRIDGE_DB: /app/data/bridge.sqlite
       # The container runs as a non-root user, so it listens on high ports mapped below.
+      IMAPS_PORT: "1993"
+      IMAP_PORT: "1143"
       POP3S_PORT: "1995"
+      POP3_PORT: "1110"
       SMTPS_PORT: "1465"
       SUBMISSION_PORT: "1587"
-      POP3_PORT: "1110"
     volumes:
       - ./letsencrypt:/certs:ro
+      - bridge-data:/app/data
     ports:
+      - "993:1993"   # IMAP over TLS (two-way sync, recommended)
+      - "143:1143"   # IMAP with STARTTLS
       - "995:1995"   # POP3 over TLS (receive)
+      - "110:1110"   # POP3 with STLS (receive)
       - "465:1465"   # SMTP over TLS (send)
       - "587:1587"   # SMTP submission with STARTTLS (send)
-      - "110:1110"   # POP3 with STLS (receive)
 
   # Free Let's Encrypt certificate. Run once:  docker compose run --rm -p 80:80 certbot certonly --standalone -d $BRIDGE_HOSTNAME && sudo chown -R 1000:1000 letsencrypt
   # Renewal (cron, e.g. weekly):              docker compose run --rm -p 80:80 certbot renew && sudo chown -R 1000:1000 letsencrypt && docker compose restart bridge
@@ -27,3 +34,6 @@ services:
     profiles: ["tools"]
     volumes:
       - ./letsencrypt:/etc/letsencrypt
+
+volumes:
+  bridge-data:
