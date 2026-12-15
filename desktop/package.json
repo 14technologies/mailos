@@ -1,0 +1,138 @@
+{
+  "name": "mailos-desktop",
+  "productName": "MailOS",
+  "version": "1.0.0",
+  "description": "MailOS by 14 Technologies: business email, calendar and Drive for your own domain.",
+  "author": "14 Technologies <info@14technologies.com>",
+  "homepage": "https://14technologies.github.io/mailos/",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node scripts/icons.mjs",
+    "smoke": "electron . --smoke-test",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "allowScripts": {
+    "electron-winstaller": false
+  },
+  "build": {
+    "appId": "com.fourteen.mailos",
+    "productName": "MailOS",
+    "copyright": "Copyright © 2026 14 Technologies",
+    "artifactName": "MailOS-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "MailOS-Windows-${arch}-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MailOS",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "MailOS-Windows-Portable.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon-mac.png",
+      "category": "public.app-category.productivity",
+      "artifactName": "MailOS-macOS.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "title": "MailOS"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "rpm",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Office;Email;Network",
+      "executableName": "mailos",
+      "synopsis": "Business email, calendar and Drive on your own domain",
+      "artifactName": "MailOS-Linux-${arch}.${ext}",
+      "desktop": {
+        "entry": {
+          "StartupWMClass": "MailOS",
+          "Keywords": "email;mail;calendar;drive;"
+        }
+      }
+    },
+    "deb": {
+      "packageName": "mailos"
+    },
+    "rpm": {
+      "packageName": "mailos"
+    }
+  }
+}
