@@ -13,6 +13,7 @@ import { loadMessageAttachmentContents, storeMessageAttachments, validateAttachm
 import type { AttachmentContent } from "@/lib/email/attachment-types";
 import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
+import { isDailyLimitError, nextUsageReset } from "@/lib/email/overflow";
 import { prepareCloudflareAttachments } from "@/lib/email/cloud-attachment-utils";
 import { ensureTrackingToken, getTrackingHostForSender } from "@/lib/tracking/open-tracking";
 import { setFollowUp } from "@/lib/follow-ups/service";
@@ -207,7 +208,11 @@ export async function sendEmail(
 	return { messageId };
 }
 
-async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Promise<void> {
+/**
+ * `holdWhenFull`: a queued (scheduled or campaign) message that finds every sending service at its
+ * daily limit goes back in the queue for just after midnight UTC instead of failing.
+ */
+async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, options: { holdWhenFull?: boolean } = {}): Promise<void> {
 	const { input, messageId, jobId, from, mailboxId, to, cc, bcc, headers, attachments } = delivery;
 	const db = getDb(env);
 	const toAddr = joinEmailAddressList(to);
@@ -290,6 +295,12 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 		});
 	} catch (err) {
 		const error = err instanceof Error ? err.message : "Send failed";
+		if (options.holdWhenFull && isDailyLimitError(err)) {
+			const retryAt = nextUsageReset();
+			await db.update(outboundJobs).set({ status: "queued", scheduledAt: retryAt, error, updatedAt: new Date() }).where(eq(outboundJobs.id, jobId));
+			await enqueueOutboundJob(env, jobId, messageId, retryAt);
+			return;
+		}
 		await db.update(messages).set({ status: "failed" }).where(eq(messages.id, messageId));
 		await db
 			.update(outboundJobs)
@@ -446,5 +457,5 @@ export async function processOutboundQueue(
 		return;
 	}
 	delivery.attachments = await loadMessageAttachmentContents(env, payload.messageId);
-	await deliverEmail(env, delivery);
+	await deliverEmail(env, delivery, { holdWhenFull: true });
 }

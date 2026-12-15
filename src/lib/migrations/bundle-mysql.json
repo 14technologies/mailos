@@ -332,6 +332,13 @@
         "CREATE UNIQUE INDEX `campaign_recipients_token_idx` ON `campaign_recipients` (`unsubscribe_token`);",
         "CREATE UNIQUE INDEX `campaign_suppressions_user_email_idx` ON `campaign_suppressions` (`user_id`,`email`);"
       ]
+    },
+    {
+      "name": "0011_sending_overflow.sql",
+      "statements": [
+        "ALTER TABLE `app_settings` ADD `sending_overflow` longtext;",
+        "CREATE TABLE `sending_provider_usage` (\n\t`id` varchar(191) NOT NULL,\n\t`provider` longtext NOT NULL,\n\t`day` longtext NOT NULL,\n\t`sent` bigint NOT NULL DEFAULT 0,\n\t`exhausted_at` bigint,\n\t`updated_at` bigint NOT NULL,\n\tCONSTRAINT `sending_provider_usage_id` PRIMARY KEY(`id`)\n);"
+      ]
     }
   ]
 }

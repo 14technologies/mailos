@@ -5,6 +5,8 @@ import { requireAwsConfig } from "@/lib/aws/config";
 import { sendSesEmail } from "@/lib/aws/ses";
 import { getEmailAddress } from "@/lib/email/address";
 import type { OutboundProviderConfig, OutboundProviderMessage, ResendKeyStatus } from "@/lib/email/outbound-provider-types";
+import { activeOverflowProviders, getOverflowSettings, readyFor, recipientCount, runOverflow, sendOverflowProvider } from "@/lib/email/overflow";
+import { ProviderQuotaError } from "@/lib/email/overflow-senders";
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
@@ -95,13 +97,40 @@ async function sendWithResend(
 		}),
 	});
 	if (!response.ok) {
-		const body = (await response.json().catch(() => null)) as { message?: string } | null;
-		throw new Error(`Resend: ${body?.message ?? `request failed (${response.status})`}`);
+		const body = (await response.json().catch(() => null)) as { message?: string; name?: string } | null;
+		const detail = `Resend: ${body?.message ?? `request failed (${response.status})`}`;
+		// daily_quota_exceeded / monthly_quota_exceeded: the free plan is used up, so overflow can take over.
+		if (body?.name?.includes("quota")) throw new ProviderQuotaError(detail);
+		throw new Error(detail);
 	}
 	return { messageId };
 }
 
+/**
+ * Sends through the domain's provider, or, with overflow sending on, through the first provider in
+ * the chain that still has room today (see src/lib/email/overflow.ts).
+ */
 export async function sendThroughProvider(
+	env: CloudflareEnv,
+	config: OutboundProviderConfig,
+	message: OutboundProviderMessage,
+	idempotencyKey?: string,
+): Promise<{ messageId: string }> {
+	const settings = await getOverflowSettings(env).catch(() => null);
+	const fromDomain = getEmailAddress(message.from).split("@")[1] ?? "";
+	// A service whose domain check has not passed yet would only refuse the mail.
+	const overflow = settings ? activeOverflowProviders(settings).filter((provider) => readyFor(provider, fromDomain)) : [];
+	if (!settings || !overflow.length) return sendDirect(env, config, message, idempotencyKey);
+	// Mailjet and Brevo set their own Message-ID; MailOS keeps one of its own for the copy in Sent.
+	const messageId = message.headers?.["Message-ID"] ?? mintMessageId(message.from);
+	const { messageId: sentId } = await runOverflow(env, [
+		{ key: config.provider, dailyLimit: settings.primaryDailyLimit, send: () => sendDirect(env, config, message, idempotencyKey) },
+		...overflow.map((provider) => ({ key: provider.id, dailyLimit: provider.dailyLimit, send: () => sendOverflowProvider(provider, message, messageId) })),
+	], recipientCount(message));
+	return { messageId: sentId };
+}
+
+async function sendDirect(
 	env: CloudflareEnv,
 	config: OutboundProviderConfig,
 	message: OutboundProviderMessage,
