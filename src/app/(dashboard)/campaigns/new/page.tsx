@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { AlertTriangle, ArrowLeft, FileSpreadsheet, Loader2, Upload } from "@/components/icons";
+import { AlertTriangle, ArrowLeft, Download, FileSpreadsheet, Loader2, Send, Upload } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,8 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { authFetch } from "@/lib/auth/client";
 import { cleanEmail, isValidRecipientEmail, missingFields, renderMessage } from "@/lib/campaigns/merge";
-import { DEFAULT_SCHEDULE, SCHEDULE_LIMITS, type CampaignSchedule } from "@/lib/campaigns/schedule";
-import { readSpreadsheet, type SheetData } from "@/lib/campaigns/spreadsheet";
+import { DEFAULT_SCHEDULE, SCHEDULE_LIMITS, planNextSend, type CampaignSchedule } from "@/lib/campaigns/schedule";
+import { TEMPLATE_GRID, gridToCsv, gridToXlsx, readSpreadsheet, type SheetData } from "@/lib/campaigns/spreadsheet";
 import type { CampaignSummary, CreateCampaignInput } from "@/lib/campaigns/types";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
@@ -61,6 +61,20 @@ function estimateDays(count: number, schedule: CampaignSchedule): number {
 	const averageGap = (schedule.minGapSeconds + schedule.maxGapSeconds) / 2;
 	const perDay = Math.max(1, Math.min(schedule.dailyLimit, Math.floor((minutes * 60) / averageGap) + 1));
 	return Math.ceil(count / perDay);
+}
+
+function downloadTemplate(kind: "csv" | "xlsx") {
+	const blob = kind === "csv"
+		? new Blob([gridToCsv(TEMPLATE_GRID)], { type: "text/csv;charset=utf-8" })
+		: new Blob([gridToXlsx(TEMPLATE_GRID)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = `mailos-campaign-template.${kind}`;
+	document.body.appendChild(link);
+	link.click();
+	link.remove();
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function Section({ step, title, description, children }: { step: number; title: string; description?: string; children: React.ReactNode }) {
@@ -110,7 +124,7 @@ export default function NewCampaignPage() {
 	const [trackOpens, setTrackOpens] = useState(false);
 	const [unsubscribeLink, setUnsubscribeLink] = useState(true);
 	const [stopAfterFailures, setStopAfterFailures] = useState(5);
-	const [saving, setSaving] = useState<"draft" | "start" | null>(null);
+	const [saving, setSaving] = useState<"draft" | "start" | "test" | null>(null);
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
 	const senderOptions = useMemo(() => mailboxes.flatMap((mailbox) => {
@@ -159,16 +173,17 @@ export default function NewCampaignPage() {
 	}
 
 	const checked = useMemo(() => {
-		if (!sheet || !emailColumn) return { valid: 0, invalid: 0, duplicate: 0 };
+		const status: ("ok" | "invalid" | "duplicate")[] = [];
+		if (!sheet || !emailColumn) return { valid: 0, invalid: 0, duplicate: 0, status };
 		const seen = new Set<string>();
 		let valid = 0; let invalid = 0; let duplicate = 0;
 		for (const row of sheet.rows) {
 			const email = cleanEmail(row[emailColumn] ?? "");
-			if (!isValidRecipientEmail(email)) invalid++;
-			else if (seen.has(email)) duplicate++;
-			else { seen.add(email); valid++; }
+			if (!isValidRecipientEmail(email)) { invalid++; status.push("invalid"); }
+			else if (seen.has(email)) { duplicate++; status.push("duplicate"); }
+			else { seen.add(email); valid++; status.push("ok"); }
 		}
-		return { valid, invalid, duplicate };
+		return { valid, invalid, duplicate, status };
 	}, [sheet, emailColumn]);
 
 	function insertField(column: string) {
@@ -191,6 +206,14 @@ export default function NewCampaignPage() {
 	const preview = sheet ? renderMessage(previewSubjectTemplate, previewBodyTemplate, { email: cleanEmail(row[emailColumn] ?? ""), name: nameColumn ? row[nameColumn] ?? "" : "", ...row }, { unsubscribeUrl: unsubscribeLink ? "https://…/unsubscribe" : null, footer: t("campaigns.unsubscribeFooter") }) : null;
 	const unknownFields = sheet ? missingFields(`${subject}\n${body}`, [...sheet.columns, "email", "name"]) : [];
 	const days = estimateDays(checked.valid, schedule);
+	const previewStatus = checked.status[previewIndex] ?? "ok";
+	// When the first email would go out, so a campaign started after hours doesn't look stuck.
+	const startAtIso = startMode === "later" && startLocal ? new Date(startLocal).toISOString() : null;
+	const firstSend = useMemo(() => {
+		if (!schedule.days.length || (startMode === "later" && !startLocal)) return null;
+		try { return planNextSend({ ...schedule, startAt: startAtIso }, new Date(), null, () => 0); } catch { return null; }
+	}, [schedule, startMode, startLocal, startAtIso]);
+	const firstSendText = firstSend ? new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: schedule.timeZone }).format(firstSend) : "";
 
 	const problems: string[] = [];
 	if (!sheet) problems.push(t("campaigns.problem.file"));
@@ -205,14 +228,15 @@ export default function NewCampaignPage() {
 		setSchedule((current) => ({ ...current, ...patch }));
 	}
 
-	async function save(start: boolean) {
+	async function save(mode: "start" | "draft" | "test") {
+		const start = mode === "start";
 		if (!sheet || problems.length) return;
 		const option = senderOptions.find((o) => o.value === sender);
 		if (!option) return;
-		setSaving(start ? "start" : "draft");
+		setSaving(mode);
 		setSubmitError(null);
 		try {
-			const startAt = startMode === "later" && startLocal ? new Date(startLocal).toISOString() : null;
+			const startAt = startAtIso;
 			const input: CreateCampaignInput = {
 				name: name.trim() || fileName,
 				mailboxId: option.mailboxId,
@@ -237,6 +261,13 @@ export default function NewCampaignPage() {
 					const failure = await started.json().catch(() => ({})) as { error?: string };
 					throw new Error(failure.error || t("campaigns.startFailed"));
 				}
+			}
+			if (mode === "test") {
+				// Saved as a draft first, so the test is exactly what the campaign will send.
+				const tested = await authFetch(`/api/campaigns/${data.campaign.id}/test`, { method: "POST" });
+				const result = await tested.json().catch(() => ({})) as { to?: string; error?: string };
+				router.push(tested.ok ? `/campaigns/${data.campaign.id}?tested=${encodeURIComponent(result.to ?? "")}` : `/campaigns/${data.campaign.id}`);
+				return;
 			}
 			router.push(`/campaigns/${data.campaign.id}`);
 		} catch (error) {
@@ -272,6 +303,13 @@ export default function NewCampaignPage() {
 						<input ref={fileInput} type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={onFile} aria-label={t("campaigns.file.choose")} />
 						<Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>{sheet ? t("campaigns.file.replace") : t("campaigns.file.choose")}</Button>
 					</div>
+					{!sheet && (
+						<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-neutral-600">
+							<span>{t("campaigns.template.label")}</span>
+							<button type="button" onClick={() => downloadTemplate("xlsx")} className="inline-flex items-center gap-1 font-medium text-teal-700 hover:underline"><Download className="h-4 w-4" />{t("campaigns.template.xlsx")}</button>
+							<button type="button" onClick={() => downloadTemplate("csv")} className="inline-flex items-center gap-1 font-medium text-teal-700 hover:underline"><Download className="h-4 w-4" />{t("campaigns.template.csv")}</button>
+						</div>
+					)}
 					{fileError && <p role="alert" className="mt-3 text-sm text-red-700">{fileError}</p>}
 					{sheet && (
 						<div className="mt-4 overflow-x-auto rounded-xl border border-neutral-200">
@@ -357,6 +395,9 @@ export default function NewCampaignPage() {
 									<Button type="button" variant="outline" size="sm" disabled={!sheet || previewIndex >= sheet.rows.length - 1} onClick={() => setPreviewIndex((i) => i + 1)}>{t("campaigns.preview.next")}</Button>
 								</div>
 							</div>
+							{previewStatus !== "ok" && (
+								<p className="flex items-start gap-2 border-b border-neutral-200 bg-amber-50 px-4 py-2 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{t(previewStatus === "invalid" ? "campaigns.preview.skipInvalid" : "campaigns.preview.skipDuplicate")}</p>
+							)}
 							<div className="space-y-1 px-4 py-3 text-sm">
 								<p className="text-neutral-600">{t("campaigns.preview.to")} <span className="text-neutral-900">{cleanEmail(row[emailColumn] ?? "") || "—"}</span></p>
 								<p className="text-neutral-600">{t("campaigns.preview.subject")} <span className="font-medium text-neutral-900">{preview.subject || "—"}</span></p>
@@ -446,16 +487,20 @@ export default function NewCampaignPage() {
 				<section className="rounded-2xl bg-neutral-50 p-5 md:p-6">
 					<h2 className="font-semibold text-neutral-900">{t("campaigns.review.title")}</h2>
 					{sheet && checked.valid > 0 && <p className="mt-1 text-sm text-neutral-700">{t("campaigns.review.summary", { count: checked.valid, days, limit: schedule.dailyLimit })}</p>}
+					{sheet && checked.valid > 0 && firstSendText && <p className="mt-1 text-sm text-neutral-700">{t("campaigns.review.firstEmail", { time: firstSendText, zone: schedule.timeZone.replace(/_/g, " ") })}</p>}
 					{problems.length > 0 && (
 						<ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-neutral-700">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
 					)}
 					{submitError && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{submitError}</p>}
 					<div className="mt-4 flex flex-wrap gap-2">
-						<Button type="button" disabled={!!problems.length || !!saving} onClick={() => void save(true)}>
+						<Button type="button" disabled={!!problems.length || !!saving} onClick={() => void save("start")}>
 							{saving === "start" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{startMode === "later" ? t("campaigns.review.schedule") : t("campaigns.review.start")}
 						</Button>
-						<Button type="button" variant="outline" disabled={!!problems.length || !!saving} onClick={() => void save(false)}>
+						<Button type="button" variant="outline" disabled={!!problems.length || !!saving} onClick={() => void save("draft")}>
 							{saving === "draft" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("campaigns.review.draft")}
+						</Button>
+						<Button type="button" variant="outline" disabled={!!problems.length || !!saving} onClick={() => void save("test")}>
+							{saving === "test" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}{t("campaigns.review.test")}
 						</Button>
 					</div>
 					<p className="mt-3 text-xs text-neutral-500">{t("campaigns.review.consent")}</p>

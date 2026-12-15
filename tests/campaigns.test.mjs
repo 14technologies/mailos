@@ -161,3 +161,13 @@ test("an XLSX file is read from its first sheet, with shared strings, inline tex
 test("old binary .xls files are refused with a clear reason", async () => {
 	await assert.rejects(sheet.readSpreadsheet({ name: "old.xls", arrayBuffer: async () => new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer }), /old-excel/);
 });
+
+test("the downloadable templates read back as the same list", async () => {
+	const csv = sheet.gridToCsv(sheet.TEMPLATE_GRID);
+	assert.deepEqual(sheet.parseCsv(csv), sheet.TEMPLATE_GRID.map((row) => row.map((cell) => cell)).filter((row) => row.some((c) => c)));
+	const xlsx = sheet.gridToXlsx([["Email", "Name, with comma"], ["a@example.com", "Zoë & <Co>"]]);
+	assert.deepEqual(await sheet.parseXlsx(xlsx.buffer), [["Email", "Name, with comma"], ["a@example.com", "Zoë & <Co>"]]);
+	const read = await sheet.readSpreadsheet({ name: "template.xlsx", arrayBuffer: async () => sheet.gridToXlsx(sheet.TEMPLATE_GRID).buffer });
+	assert.deepEqual(read.columns, sheet.TEMPLATE_GRID[0]);
+	assert.equal(read.rows.length, sheet.TEMPLATE_GRID.length - 1);
+});
