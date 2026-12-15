@@ -14,7 +14,7 @@
     "smoke": "electron . --smoke-test",
     "dist": "electron-builder --publish never",
     "dist:win": "electron-builder --win --publish never",
-    "dist:mac": "electron-builder --mac --publish never -c.mac.identity=-",
+    "dist:mac": "electron-builder --mac --publish never",
     "dist:linux": "electron-builder --linux --publish never"
   },
   "devDependencies": {
@@ -83,9 +83,10 @@
           ]
         }
       ],
-      "icon": "build/icon-mac.png",
       "category": "public.app-category.productivity",
+      "icon": "build/icon-mac.png",
       "artifactName": "MailOS-macOS.${ext}",
+      "identity": "-",
       "hardenedRuntime": false
     },
     "dmg": {

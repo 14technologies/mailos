@@ -56,10 +56,9 @@ jobs:
           if [ "$RUNNER_OS" = "macOS" ]; then
             if [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
               # Developer ID signature and Apple notarization: no warning on first open, and self-updates.
+              # (Without these secrets the app keeps the ad-hoc signature set in package.json.)
+              node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json"));delete p.build.mac.identity;fs.writeFileSync("package.json",JSON.stringify(p,null,2))'
               EXTRA="-c.mac.hardenedRuntime=true -c.mac.notarize=true"
-            else
-              # Ad-hoc signature until there is a Developer ID (Apple silicon needs at least this).
-              EXTRA="-c.mac.identity=-"
             fi
           fi
           [ "$RUNNER_OS" = "macOS" ] || unset CSC_LINK CSC_KEY_PASSWORD
