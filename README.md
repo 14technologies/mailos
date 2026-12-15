@@ -41,10 +41,10 @@ MailOS has free apps for **Windows, Mac, Linux, Android and iPhone**. Each one o
 
 | Device | Install |
 |---|---|
-| Windows 10 and 11 | [Installer (x64)](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-x64-Setup.exe) · [ARM](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-arm64-Setup.exe) · [Portable](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Portable.exe) |
+| Windows 10 and 11 | [Installer](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Setup.exe) · [Portable](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Portable.exe) |
 | Mac (Apple silicon and Intel) | [MailOS-macOS.dmg](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.dmg) |
 | Linux | [AppImage](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-x64.AppImage), `.deb` and `.rpm` on the [release page](https://github.com/14technologies/mailos/releases/tag/apps-v1.0.0) |
-| Android 8+ | [MailOS-Android.apk](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk) (1.0.13) |
+| Android 8+ | [MailOS-Android.apk](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk) (1.0.14) |
 | iPhone and iPad | Open your MailOS address in Safari → Share → **Add to Home Screen** (push notifications on iOS 16.4+) |
 
 The desktop apps stay near the clock when you close the window, so new mail still arrives as a notification, and show your unread count. They are not code-signed yet: on Windows choose **More info → Run anyway**, on a Mac right-click → **Open** the first time. Source: [`desktop/`](desktop/README.md), [`ios/`](ios/README.md), [`android/`](android/README.md).

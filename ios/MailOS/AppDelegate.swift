@@ -29,6 +29,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationC
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         MailCheck.clearBadge()
+        UpdateCheck.run(from: window?.rootViewController)
     }
 
     /// The server screen on first launch, the inbox afterwards.

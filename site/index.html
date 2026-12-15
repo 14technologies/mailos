@@ -79,6 +79,11 @@ h2{margin:8px auto 0;max-width:760px;text-align:center;font-size:clamp(28px,4vw,
 .more{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:26px}
 pre{overflow:auto;padding:16px;border-radius:14px;background:#07090a;border:1px solid var(--line);color:#cfe;font-size:13px}
 
+.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.list{margin:10px 0 0;padding-left:18px;color:var(--mut);font-size:15px}
+.list li{margin:6px 0}
+.list b{color:var(--tx)}
+.card a{color:var(--a2)}
 .apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px}
 .app{display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
 .app.is-you{border-color:#fff;box-shadow:0 0 0 1px #fff}
@@ -106,7 +111,7 @@ footer a{color:var(--mut)}
 .rv{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.9,.25,1)}
 .rv.in{opacity:1;transform:none}
 
-@media (max-width:860px){.grid,.steps,.apps{grid-template-columns:1fr}.nav nav a:not(.btn){display:none}}
+@media (max-width:860px){.grid,.grid.two,.steps,.apps{grid-template-columns:1fr}.nav nav a:not(.btn){display:none}}
 @media (max-width:480px){.hero{padding-top:48px}.lead{font-size:16px}.cta .btn{width:100%}.brand small{display:none}}
 @media (prefers-reduced-motion:reduce){.plane{animation:none}.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
 </style>
@@ -114,7 +119,7 @@ footer a{color:var(--mut)}
 <body>
 <header class="nav"><div class="w">
  <a class="brand" href="#top"><img src="assets/logo-64.png" alt="" width="32" height="32">MailOS <small>by 14 Technologies</small></a>
- <nav><a href="#demo">Demo</a><a href="#new">What's new</a><a href="#apps">Apps</a><a href="#free">What's free</a><a href="#install">Install</a><a href="https://github.com/14technologies/mailos">GitHub</a><a class="btn pri" href="#install">Get it free</a></nav>
+ <nav><a href="#demo">Demo</a><a href="#new">What's new</a><a href="#apps">Apps</a><a href="#safe">Safety</a><a href="#free">What's free</a><a href="#install">Install</a><a href="https://github.com/14technologies/mailos">GitHub</a><a class="btn pri" href="#install">Get it free</a></nav>
 </div></header>
 
 <main id="top">
@@ -213,15 +218,15 @@ footer a{color:var(--mut)}
  <div class="apps">
   <div class="app rv" data-os="windows">
    <div class="app-h"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg><b>Windows</b><small>Windows 10 and 11</small></div>
-   <a class="btn pri" href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-x64-Setup.exe">Download for Windows</a>
-   <p class="alt"><a href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-arm64-Setup.exe">ARM PCs</a> · <a href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Portable.exe">Portable (no install)</a></p>
-   <p class="note">If Windows shows "Windows protected your PC", choose <b>More info</b> then <b>Run anyway</b>.</p>
+   <a class="btn pri" href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Setup.exe">Download for Windows</a>
+   <p class="alt">Works on ARM PCs too · <a href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Portable.exe">Portable (no install)</a></p>
+   <p class="note">If Windows shows "Windows protected your PC", choose <b>More info</b> then <b>Run anyway</b>. <a href="#safe">Why?</a></p>
   </div>
   <div class="app rv" data-os="mac">
    <div class="app-h"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.5 1.3-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.5 1-1.4 1.3-2.7 1.4-2.8-.1 0-2.3-.9-2.3-4zM13.9 5c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg><b>Mac</b><small>macOS 12 or later, Apple silicon and Intel</small></div>
    <a class="btn pri" href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.dmg">Download for Mac</a>
    <p class="alt"><a href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.zip">Zip file</a></p>
-   <p class="note">Drag MailOS to Applications. The first time, right-click it and choose <b>Open</b> (or System Settings → Privacy &amp; Security → <b>Open Anyway</b>).</p>
+   <p class="note">Drag MailOS to Applications. The first time, right-click it and choose <b>Open</b> (or System Settings → Privacy &amp; Security → <b>Open Anyway</b>). <a href="#safe">Why?</a></p>
   </div>
   <div class="app rv" data-os="linux">
    <div class="app-h"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 2c-2.2 0-3.6 1.9-3.6 4.6 0 1.4.3 2.4-.6 3.9-1 1.6-2.6 3.6-2.6 6 0 .6.1 1.1.3 1.6-.8.4-1.5 1-1.5 1.7 0 1.1 1.7 1.2 3.3 1.7 1.2.4 2 .5 2.7-.2.5.1 1.2.2 2 .2s1.5-.1 2-.2c.7.7 1.5.6 2.7.2 1.6-.5 3.3-.6 3.3-1.7 0-.7-.7-1.3-1.5-1.7.2-.5.3-1 .3-1.6 0-2.4-1.6-4.4-2.6-6-.9-1.5-.6-2.5-.6-3.9C15.6 3.9 14.2 2 12 2zm-1.6 4c.4 0 .7.5.7 1.1s-.3 1.1-.7 1.1-.7-.5-.7-1.1.3-1.1.7-1.1zm3.2 0c.4 0 .7.5.7 1.1s-.3 1.1-.7 1.1-.7-.5-.7-1.1.3-1.1.7-1.1zM12 9.3c.9 0 2 .6 2 1.1s-1.1 1.1-2 1.1-2-.6-2-1.1 1.1-1.1 2-1.1z"/></svg><b>Linux</b><small>Ubuntu, Debian, Fedora and others</small></div>
@@ -232,7 +237,7 @@ footer a{color:var(--mut)}
   <div class="app rv" data-os="android">
    <div class="app-h"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M7.2 3.4 8.6 5.9A8 8 0 0 1 12 5.2c1.2 0 2.4.3 3.4.7l1.4-2.5.9.5-1.4 2.5A7.6 7.6 0 0 1 20 13H4a7.6 7.6 0 0 1 3.7-6.6L6.3 3.9zM8.5 9a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM4 14h16v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg><b>Android</b><small>Android 8 or later</small></div>
    <a class="btn pri" href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk">Download for Android</a>
-   <p class="alt">Version 1.0.13 · new-mail notifications even when the app is closed</p>
+   <p class="alt">Version 1.0.14 · notifications even when closed · updates itself</p>
    <p class="note">Open the downloaded file and allow installing from your browser when Android asks.</p>
   </div>
   <div class="app rv" data-os="ios">
@@ -241,7 +246,32 @@ footer a{color:var(--mut)}
    <p class="note">This gives MailOS its own icon, full screen and push notifications. The App Store version is on its way; developers can sideload the <a href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-iPhone-unsigned.ipa">iPhone app file</a>.</p>
   </div>
  </div>
- <ul class="ticks"><li>New-mail notifications</li><li>Unread count in the tray and Dock</li><li>Starts with your computer (optional)</li><li>Links open in your browser</li><li>Free, no account with us</li></ul>
+ <ul class="ticks"><li>New-mail notifications</li><li>Updates itself, you stay signed in</li><li>Unread count in the tray and Dock</li><li>Starts with your computer (optional)</li><li>Links open in your browser</li><li>Free, no account with us</li></ul>
+</div></section>
+
+<section class="sec" id="safe" style="background:var(--bg2)"><div class="w">
+ <p class="eye">Updates and safety</p>
+ <h2>Always up to date. Safe to install.</h2>
+ <div class="grid two">
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></span><b>Updates that keep you signed in</b>
+   <ul class="list">
+    <li><b>New MailOS features</b> reach every app by themselves: the apps show your live MailOS server, so there is nothing to install.</li>
+    <li><b>New app versions</b>: Windows and Linux download them in the background and finish on the next restart. Android shows <b>Update</b> and installs in about a minute. Mac and iPhone show a notice with a one-tap download.</li>
+    <li><b>Required updates</b>: if an old version must be replaced, the app says so and walks you through it before opening your mail.</li>
+    <li>Updates never touch your sign-in, server address or settings, so you <b>stay signed in</b>.</li>
+   </ul>
+  </div>
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg></span><b>Why does my computer show a warning?</b>
+   <p>Windows and macOS warn about any app that is not yet signed with a paid publisher certificate from Microsoft or Apple. It is a notice about the publisher, not a virus warning. We are getting the apps signed so the warnings go away. Until then you can check every file yourself:</p>
+   <ul class="list">
+    <li><b>Open source</b>: every line is public on <a href="https://github.com/14technologies/mailos">GitHub</a>.</li>
+    <li><b>Built in public</b>: GitHub builds each file from that source and publishes a signed record of it. Check one with <code>gh attestation verify MailOS-Windows-Setup.exe -R 14technologies/mailos</code>.</li>
+    <li><b>Checksums</b>: compare your download with <code>SHA256SUMS.txt</code> on the <a href="https://github.com/14technologies/mailos/releases/tag/apps-v1.0.0">release page</a>.</li>
+    <li><b>Android</b>: signed by 14 Technologies. Android only installs an update that carries the same signature.</li>
+    <li><b>Private</b>: the apps talk only to your own MailOS server, plus our website to check for updates. No tracking, no ads.</li>
+   </ul>
+  </div>
+ </div>
 </div></section>
 
 <section class="sec" id="free"><div class="w">

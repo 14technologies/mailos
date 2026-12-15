@@ -84,6 +84,7 @@ public final class MainActivity extends Activity {
             WebView.setWebContentsDebuggingEnabled(true);
         }
         darkTheme = getPreferences(MODE_PRIVATE).getBoolean(DARK_THEME_KEY, true);
+        removeOldUpdateFile();
         createMailNotificationChannel();
         if (Build.VERSION.SDK_INT >= 33) {
             backInvokedCallback = this::handleBackNavigation;
@@ -98,6 +99,15 @@ public final class MainActivity extends Activity {
         }
         MailCheckJob.schedule(this, serverOrigin);
         openMailOS(urlFromIntent(getIntent(), serverOrigin + "/inbox"));
+    }
+
+    /** A finished update leaves its download behind; remove it once the new version runs. */
+    private void removeOldUpdateFile() {
+        java.io.File apk = AppUpdater.apkFile(this);
+        if (apk.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            apk.delete();
+        }
     }
 
     /** Notification taps open the right email, whether the app was closed or already open. */
@@ -585,6 +595,10 @@ public final class MainActivity extends Activity {
         super.onResume();
         MailCheckJob.appVisible = true;
         MailCheckJob.markSeenNow(this);
+        // New versions of the app: a prompt, or a required update before the mailbox opens.
+        boolean retryUpdate = AppUpdater.pendingRetry;
+        AppUpdater.pendingRetry = false;
+        AppUpdater.check(this, retryUpdate);
         if (webView != null) webView.onResume();
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.cancelAll();

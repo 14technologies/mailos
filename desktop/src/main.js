@@ -8,11 +8,10 @@
 const { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, session, shell } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+const updates = require("./updates");
 
 const APP_ID = "com.fourteen.mailos";
 const DEFAULT_SERVER = "https://mail.14technologies.com";
-const RELEASES_API = "https://api.github.com/repos/14technologies/mailos/releases?per_page=30";
-const RELEASE_TAG_PREFIX = "apps-v";
 const CHECK_EVERY_MS = 2 * 60 * 1000;
 const UPDATE_EVERY_MS = 6 * 60 * 60 * 1000;
 const isMac = process.platform === "darwin";
@@ -178,6 +177,7 @@ function openMain() {
 }
 
 function showMain(pathname) {
+	if (updates.getState().required) return updates.check();
 	if (!server()) return openSetup();
 	if (!mainWindow) openMain();
 	if (pathname) mainWindow.loadURL(`${server()}${pathname}`);
@@ -264,6 +264,9 @@ function buildTrayMenu() {
 			click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ["--hidden"] }),
 		});
 	}
+	if (updates.getState().status === "ready") {
+		items.unshift({ label: `Restart to update to ${updates.getState().version}`, click: () => updates.install() }, { type: "separator" });
+	}
 	items.push(
 		{ label: "Change server…", click: () => openSetup() },
 		{ label: "Check for updates", click: () => checkForUpdates(true) },
@@ -334,40 +337,9 @@ function buildAppMenu() {
 	Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-// ---- Update notices (from GitHub Releases; the user downloads the new installer) ----
+// ---- Updates: see updates.js ----
 
-const versionParts = (version) => String(version).replace(/^v/, "").split(".").map((part) => Number.parseInt(part, 10) || 0);
-function newer(a, b) {
-	const [x, y] = [versionParts(a), versionParts(b)];
-	for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
-	return false;
-}
-
-async function checkForUpdates(fromUser = false) {
-	try {
-		const response = await session.defaultSession.fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
-		const releases = response.ok ? await response.json() : [];
-		const latest = releases.find((release) => !release.draft && !release.prerelease && release.tag_name?.startsWith(RELEASE_TAG_PREFIX));
-		const version = latest?.tag_name.slice(RELEASE_TAG_PREFIX.length);
-		if (latest && newer(version, app.getVersion())) {
-			if (!fromUser && readSettings().updateNotified === version) return;
-			saveSettings({ updateNotified: version });
-			const open = () => shell.openExternal(latest.html_url);
-			if (fromUser) {
-				const { response: choice } = await dialog.showMessageBox({ type: "info", message: `MailOS ${version} is available`, detail: `You have ${app.getVersion()}.`, buttons: ["Download", "Later"], defaultId: 0 });
-				if (choice === 0) open();
-			} else if (Notification.isSupported()) {
-				const notice = new Notification({ title: `MailOS ${version} is available`, body: "Click to download the new version.", icon: appIcon() });
-				notice.on("click", open);
-				notice.show();
-			}
-		} else if (fromUser) {
-			dialog.showMessageBox({ type: "info", message: "MailOS is up to date", detail: `Version ${app.getVersion()}.` });
-		}
-	} catch {
-		if (fromUser) dialog.showMessageBox({ type: "warning", message: "Could not check for updates", detail: "Check your internet connection and try again." });
-	}
-}
+const checkForUpdates = (fromUser = false) => updates.check({ fromUser });
 
 function quit() {
 	quitting = true;
@@ -406,6 +378,15 @@ function runSmokeTest() {
 			await setup.loadFile(path.join(__dirname, "setup.html"), { query: { server: DEFAULT_SERVER, message: "" } });
 			await new Promise((resolve) => setTimeout(resolve, 800));
 			fs.writeFileSync(path.join(captureDir, `${process.platform}-setup.png`), (await setup.webContents.capturePage()).toPNG());
+			if (process.env.MAILOS_UPDATES_MANIFEST) {
+				// The required-update window, from a test apps.json.
+				await updates.check();
+				const updateWindow = updates.getRequiredWindow();
+				if (updateWindow) {
+					await new Promise((resolve) => setTimeout(resolve, 1500));
+					fs.writeFileSync(path.join(captureDir, `${process.platform}-update.png`), (await updateWindow.webContents.capturePage()).toPNG());
+				}
+			}
 		}
 		app.exit(page.title ? 0 : 1);
 	});
@@ -443,13 +424,26 @@ if (!smokeArg && !app.requestSingleInstanceLock()) {
 				/* the setup window explains */
 			}
 		}
+		updates.init({
+			readSettings,
+			saveSettings,
+			onState: () => buildTrayMenu(),
+			// A required update keeps the mailbox closed until the app is updated.
+			onRequired: () => {
+				if (mainWindow) {
+					mainWindow.destroy();
+					mainWindow = null;
+				}
+				setupWindow?.destroy();
+			},
+		});
 		buildAppMenu();
 		createTray();
 		if (server()) openMain();
 		else openSetup();
 		refreshUnread();
 		setInterval(refreshUnread, CHECK_EVERY_MS);
-		setTimeout(() => checkForUpdates(false), 30_000);
+		setTimeout(() => checkForUpdates(false), 5_000);
 		setInterval(() => checkForUpdates(false), UPDATE_EVERY_MS);
 	});
 }

@@ -1,0 +1,29 @@
+{
+  "updated": "2026-12-15",
+  "page": "https://14technologies.github.io/mailos/#apps",
+  "desktop": {
+    "version": "1.0.0",
+    "minimum": "1.0.0",
+    "notes": "First release of the MailOS desktop apps.",
+    "downloads": {
+      "windows": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Setup.exe",
+      "windowsPortable": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Portable.exe",
+      "mac": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.dmg",
+      "linuxAppImage": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-x64.AppImage",
+      "linuxAppImageArm64": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-arm64.AppImage"
+    }
+  },
+  "android": {
+    "version": "1.0.14",
+    "versionCode": 15,
+    "minimumVersionCode": 14,
+    "notes": "Updates now install from inside the app, and you stay signed in.",
+    "url": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk"
+  },
+  "ios": {
+    "version": "1.0.0",
+    "minimum": "1.0.0",
+    "notes": "",
+    "url": "https://14technologies.github.io/mailos/#apps"
+  }
+}

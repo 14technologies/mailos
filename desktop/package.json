@@ -14,7 +14,7 @@
     "smoke": "electron . --smoke-test",
     "dist": "electron-builder --publish never",
     "dist:win": "electron-builder --win --publish never",
-    "dist:mac": "electron-builder --mac --publish never",
+    "dist:mac": "electron-builder --mac --publish never -c.mac.identity=-",
     "dist:linux": "electron-builder --linux --publish never"
   },
   "devDependencies": {
@@ -27,7 +27,7 @@
   "build": {
     "appId": "com.fourteen.mailos",
     "productName": "MailOS",
-    "copyright": "Copyright © 2026 14 Technologies",
+    "copyright": "Copyright \u00a9 2026 14 Technologies",
     "artifactName": "MailOS-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist",
@@ -43,8 +43,7 @@
         {
           "target": "nsis",
           "arch": [
-            "x64",
-            "arm64"
+            "x64"
           ]
         },
         {
@@ -55,7 +54,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "artifactName": "MailOS-Windows-${arch}-Setup.${ext}"
+      "artifactName": "MailOS-Windows-Setup.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -87,7 +86,6 @@
       "icon": "build/icon-mac.png",
       "category": "public.app-category.productivity",
       "artifactName": "MailOS-macOS.${ext}",
-      "identity": "-",
       "hardenedRuntime": false
     },
     "dmg": {
@@ -133,6 +131,15 @@
     },
     "rpm": {
       "packageName": "mailos"
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://14technologies.github.io/mailos/updates/"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
