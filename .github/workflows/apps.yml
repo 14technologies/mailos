@@ -62,6 +62,10 @@ jobs:
             fi
           fi
           [ "$RUNNER_OS" = "macOS" ] || unset CSC_LINK CSC_KEY_PASSWORD
+          # Empty secrets would be read as a certificate path: drop them.
+          for v in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || unset "$v"
+          done
           npx electron-builder --publish never $EXTRA
       - name: Start the app against the live server
         run: |
