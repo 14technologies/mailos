@@ -4,6 +4,7 @@ import { campaignRecipients, campaigns, campaignSuppressions, mailboxes, message
 import { newId } from "@/lib/ids";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { sendEmail } from "@/lib/email/send";
+import { normalizeDesign } from "./design";
 import { cleanEmail, isValidRecipientEmail, renderMessage } from "./merge";
 import { localDayStart, normalizeSchedule, planNextSend } from "./schedule";
 import type {
@@ -44,6 +45,7 @@ export function normalizeSettings(value: unknown, publicOrigin: string | null = 
 		trackOpens: v.trackOpens === true,
 		unsubscribeLink: v.unsubscribeLink !== false,
 		stopAfterFailures: Number.isFinite(stop) ? Math.min(100, Math.max(0, Math.round(stop))) : 5,
+		design: normalizeDesign(v.design),
 		publicOrigin: typeof v.publicOrigin === "string" ? v.publicOrigin : publicOrigin,
 	};
 }
@@ -307,7 +309,16 @@ function buildMessage(campaign: CampaignRow, settings: CampaignSettings, recipie
 	const subjectTemplate = settings.columns.subject && row[settings.columns.subject]?.trim() ? row[settings.columns.subject] : campaign.subjectTemplate;
 	const bodyTemplate = settings.columns.body && row[settings.columns.body]?.trim() ? row[settings.columns.body] : campaign.bodyTemplate;
 	const unsubscribeUrl = settings.unsubscribeLink && origin ? `${origin.replace(/\/$/, "")}/unsubscribe/${recipient.unsubscribeToken}` : null;
-	const rendered = renderMessage(subjectTemplate, bodyTemplate, { email: recipient.email, name: recipient.name ?? "", ...row }, { unsubscribeUrl, footer: "Don't want these emails? Unsubscribe:" });
+	const base = origin ? origin.replace(/\/$/, "") : null;
+	const senderName = /^\s*"?([^"<]+?)"?\s*</.exec(campaign.fromAddress)?.[1]?.trim();
+	const rendered = renderMessage(subjectTemplate, bodyTemplate, { email: recipient.email, name: recipient.name ?? "", ...row }, {
+		unsubscribeUrl,
+		footer: "Don't want these emails? Unsubscribe:",
+		design: settings.design,
+		logoUrl: base ? `${base}/api/branding/email-logo` : null,
+		logoAlt: senderName || campaign.fromAddress.replace(/^.*<([^>]+)>.*$/, "$1").split("@")[1] || "Logo",
+		unsubscribeLabel: "Unsubscribe",
+	});
 	const headers: Record<string, string> = {};
 	if (unsubscribeUrl) {
 		headers["List-Unsubscribe"] = `<${unsubscribeUrl}>`;
@@ -333,6 +344,12 @@ export async function previewCampaign(env: CloudflareEnv, userId: string, id: st
 	return { to: recipient.email, subject: message.subject, text: message.text, html: message.html };
 }
 
+/** Puts the test notice above the message, inside <body> for a designed email's full document. */
+export function withTestNotice(html: string, notice: string): string {
+	const banner = `<p style="margin:0;padding:10px 16px;background:#fff8e1;color:#5f4b00;font:13px/1.4 Arial,sans-serif;text-align:center">${notice}</p>`;
+	return /<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, (tag) => `${tag}${banner}`) : `${banner}${html}`;
+}
+
 /** Sends the first recipient's message to the campaign's own From address, marked as a test. */
 export async function sendCampaignTest(env: CloudflareEnv, userId: string, id: string): Promise<{ to: string }> {
 	const campaign = await ownedCampaign(env, userId, id);
@@ -347,7 +364,8 @@ export async function sendCampaignTest(env: CloudflareEnv, userId: string, id: s
 		to,
 		subject: `[Test] ${preview.subject}`,
 		text: `This is a test of "${campaign.name}" as ${preview.to} will receive it.\n\n${preview.text}`,
-		html: `<p style="color:#6b7280;font-size:13px">This is a test of "${campaign.name.replace(/[<>&"]/g, "")}" as ${preview.to} will receive it.</p>${preview.html}`,
+		html: withTestNotice(preview.html, `This is a test of "${campaign.name.replace(/[<>&"]/g, "")}" as ${preview.to} will receive it.`),
+		skipBranding: parseSettings(campaign.settings).design.style === "designed",
 	});
 	return { to };
 }
@@ -470,6 +488,7 @@ export async function runCampaign(env: CloudflareEnv, campaignId: string, now: D
 				subject: message.subject,
 				text: message.text,
 				html: message.html,
+				skipBranding: settings.design.style === "designed",
 				headers: message.headers,
 				trackOpens: settings.trackOpens,
 				publicOrigin: origin ?? undefined,

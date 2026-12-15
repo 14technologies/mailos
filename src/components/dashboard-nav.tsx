@@ -193,8 +193,9 @@ export function DashboardNav({ className }: { className?: string }) {
   const mainLinks = linksWithCounts.filter((link) => link.href !== "/compose" && !MORE_LINK_HREFS.includes(link.href!));
   const moreLinks = linksWithCounts.filter((link) => MORE_LINK_HREFS.includes(link.href!));
   // The icon rail has no room for text toggles. When collapsed, the page you are on stays listed on its own.
-  const showAllMoreLinks = minimal || moreOpen;
-  const foldersOverflow = !minimal && folders.length > MAX_VISIBLE_FOLDERS;
+  // Phones show every link: the drawer scrolls, and a "More" step is one tap too many there.
+  const showAllMoreLinks = minimal || mobile || moreOpen;
+  const foldersOverflow = !minimal && !mobile && folders.length > MAX_VISIBLE_FOLDERS;
 
   useEffect(() => {
     if (!selectedMailbox?.id) {
@@ -256,7 +257,7 @@ export function DashboardNav({ className }: { className?: string }) {
           { id: "main", items: mainLinks.map((link) => ({ id: link.href!, node: <NavItem link={link} /> })) },
           {
             id: "more",
-            before: minimal ? undefined : <NavToggle expanded={moreOpen} onClick={toggleMore} />,
+            before: minimal || mobile ? undefined : <NavToggle expanded={moreOpen} onClick={toggleMore} />,
             visibleIds: (ordered) => showAllMoreLinks ? ordered : ordered.filter((id) => isActiveHref(id)),
             items: moreLinks.map((link) => ({ id: link.href!, node: <NavItem link={link} /> })),
           },

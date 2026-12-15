@@ -102,16 +102,19 @@ The logo and certificate are served from `https://mail.yourcompany.com/bimi/your
 
 **Campaigns** in the sidebar sends one personal email to every row of a spreadsheet. MailOS sends them from its server on the schedule you choose, so you can close the browser once a campaign is started.
 
-1. **Upload a list.** A CSV or Excel `.xlsx` file, one contact per row, column names in the first row (up to 10,000 rows). Old `.xls` files can't be read: in Excel, use **Save As → .xlsx or CSV**.
+1. **Upload a list.** A CSV or Excel `.xlsx` file, one contact per row, column names in the first row (up to 10,000 rows). Old `.xls` files can't be read: in Excel, use **Save As → .xlsx or CSV**. Not sure how to lay it out? Download the **Excel template** or **CSV template** under the upload box.
 2. **Match the columns.** Pick the column that holds the email address; MailOS guesses it for you. Optionally pick a name column, and a subject or message column if some rows should have their own text. Invalid and repeated addresses are counted and skipped.
-3. **Write the message.** Plain text. Click a column name to insert it as a field, for example `Hello {{First name}},`. Add a fallback for empty cells after a bar: `{{First name|there}}`. The preview shows the exact email for each row; use **Previous / Next** to check a few.
+3. **Write the message.** Plain text; wrap words in `**double asterisks**` to make them bold. Click a column name to insert it as a field, for example `Hello {{First name}},`. Add a fallback for empty cells after a bar: `{{First name|there}}`. The preview shows the exact email for each row; use **Previous / Next** to check a few.
+   - **Email style**: **Plain** looks like a personal email, best for one-to-one outreach. **Designed** adds your company logo (the email logo set under **Admin → Branding**), a heading, inbox preview text, a button with your link and colour, and a footer with your company name and postal address. Designed emails are built the way email clients expect (tables and inline styles, a layout that fits phones, a button Outlook can draw) and always include a plain-text version. Fields work in the heading, button and footer too, for example a per-row link `{{Link}}`. Most inboxes hide images until the reader allows them, so the logo shows your sender name until then.
 4. **Choose when to send.**
    - **Start**: as soon as you start it, or at a set date and time.
    - **Time zone, sending hours and days**: for example 09:00–17:00, Monday to Friday, in the recipients' time zone. Emails due outside these hours wait for the next opening.
    - **Emails per day**: the most MailOS sends in one day; the rest continue the next sending day.
    - **Wait between emails**: a random wait between the shortest and longest you set (at least 10 seconds), so mail doesn't leave at machine-like intervals.
    - **Pause after failures in a row**: stops the campaign if that many emails fail one after another (default 5), so you can fix the cause.
-5. **Review and start**, or **Save as draft** to start later.
+5. **Review and start.** The review shows when the first email will go out. Use **Save and send me a test** to get the first row's email in your own inbox before anything is sent, **Save as draft** to start later, or **Start sending**.
+
+Rows that will be skipped (an invalid or repeated address) are marked in the preview.
 
 **While it runs**, the campaign page shows sent, scheduled, waiting, failed, skipped and unsubscribed counts, the next send time and every recipient's status. From there you can:
 - **Pause / Resume**: pausing also pulls back emails that were scheduled but not yet sent.

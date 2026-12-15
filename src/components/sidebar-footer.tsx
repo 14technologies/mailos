@@ -8,13 +8,14 @@ import { useLanguage } from "./language-provider";
 
 export function SidebarFooter() {
 	const { t } = useLanguage();
-	const { minimal } = useSidebar();
+	const { minimal, mobile } = useSidebar();
 	const { openHelpModal, shortcutsEnabled, shortcutsPreferenceLoading } = useShortcuts();
 	if (minimal) return null;
 
   return (
     <div className="px-3 pt-3 flex flex-col gap-2">
-      {shortcutsEnabled && !shortcutsPreferenceLoading && (
+      {/* Keyboard shortcuts mean nothing on a phone. */}
+      {shortcutsEnabled && !shortcutsPreferenceLoading && !mobile && (
         <button
           type="button"
           onClick={openHelpModal}

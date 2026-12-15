@@ -22,6 +22,7 @@ const staticRouteTitles: Array<[string, TranslationKey]> = [
 	["/booking", "booking.title"],
 	["/drive", "drive.title"],
 	["/compose", "compose.pageTitle"],
+	["/campaigns", "navigation.campaigns"],
 ];
 
 const routeTitles: Array<[string, TranslationKey]> = [

@@ -6,7 +6,7 @@ export const THEME_CHANGED_EVENT = "mailos:theme-changed";
 /** Accent colours each person can pick (Settings → Inbox → Accent colour). The CSS lives at the end
  * of globals.css; "blue" is the original palette and needs no override. */
 export const ACCENTS = [
-	{ id: "mailos", label: "MailOS Teal", swatch: "#2ee6d6" },
+	{ id: "mailos", label: "MailOS Classic (black & white)", swatch: "#111111" },
 	{ id: "blue", label: "Ocean Blue", swatch: "#2563eb" },
 	{ id: "emerald", label: "Emerald", swatch: "#059669" },
 	{ id: "violet", label: "Violet", swatch: "#7c3aed" },

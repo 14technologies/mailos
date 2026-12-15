@@ -28,6 +28,16 @@ export default function CampaignDetailPage() {
 	const [busy, setBusy] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 
+	// Arriving from "Save and send me a test" on the new-campaign page.
+	useEffect(() => {
+		const url = new URL(window.location.href);
+		const tested = url.searchParams.get("tested");
+		if (tested === null) return;
+		setNotice(t("campaigns.testSent", { address: tested }));
+		url.searchParams.delete("tested");
+		window.history.replaceState(window.history.state, "", url.pathname + url.search);
+	}, [t]);
+
 	const load = useCallback(async () => {
 		const params = new URLSearchParams({ limit: String(limit) });
 		if (filter !== "all") params.set("status", filter);

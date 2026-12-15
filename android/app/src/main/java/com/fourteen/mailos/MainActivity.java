@@ -243,7 +243,7 @@ public final class MainActivity extends Activity {
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setIndeterminate(true);
-        progressBar.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(20, 184, 166)));
+        progressBar.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(232, 234, 237)));
         progressBar.setVisibility(View.GONE);
         page.addView(progressBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
 
@@ -267,7 +267,7 @@ public final class MainActivity extends Activity {
 
 
         ProgressBar spinner = new ProgressBar(this);
-        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(20, 184, 166)));
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(232, 234, 237)));
         LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(26), dp(26));
         spinnerParams.topMargin = dp(28);
         splash.addView(spinner, spinnerParams);
@@ -302,8 +302,8 @@ public final class MainActivity extends Activity {
         splash.addView(message, messageParams);
         Button retry = new Button(this);
         retry.setText("Try again");
-        retry.setTextColor(Color.rgb(4, 32, 29));
-        retry.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(20, 184, 166)));
+        retry.setTextColor(Color.rgb(17, 17, 17));
+        retry.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(232, 234, 237)));
         LinearLayout.LayoutParams retryParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         retryParams.topMargin = dp(16);
@@ -313,7 +313,7 @@ public final class MainActivity extends Activity {
             splash.removeView(message);
             splash.removeView(retry);
             ProgressBar spinner = new ProgressBar(this);
-            spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(20, 184, 166)));
+            spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(232, 234, 237)));
             LinearLayout.LayoutParams spinnerParams = new LinearLayout.LayoutParams(dp(26), dp(26));
             spinnerParams.topMargin = dp(28);
             splash.addView(spinner, 0, spinnerParams);
@@ -363,7 +363,7 @@ public final class MainActivity extends Activity {
         channel.setShowBadge(true);
         channel.setLockscreenVisibility(android.app.Notification.VISIBILITY_PRIVATE);
         channel.enableLights(true);
-        channel.setLightColor(Color.rgb(20, 184, 166));
+        channel.setLightColor(Color.rgb(232, 234, 237));
         channel.enableVibration(true);
         channel.setVibrationPattern(new long[] { 0, 120, 80, 120 });
         channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
@@ -523,8 +523,8 @@ public final class MainActivity extends Activity {
 
         Button connect = new Button(this);
         connect.setText("Open inbox");
-        connect.setTextColor(Color.rgb(4, 32, 29));
-        connect.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(20, 184, 166)));
+        connect.setTextColor(Color.rgb(17, 17, 17));
+        connect.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(232, 234, 237)));
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         buttonParams.topMargin = dp(18);

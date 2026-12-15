@@ -161,3 +161,52 @@ test("an XLSX file is read from its first sheet, with shared strings, inline tex
 test("old binary .xls files are refused with a clear reason", async () => {
 	await assert.rejects(sheet.readSpreadsheet({ name: "old.xls", arrayBuffer: async () => new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]).buffer }), /old-excel/);
 });
+
+test("the downloadable templates read back as the same list", async () => {
+	const csv = sheet.gridToCsv(sheet.TEMPLATE_GRID);
+	assert.deepEqual(sheet.parseCsv(csv), sheet.TEMPLATE_GRID.map((row) => row.map((cell) => cell)).filter((row) => row.some((c) => c)));
+	const xlsx = sheet.gridToXlsx([["Email", "Name, with comma"], ["a@example.com", "Zoë & <Co>"]]);
+	assert.deepEqual(await sheet.parseXlsx(xlsx.buffer), [["Email", "Name, with comma"], ["a@example.com", "Zoë & <Co>"]]);
+	const read = await sheet.readSpreadsheet({ name: "template.xlsx", arrayBuffer: async () => sheet.gridToXlsx(sheet.TEMPLATE_GRID).buffer });
+	assert.deepEqual(read.columns, sheet.TEMPLATE_GRID[0]);
+	assert.equal(read.rows.length, sheet.TEMPLATE_GRID.length - 1);
+});
+
+test("a designed email has the logo, heading, button and footer, and every merged value is escaped", async () => {
+	const design = await load("design");
+	const d = design.normalizeDesign({ style: "designed", heading: "Hi {{Company}}", preheader: "Quick note", buttonText: "Book {{Name|now}}", buttonUrl: "https://example.com/book?id={{Id}}", accent: "#FFCC00", footer: "Example Ltd\n1 Main Street" });
+	const row = { email: "a@example.com", Company: "<b>Acme</b> & Co", Name: "Ana", Id: "42" };
+	const out = merge.renderMessage("Hello", "Thanks **a lot**.\n\nSee https://example.org", row, { design: d, logoUrl: "https://mail.example.com/api/branding/email-logo", logoAlt: "Example", unsubscribeUrl: "https://mail.example.com/unsubscribe/t1" });
+	assert.match(out.html, /^<!DOCTYPE html>/);
+	assert.match(out.html, /role="presentation"/);
+	assert.match(out.html, /<img src="https:\/\/mail\.example\.com\/api\/branding\/email-logo" alt="Example"/);
+	assert.match(out.html, /<h1[^>]*>Hi &lt;b&gt;Acme&lt;\/b&gt; &amp; Co<\/h1>/);
+	assert.ok(!out.html.includes("<b>Acme</b>"));
+	assert.match(out.html, /href="https:\/\/example\.com\/book\?id=42"[^>]*>Book Ana<\/a>/);
+	assert.match(out.html, /v:roundrect/, "Outlook gets a drawn button");
+	// A light button colour gets dark text.
+	assert.match(out.html, /color:#111111;text-decoration:none;border-radius:8px;background-color:#ffcc00/);
+	assert.match(out.html, /<strong>a lot<\/strong>/);
+	assert.match(out.html, /Quick note/);
+	assert.match(out.html, /Example Ltd<br>1 Main Street/);
+	assert.match(out.html, /href="https:\/\/mail\.example\.com\/unsubscribe\/t1"[^>]*>Unsubscribe<\/a>/);
+	assert.equal(out.text, "Hi <b>Acme</b> & Co\n\nThanks **a lot**.\n\nSee https://example.org\n\nBook Ana: https://example.com/book?id=42\n\n--\nExample Ltd\n1 Main Street\nDon't want these emails? https://mail.example.com/unsubscribe/t1");
+});
+
+test("a designed email drops unsafe button links and leaves out empty parts", async () => {
+	const design = await load("design");
+	assert.equal(design.safeButtonUrl("javascript:alert(1)"), null);
+	assert.equal(design.safeButtonUrl("data:text/html,hi"), null);
+	assert.equal(design.safeButtonUrl("mailto:sales@example.com"), "mailto:sales@example.com");
+	assert.equal(design.normalizeDesign({ accent: "red" }).accent, "#111111");
+	assert.equal(design.normalizeDesign({}).style, "plain");
+	const d = design.normalizeDesign({ style: "designed", logo: false, buttonText: "Open", buttonUrl: "{{Link}}" });
+	const out = merge.renderMessage("S", "Body", { Link: "javascript:alert(1)" }, { design: d, logoUrl: "https://x.example/logo" });
+	assert.ok(!out.html.includes("javascript:"));
+	assert.ok(!out.html.includes("<img"));
+	assert.ok(!out.html.includes("<h1"));
+	assert.ok(!out.text.includes("Open:"));
+	// Plain campaigns are unchanged.
+	const plain = merge.renderMessage("S", "Body", {}, { design: design.normalizeDesign({}) });
+	assert.equal(plain.html, '<p style="margin:0 0 1em">Body</p>');
+});

@@ -49,6 +49,8 @@ export type SendEmailInput = {
 	/** Bring the thread back to the inbox after this many days unless a reply arrives. */
 	followUpDays?: number;
 	publicOrigin?: string;
+	/** The HTML is already a complete designed layout: don't wrap it in the organisation's outbound template. */
+	skipBranding?: boolean;
 };
 
 /** How long a send started from the composer waits before it is delivered. */
@@ -212,11 +214,13 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 	try {
 		const provider = await getOutboundProviderConfig(env, from);
 		const branding = await getBranding(env);
-		const branded = await applyEmailBranding(env, "outbound", {
-			html: input.html,
-			text: input.text,
-			attachments,
-		}, branding.appName);
+		const branded = input.skipBranding
+			? { html: input.html, text: input.text, attachments }
+			: await applyEmailBranding(env, "outbound", {
+				html: input.html,
+				text: input.text,
+				attachments,
+			}, branding.appName);
 		// Cloudflare's 5 MiB cap forces big files into download links; Resend takes
 		// the attachments directly (the admin's outgoing limit still applies).
 		const prepared = provider.provider === "cloudflare"

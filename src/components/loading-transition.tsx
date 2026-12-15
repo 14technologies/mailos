@@ -23,7 +23,7 @@ export function LoadingTransition({ children, ready }: LoadingTransitionProps) {
 
 	return (
 		<PageLoadingContext.Provider value={loadingContext}>
-			<div className="relative min-h-dvh bg-[#f6f8fc]">
+			<div className="relative min-h-dvh bg-[#f7f7f7]">
 				{(!ready || visibleLoads > 0) && <RouteLoadingBar />}
 				{ready && children}
 			</div>

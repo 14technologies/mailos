@@ -1,6 +1,6 @@
 // A page load that fails because the connection dropped shows MailOS's own "Reconnecting…" screen,
 // which reopens the page by itself, instead of the browser's "site can't be reached".
-const OFFLINE_CACHE = "mailos-offline-v3";
+const OFFLINE_CACHE = "mailos-offline-v4";
 // Cloudflare serves static pages without ".html" (/offline.html redirects to /offline), so store the final URL.
 const OFFLINE_URL = "/offline";
 

@@ -43,7 +43,7 @@ public final class MailPushService extends FirebaseMessagingService {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new Notification.Builder(this, MainActivity.MAIL_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_mail)
-                .setColor(Color.rgb(20, 184, 166))
+                .setColor(Color.rgb(17, 17, 17))
                 .setCategory(Notification.CATEGORY_EMAIL)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentTitle(title)
@@ -57,7 +57,7 @@ public final class MailPushService extends FirebaseMessagingService {
         manager.notify(messageId.hashCode(), notification);
         Notification summary = new Notification.Builder(this, MainActivity.MAIL_NOTIFICATION_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_mail)
-                .setColor(Color.rgb(20, 184, 166))
+                .setColor(Color.rgb(17, 17, 17))
                 .setCategory(Notification.CATEGORY_EMAIL)
                 .setContentTitle("MailOS")
                 .setContentText("New email")

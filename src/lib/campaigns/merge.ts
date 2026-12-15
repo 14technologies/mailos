@@ -3,6 +3,8 @@
  * simple HTML. Shared by the browser (preview) and the server (sending), so both show the same result.
  */
 
+import { renderDesignedHtml, safeButtonUrl, type CampaignDesign } from "./design";
+
 export type MergeRow = Record<string, string>;
 
 const PLACEHOLDER = /\{\{\s*([^{}|]+?)\s*(?:\|\s*([^{}]*?)\s*)?\}\}/g;
@@ -51,12 +53,14 @@ function escapeHtml(value: string): string {
 
 const URL_PATTERN = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/g;
 
-/** Plain text to HTML: paragraphs, line breaks and clickable links. Nothing the sender typed is treated as HTML. */
+/** Plain text to HTML: paragraphs, line breaks, **bold** and clickable links. Nothing the sender typed is treated as HTML. */
 export function textToHtml(text: string): string {
 	const paragraphs = text.replace(/\r\n?/g, "\n").trim().split(/\n{2,}/);
 	return paragraphs
 		.map((paragraph) => {
-			const escaped = escapeHtml(paragraph).replace(URL_PATTERN, (url) => `<a href="${url}">${url}</a>`);
+			const escaped = escapeHtml(paragraph)
+				.replace(URL_PATTERN, (url) => `<a href="${url}">${url}</a>`)
+				.replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, "<strong>$1</strong>");
 			return `<p style="margin:0 0 1em">${escaped.replace(/\n/g, "<br>")}</p>`;
 		})
 		.join("\n");
@@ -66,22 +70,49 @@ export type RenderedMessage = { subject: string; text: string; html: string };
 
 /**
  * The message for one recipient. When the body has no {{unsubscribe_url}} placeholder and an unsubscribe
- * link is wanted, a short footer is added to both parts.
+ * link is wanted, a short footer is added to both parts. A designed email gets a full HTML layout (logo,
+ * heading, button, footer) and a matching plain-text part.
  */
 export function renderMessage(
 	subjectTemplate: string,
 	bodyTemplate: string,
 	row: MergeRow,
-	options: { unsubscribeUrl?: string | null; footer?: string } = {},
+	options: { unsubscribeUrl?: string | null; footer?: string; design?: CampaignDesign | null; logoUrl?: string | null; logoAlt?: string; unsubscribeLabel?: string } = {},
 ): RenderedMessage {
 	const extra: Record<string, string> = options.unsubscribeUrl ? { unsubscribe_url: options.unsubscribeUrl } : {};
+	const fill = (template: string) => renderTemplate(template, row, extra).trim();
 	const subject = renderTemplate(subjectTemplate, row, extra).replace(/[\r\n]+/g, " ").trim();
-	let text = renderTemplate(bodyTemplate, row, extra).trim();
+	const message = fill(bodyTemplate);
 	const placed = templateFields(bodyTemplate).some((name) => fieldKey(name) === "unsubscribeurl");
-	if (options.unsubscribeUrl && !placed) {
-		text += `\n\n--\n${options.footer ?? "Don't want these emails?"} ${options.unsubscribeUrl}`;
+	const unsubscribeFooter = options.unsubscribeUrl && !placed ? `${options.footer ?? "Don't want these emails?"} ${options.unsubscribeUrl}` : "";
+	const design = options.design;
+	if (design?.style !== "designed") {
+		const text = unsubscribeFooter ? `${message}\n\n--\n${unsubscribeFooter}` : message;
+		return { subject, text, html: textToHtml(text) };
 	}
-	return { subject, text, html: textToHtml(text) };
+	const heading = fill(design.heading).replace(/[\r\n]+/g, " ");
+	const buttonText = fill(design.buttonText).replace(/[\r\n]+/g, " ");
+	const buttonUrl = safeButtonUrl(fill(design.buttonUrl));
+	const companyFooter = fill(design.footer);
+	const textParts = [heading, message];
+	if (buttonUrl && buttonText) textParts.push(`${buttonText}: ${buttonUrl}`);
+	const tail = [companyFooter, unsubscribeFooter].filter(Boolean).join("\n");
+	const text = textParts.filter(Boolean).join("\n\n") + (tail ? `\n\n--\n${tail}` : "");
+	const html = renderDesignedHtml({
+		subject,
+		bodyHtml: textToHtml(message),
+		heading,
+		preheader: fill(design.preheader).replace(/[\r\n]+/g, " "),
+		buttonText,
+		buttonUrl,
+		accent: design.accent,
+		footer: companyFooter,
+		logoUrl: design.logo ? options.logoUrl ?? null : null,
+		logoAlt: options.logoAlt ?? "",
+		unsubscribeUrl: placed ? null : options.unsubscribeUrl ?? null,
+		unsubscribeLabel: options.unsubscribeLabel ?? "Unsubscribe",
+	});
+	return { subject, text, html };
 }
 
 const EMAIL = /^[^\s@<>(),;:"\[\]]+@[^\s@<>(),;:"\[\]]+\.[^\s@<>(),;:"\[\]]{2,}$/;

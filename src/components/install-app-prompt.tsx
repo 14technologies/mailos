@@ -93,7 +93,7 @@ export function InstallAppPrompt() {
 				<p className="text-xs" style={{ color: "#9aa0a6" }}>{ios ? t("install.iosBody") : t("install.body")}</p>
 			</div>
 			{!ios && (
-				<button type="button" onClick={install} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold" style={{ background: "#14b8a6", color: "#04201d" }}>
+				<button type="button" onClick={install} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold" style={{ background: "#e8eaed", color: "#111111" }}>
 					<Download className="h-4 w-4" />
 					{t("install.button")}
 				</button>

@@ -175,6 +175,100 @@ export async function parseXlsx(buffer: ArrayBuffer): Promise<string[][]> {
 	return grid.filter((r) => r.some((cell) => (cell ?? "").trim() !== ""));
 }
 
+/** The sample list offered as a download on the new-campaign page. Example addresses use reserved domains. */
+export const TEMPLATE_GRID: string[][] = [
+	["Email", "First name", "Company", "City"],
+	["ali.khan@example.com", "Ali", "Acme Traders", "Lahore"],
+	["sara@example.org", "Sara", "", "Dubai"],
+];
+
+function csvCell(value: string): string {
+	return /[",\r\n;]/.test(value) ? `"${value.replace(/"/g, "\"\"")}"` : value;
+}
+
+/** CSV text with a byte-order mark, so Excel opens non-English characters correctly. */
+export function gridToCsv(grid: string[][]): string {
+	return `﻿${grid.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+}
+
+const CRC_TABLE = (() => {
+	const table = new Uint32Array(256);
+	for (let n = 0; n < 256; n++) {
+		let c = n;
+		for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+		table[n] = c >>> 0;
+	}
+	return table;
+})();
+
+function crc32(bytes: Uint8Array): number {
+	let c = 0xffffffff;
+	for (const byte of bytes) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
+	return (c ^ 0xffffffff) >>> 0;
+}
+
+/** A ZIP archive of uncompressed (stored) files: enough for a small XLSX workbook. */
+function storedZip(files: [string, string][]): Uint8Array<ArrayBuffer> {
+	const encoder = new TextEncoder();
+	const local: Uint8Array[] = [];
+	const central: Uint8Array[] = [];
+	let offset = 0;
+	for (const [name, text] of files) {
+		const nameBytes = encoder.encode(name);
+		const data = encoder.encode(text);
+		const crc = crc32(data);
+		const header = new Uint8Array(30 + nameBytes.length);
+		const h = new DataView(header.buffer);
+		h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true);
+		h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+		h.setUint16(26, nameBytes.length, true);
+		header.set(nameBytes, 30);
+		const entry = new Uint8Array(46 + nameBytes.length);
+		const e = new DataView(entry.buffer);
+		e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true); e.setUint16(6, 20, true);
+		e.setUint32(16, crc, true); e.setUint32(20, data.length, true); e.setUint32(24, data.length, true);
+		e.setUint16(28, nameBytes.length, true); e.setUint32(42, offset, true);
+		entry.set(nameBytes, 46);
+		local.push(header, data);
+		central.push(entry);
+		offset += header.length + data.length;
+	}
+	const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+	const end = new Uint8Array(22);
+	const d = new DataView(end.buffer);
+	d.setUint32(0, 0x06054b50, true); d.setUint16(8, files.length, true); d.setUint16(10, files.length, true);
+	d.setUint32(12, centralSize, true); d.setUint32(16, offset, true);
+	const parts = [...local, ...central, end];
+	const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+	let pos = 0;
+	for (const part of parts) { out.set(part, pos); pos += part.length; }
+	return out;
+}
+
+function xmlText(value: string): string {
+	return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function columnName(index: number): string {
+	let name = "";
+	for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
+	return name;
+}
+
+/** A one-sheet .xlsx workbook with text cells and a bold header row. */
+export function gridToXlsx(grid: string[][], sheetName = "Contacts"): Uint8Array<ArrayBuffer> {
+	const rows = grid.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => `<c r="${columnName(c)}${r + 1}" t="inlineStr"${r === 0 ? " s=\"1\"" : ""}><is><t xml:space="preserve">${xmlText(cell)}</t></is></c>`).join("")}</row>`).join("");
+	const widths = (grid[0] ?? []).map((_, c) => `<col min="${c + 1}" max="${c + 1}" width="${Math.min(60, Math.max(12, ...grid.map((row) => (row[c] ?? "").length + 2)))}" customWidth="1"/>`).join("");
+	return storedZip([
+		["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+		["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+		["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlText(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+		["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+		["xl/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+		["xl/worksheets/sheet1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${widths}</cols><sheetData>${rows}</sheetData></worksheet>`],
+	]);
+}
+
 /** Reads an uploaded .csv, .tsv, .txt or .xlsx file. Old .xls files are not supported: save them as .xlsx or CSV. */
 export async function readSpreadsheet(file: { name: string; arrayBuffer(): Promise<ArrayBuffer> }): Promise<SheetData> {
 	const name = file.name.toLowerCase();
