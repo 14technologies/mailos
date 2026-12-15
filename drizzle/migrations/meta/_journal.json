@@ -547,6 +547,13 @@
       "when": 1797300000000,
       "tag": "0086_add_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "6",
+      "when": 1797340000000,
+      "tag": "0087_sending_overflow",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,7 @@ import { CheckCircle2, LoaderCircle, Plus } from "@/components/icons";
 import { authFetch } from "@/lib/auth/client";
 import type { DnsAuthRecord, DnsStatusSummary, Domain, DomainDnsCache, DomainDnsView, DomainPreflight, ReceivingProvider, SendingProvider } from "./types";
 import DomainItemCard from "./DomainItemCard";
+import SendingOverflowSection from "./SendingOverflowSection";
 import { SectionRowSkeleton } from "@/components/page-skeletons";
 import { checkDomain } from "./utils";
 import { confirmMxReplacement, createDomain, isMxConflictError } from "./api";
@@ -464,6 +465,7 @@ export default function DomainsPage() {
           })}
         </List>
       </section>
+      <SendingOverflowSection />
     </div>
   );
 }

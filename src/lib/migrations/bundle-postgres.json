@@ -357,6 +357,13 @@
         "CREATE UNIQUE INDEX \"campaign_recipients_token_idx\" ON \"campaign_recipients\" USING btree (\"unsubscribe_token\");",
         "CREATE UNIQUE INDEX \"campaign_suppressions_user_email_idx\" ON \"campaign_suppressions\" USING btree (\"user_id\",\"email\");"
       ]
+    },
+    {
+      "name": "0011_sending_overflow.sql",
+      "statements": [
+        "ALTER TABLE \"app_settings\" ADD COLUMN \"sending_overflow\" text;",
+        "CREATE TABLE \"sending_provider_usage\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"provider\" text NOT NULL,\n\t\"day\" text NOT NULL,\n\t\"sent\" bigint DEFAULT 0 NOT NULL,\n\t\"exhausted_at\" bigint,\n\t\"updated_at\" bigint NOT NULL\n);"
+      ]
     }
   ]
 }

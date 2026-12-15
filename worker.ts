@@ -12,6 +12,7 @@ import { isImportJobMessage, isInboundQueueMessage, isWebhookRetryMessage } from
 import { sweepOrphanedRawMail } from "./src/lib/email/raw-sweeper";
 import { processImportJob, sweepImportJobs } from "./src/lib/import/jobs";
 import { runCampaignSends } from "./src/lib/campaigns/service";
+import { recheckOverflowSetup } from "./src/lib/email/overflow-domains";
 import { processWebhookRetry, type WebhookRetryMessage } from "./src/lib/email/webhooks";
 import { resolveIncomingMail, forwardMessage } from "./src/lib/email/incoming";
 import { getUserFromSession } from "./src/lib/auth/session";
@@ -159,6 +160,7 @@ export default {
 		ctx.waitUntil(runCalendarReminders(env, new Date(controller.scheduledTime)));
 		ctx.waitUntil(sweepImportJobs(env, new Date(controller.scheduledTime)));
 		ctx.waitUntil(runCampaignSends(env, new Date(controller.scheduledTime)));
+		ctx.waitUntil(recheckOverflowSetup(env, new Date(controller.scheduledTime)).catch((error) => console.error("Overflow sending check failed", error)));
 		if (controller.cron === "0 2 * * *") ctx.waitUntil(runAccountRetention(env, new Date(controller.scheduledTime)));
 		// Drive trash is emptied once a day, with the 02:00 UTC cron; the 5-minute cron is for queue-like upkeep.
 		if (controller.cron === "0 2 * * *") ctx.waitUntil(runDriveTrashRetention(env, new Date(controller.scheduledTime)));

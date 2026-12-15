@@ -1024,6 +1024,8 @@ export const appSettings = sqliteTable("app_settings", {
 	/** Per-user Drive storage cap in bytes; null means unlimited. */
 	driveStorageLimitBytes: integer("drive_storage_limit_bytes"),
 	resendApiKey: text("resend_api_key"),
+	/** JSON: overflow senders (Mailjet, Brevo) with their keys, order and daily limits (see src/lib/email/overflow.ts). */
+	sendingOverflow: text("sending_overflow"),
 	/** JSON: AWS access key, secret and region (see src/lib/aws/config.ts). */
 	awsConfig: text("aws_config"),
 	/** JSON: the shared SES inbound resources MailOS created (bucket, topic, rule set, webhook token). */
@@ -1324,6 +1326,21 @@ export const campaignSuppressions = sqliteTable("campaign_suppressions", {
 	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
 }, (t) => [uniqueIndex("campaign_suppressions_user_email_idx").on(t.userId, t.email)]);
 
+/**
+ * How many emails each sending provider took on one UTC day, so overflow can move to the next provider
+ * before a free plan's daily cap, and whether the provider reported its quota as used up.
+ */
+export const sendingProviderUsage = sqliteTable("sending_provider_usage", {
+	/** `${provider}:${day}` */
+	id: text("id").primaryKey(),
+	provider: text("provider").notNull(),
+	/** YYYY-MM-DD, UTC. */
+	day: text("day").notNull(),
+	sent: integer("sent").notNull().default(0),
+	exhaustedAt: timestamp("exhausted_at"),
+	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
+});
+
 export const schema = {
 	users,
 	domains,
@@ -1369,4 +1386,5 @@ export const schema = {
 	campaigns,
 	campaignRecipients,
 	campaignSuppressions,
+	sendingProviderUsage,
 };
