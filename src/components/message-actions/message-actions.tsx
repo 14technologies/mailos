@@ -320,14 +320,6 @@ export function MessageActions({
 		onSelect: () => void runAction(markAction),
 		group: "primary",
 	});
-	inlineActions.push({
-		id: "reply",
-		label: t("message.reply"),
-		hint: t("actions.replyHint"),
-		icon: <Reply size={iconSize} />,
-		onSelect: () => void handleReply("reply"),
-		group: "secondary",
-	});
 	if (direction === "inbound") {
 		inlineActions.push(status === "spam"
 			? {
@@ -389,6 +381,20 @@ export function MessageActions({
 	return (
 		<div className="flex min-w-0 flex-1 items-center gap-2 text-neutral-600">
 			{error && <span role="alert" className="text-xs text-red-600">{error}</span>}
+
+			{/* Reply is the primary action for an open message: a solid labelled button that never moves into the overflow menu. */}
+			<Tooltip label={shortcutsEnabled ? t("actions.replyHint") : t("message.reply")}>
+				<Button
+					type="button"
+					size="sm"
+					className="h-8 shrink-0 gap-1.5 rounded-full px-3.5 text-sm font-medium"
+					disabled={disabled}
+					onClick={() => void handleReply("reply")}
+				>
+					<Reply size={iconSize} />
+					<span>{t("message.reply")}</span>
+				</Button>
+			</Tooltip>
 
 			<div ref={actionsRef} className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
 				{inlineActions.slice(0, visibleCount).map((action, index) => {

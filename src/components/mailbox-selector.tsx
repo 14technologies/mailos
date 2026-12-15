@@ -326,14 +326,13 @@ export function MailboxSelector({ initialUser }: MailboxSelectorProps = {}) {
 
 			{open && (
 				<>
-					{/* Phones: the menu is a bottom sheet over a dimmed page. */}
-					<div className="fixed inset-0 z-[89] bg-neutral-950/30 md:hidden" aria-hidden="true" onClick={() => setOpen(false)} />
+					{/* Phones: the menu drops down from the profile picture over a dimmed page. */}
+					<div className="account-menu-scrim fixed inset-0 z-[89] bg-neutral-950/30 md:hidden" aria-hidden="true" onClick={() => setOpen(false)} />
 					<div
 						role="dialog"
 						aria-label={t("account.openMenu")}
-						className="z-90 overflow-y-auto border border-neutral-200 bg-[#efefef] p-3 shadow-2xl shadow-neutral-900/20 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[85dvh] max-md:rounded-t-[28px] max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:absolute md:right-0 md:top-14 md:max-h-[82vh] md:w-[360px] md:rounded-[28px]"
+						className="account-menu z-90 origin-top-right overflow-y-auto border border-neutral-200 bg-[#efefef] p-3 shadow-2xl shadow-neutral-900/20 max-md:fixed max-md:inset-x-2 max-md:top-[calc(env(safe-area-inset-top)+4.25rem)] max-md:max-h-[calc(100dvh-env(safe-area-inset-top)-6rem)] max-md:rounded-[28px] md:absolute md:right-0 md:top-14 md:max-h-[82vh] md:w-[360px] md:rounded-[28px]"
 					>
-						<div className="mx-auto mb-2 h-1 w-10 rounded-full bg-neutral-300 md:hidden" aria-hidden="true" />
 						<div className="rounded-[22px] bg-white px-5 py-5">
 							<div className="flex items-center gap-4">
 								<AccountAvatar
