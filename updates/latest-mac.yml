@@ -1,0 +1,11 @@
+version: 1.0.0
+files:
+  - url: https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.zip
+    sha512: zhz0H+Mgkiprc7GphLRISU7bD+P2W1OS4SpMeP60043MpfakgdKdqJMpvD6EiIP6Rlz9NMMeX0LYUYx1iGKBFQ==
+    size: 218754745
+  - url: https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.dmg
+    sha512: AUGkaZJ11bj7IU20lF4I6WLJGrH474OcguQsoHzIYjPxEZxbTLx4cw8Tf5KGQ5ffqQ5IOXAM2K5gQT7jf5iO+g==
+    size: 225337040
+path: https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.zip
+sha512: zhz0H+Mgkiprc7GphLRISU7bD+P2W1OS4SpMeP60043MpfakgdKdqJMpvD6EiIP6Rlz9NMMeX0LYUYx1iGKBFQ==
+releaseDate: '2026-12-15T20:22:35.744Z'

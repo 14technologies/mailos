@@ -1,0 +1,12 @@
+version: 1.0.0
+files:
+  - url: https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-arm64.AppImage
+    sha512: HlU0bIWHGg24UvOCtGMLeZ3EBUMxuiDpO0ITcPE+fc814CtFwKGrmmnjIpJ/a65jbodQrEP86iRnlGNKkBVLWg==
+    size: 127274635
+    blockMapSize: 133591
+  - url: https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-arm64.deb
+    sha512: kvbntub6V4RRENjEf9ipSIlhMtT3Qkg0yX/f6Qd46NC25JzXPJs7/nQPrf9isx3tx2n/s5j8G8OuIWNB5MXCUw==
+    size: 96700888
+path: https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-arm64.AppImage
+sha512: HlU0bIWHGg24UvOCtGMLeZ3EBUMxuiDpO0ITcPE+fc814CtFwKGrmmnjIpJ/a65jbodQrEP86iRnlGNKkBVLWg==
+releaseDate: '2026-12-15T20:19:40.932Z'

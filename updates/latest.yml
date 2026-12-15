@@ -1,0 +1,8 @@
+version: 1.0.0
+files:
+  - url: https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Setup.exe
+    sha512: oo5KqtT0Jp9fa22bGR+cnfYCR1NFFeNd96eRhVyxpwV0VtTJUgeg4lw3K5ZYS7tFXA3uf1m5kMuurIXq6raYkw==
+    size: 121691708
+path: https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Setup.exe
+sha512: oo5KqtT0Jp9fa22bGR+cnfYCR1NFFeNd96eRhVyxpwV0VtTJUgeg4lw3K5ZYS7tFXA3uf1m5kMuurIXq6raYkw==
+releaseDate: '2026-12-15T20:19:38.912Z'
