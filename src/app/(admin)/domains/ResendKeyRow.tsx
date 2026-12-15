@@ -61,7 +61,15 @@ export default function ResendKeyRow({ configured, onChanged, onError }: Props) 
 					</form>
 				) : configured ? t("resend.keySaved") : t("domains.checking")}
 			</StatusRow>
-			{showForm && <li className="list-none px-1 text-xs text-neutral-500">{t("resend.keyInstructions")}</li>}
+			{showForm && (
+				<li className="list-none space-y-1 px-1 text-xs text-neutral-500">
+					<span className="flex flex-wrap gap-x-3 gap-y-1 font-medium">
+						<a className="text-teal-700 underline underline-offset-2" href="https://resend.com/signup" target="_blank" rel="noopener noreferrer">{t("resend.signUp")}</a>
+						<a className="text-teal-700 underline underline-offset-2" href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer">{t("resend.openApiKeys")}</a>
+					</span>
+					<span className="block">{t("resend.keyInstructions")}</span>
+				</li>
+			)}
 		</>
 	);
 }

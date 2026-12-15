@@ -58,6 +58,9 @@ rmSync(bundleDirectory, { recursive: true, force: true });
 
 const manualDomain = { hostname: "example.com", zoneId: "manual" };
 
+// Real resolvers label every answer with its numeric type; queryDns keeps only the type asked for.
+const DNS_TYPE_CODES = { A: 1, CNAME: 5, MX: 15, TXT: 16, AAAA: 28 };
+
 function answerDns(answers) {
 	const asked = [];
 	globalThis.fetch = async (url) => {
@@ -65,7 +68,7 @@ function answerDns(answers) {
 		const name = parsed.searchParams.get("name");
 		asked.push(name);
 		const data = answers[`${name}|${parsed.searchParams.get("type")}`];
-		return Response.json(data === undefined ? { Status: 3 } : { Status: 0, Answer: data.map((value) => ({ name, type: 0, TTL: 60, data: value })) });
+		return Response.json(data === undefined ? { Status: 3 } : { Status: 0, Answer: data.map((value) => ({ name, type: DNS_TYPE_CODES[parsed.searchParams.get("type")], TTL: 60, data: value })) });
 	};
 	return asked;
 }

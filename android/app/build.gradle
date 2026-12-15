@@ -2,6 +2,12 @@ plugins {
     id "com.android.application"
 }
 
+// Firebase config is supplied for the registered Firebase Android app. The
+// source remains buildable for local UI work while that project is being set up.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
+
 def uploadKeyProperties = new Properties()
 def uploadKeyFile = rootProject.file("upload-key.properties")
 if (uploadKeyFile.exists()) {
@@ -42,4 +48,9 @@ android {
             minifyEnabled false
         }
     }
+}
+
+dependencies {
+    implementation platform("com.google.firebase:firebase-bom:35.1.0")
+    implementation "com.google.firebase:firebase-messaging"
 }

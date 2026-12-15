@@ -12,6 +12,7 @@ import {
   Clock,
   FileText,
   Folder,
+  FolderPlus,
   Inbox,
   Mail,
   MailPlus,
@@ -57,6 +58,7 @@ import { readStorage, writeStorage } from "./reorderable-list-utils";
 import { SidebarFooter } from "./sidebar-footer";
 import { SidebarHeader } from "./sidebar-header";
 import { SidebarScaffold } from "./sidebar-scaffold";
+import { AppSwitcherLinks } from "./app-switcher-links";
 import { useSidebar } from "./sidebar-state";
 
 const links = [
@@ -80,8 +82,8 @@ const links = [
 ] satisfies (Omit<NavLink, "label"> & { labelKey: TranslationKey })[];
 
 
-// Drafts, Archived, Spam and Trash start tucked under "More...".
-const MORE_LINK_HREFS = ["/drafts", "/archived", "/spam", "/trash"];
+// Archived, Spam and Trash start tucked under "More"; Drafts stays in view.
+const MORE_LINK_HREFS = ["/archived", "/spam", "/trash"];
 const MAX_VISIBLE_FOLDERS = 3;
 const MORE_OPEN_KEY = "mailos:nav:more-open";
 const FOLDERS_OPEN_KEY = "mailos:nav:folders-open";
@@ -258,6 +260,8 @@ export function DashboardNav({ className }: { className?: string }) {
           },
         ]}
       />
+      <hr className="mx-6 my-2 border-neutral-200/70" />
+      <AppSwitcherLinks current="mail" />
       {minimal && <hr className="mx-6 my-2 border-neutral-200/70" />}
       {!minimal && (
         <NavSectionHeader label={t("navigation.folders")} open={foldersSectionOpen} onToggle={toggleFoldersSection}>
@@ -329,11 +333,18 @@ export function DashboardNav({ className }: { className?: string }) {
         </NavSectionHeader>
       )}
       
-      {!minimal && foldersSectionOpen && folders.length === 0 && (
-        <div className="px-4 py-1.5 text-xs text-neutral-500">
-          {t("navigation.noFolders")}
-        </div>
-      )}
+      {!minimal && foldersSectionOpen && folders.length === 0 && (selectedMailbox ? (
+        <button
+          type="button"
+          onClick={() => setFolderDialogOpen(true)}
+          className="flex h-9 w-full items-center gap-3 rounded-r-full pl-6 text-sm text-neutral-500 transition-colors hover:bg-neutral-200/60 hover:text-neutral-800 max-md:min-h-11"
+        >
+          <FolderPlus className="h-[18px] w-[18px]" />
+          {t("navigation.createFolder")}
+        </button>
+      ) : (
+        <p className="py-1.5 pl-6 text-xs text-neutral-500">{t("navigation.noFolders")}</p>
+      ))}
       {(minimal || foldersSectionOpen) && <ReorderableList
         storageKey="mailos:nav:layout:folders"
         enabled={!minimal}

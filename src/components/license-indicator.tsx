@@ -7,12 +7,16 @@ import { Button } from "@/components/ui/button";
 import type { LicenseStatus } from "@/lib/licenses/types";
 import { loadLicenseIndicatorStatus } from "./license-indicator-utils";
 import { LICENSE_STATUS_CHANGED_EVENT } from "@/lib/licenses/constants";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 export function LicenseIndicator() {
 	const { t } = useLanguage();
 	const [license, setLicense] = useState<LicenseStatus | null>(null);
+	// Only the primary admin may read or change the licence; asking for anyone else is a 403.
+	const isPrimaryAdmin = useCurrentUser()?.isPrimaryAdmin === true;
 
 	useEffect(() => {
+		if (!isPrimaryAdmin) return;
 		let cancelled = false;
 
 		function load() {
@@ -27,9 +31,9 @@ export function LicenseIndicator() {
 			cancelled = true;
 			window.removeEventListener(LICENSE_STATUS_CHANGED_EVENT, load);
 		};
-	}, []);
+	}, [isPrimaryAdmin]);
 
-	if (!license || license.active) return null;
+	if (!isPrimaryAdmin || !license || license.active) return null;
 
 	return (
 		<Link

@@ -20,6 +20,7 @@ import {
   submitRegistration,
 } from "./utils";
 import type { DomainPreflight, DomainSetupResult, SetupRequirementCheck } from "./types";
+import { CloudflareConnect } from "./cloudflare-connect";
 
 export function RegisterClient() {
   const { t } = useLanguage();
@@ -289,6 +290,9 @@ export function RegisterClient() {
                 </div>
               </div>
             ))}
+            {checks.some((check) => check.key === "Cloudflare API credentials" && !check.configured) && (
+              <CloudflareConnect onConnected={() => void runPreparation()} />
+            )}
             {preparationComplete && (
               <div className="flex items-center gap-3 rounded-2xl bg-green-50 px-4 py-3 text-sm text-green-700">
                 <CheckCircle2 className="h-4 w-4" />

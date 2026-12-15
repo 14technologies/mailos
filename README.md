@@ -50,13 +50,11 @@ Opens straight into your inbox, full screen, with background new-mail notificati
 You need a domain (for example `yourcompany.com`) on a free Cloudflare account.
 
 1. **Deploy.** Click **Deploy to Cloudflare** above. Keep the Worker name `mailos` (an internal name; changing it breaks mail routing).
-2. **Create your admin.** Open the app at `/setup` and create your admin account.
-3. **Connect your domain.** Add your domain, choose how to send (Resend free tier is easiest), then create your mailboxes.
+2. **Connect Cloudflare.** Open the app. The setup screen links to Cloudflare with MailOS’s permissions already filled in; create the token there and paste it back. MailOS checks it and saves it, so there is no server setting to edit.
+3. **Create your admin.** Create your admin account on the same screen.
+4. **Connect your domain.** Add your domain, choose how to send (the Resend free tier is easiest; the app links to sign-up and API keys), then create your mailboxes.
 
-> **`CF_TOKEN` is required.** Create a scoped Cloudflare API token and save it as the Worker secret `CF_TOKEN`:
->
-> - All accounts: Email Sending:Edit, DNS Settings:Edit, Email Routing Addresses:Edit
-> - All zones: DNS Settings:Edit, Email Routing Rules:Edit, Zone Settings:Edit, DNS:Edit
+You can check or replace the Cloudflare and Resend keys at any time in **Admin → Connections**. Prefer a server setting? A `CF_TOKEN` Worker secret still works and takes priority.
 
 The illustrated [setup guide (PDF)](https://14technologies.com/wp-content/themes/14technologies-theme/assets/docs/mailos-setup-guide.pdf) walks through every screen. More options: [deployment guide](docs/deployment.md).
 
@@ -68,16 +66,15 @@ Paste this into an AI agent with terminal access (Codex, Cursor and similar):
 Install MailOS for me from https://github.com/14technologies/mailos on my Cloudflare account.
 
 1. Read README.md, docs/deployment.md and wrangler.jsonc first.
-2. Ask me for my Cloudflare account ID and two API tokens, using a secret input:
-   a deploy token (for Wrangler) and a runtime token (the Worker secret CF_TOKEN).
-   Never print them, commit them, or pass them as command arguments.
+2. Ask me for my Cloudflare account ID and a deploy token for Wrangler, using a secret input.
+   Never print it, commit it, or pass it as a command argument.
 3. Keep the Worker name exactly "mailos". Create or reuse the D1 database
    "mailos", the R2 bucket "mailos-raw", and the queues "mailos-inbound",
    "mailos-outbound" and "mailos-agent".
-4. Install dependencies, run `npm run deploy`, and set CF_TOKEN as a Worker secret.
+4. Install dependencies and run `npm run deploy`.
    Do not run remote database migrations yourself. The /setup page does that.
-5. Give me the app URL and anything I still need to do. I will open /setup, create
-   the admin account and connect my domain.
+5. Give me the app URL and anything I still need to do. I will open the app, connect
+   Cloudflare, create the admin account and connect my domain.
 ```
 
 ### Self-host with Docker
@@ -106,7 +103,7 @@ The optional [MailOS bridge](bridge/) adds POP3 and SMTP so desktop and phone ma
 - **Admin**: users, domains, API keys, webhooks, audit logs and backups.
 - **Import**: bring in mail from IMAP, Gmail Takeout, `.eml` and `.mbox` files.
 - **Flexible hosting**: Cloudflare Workers or Docker; D1, PostgreSQL, MySQL or Turso; R2, Backblaze B2 or AWS S3.
-- **34 languages**, including اردو, हिन्दी, বাংলা, العربية and English.
+- **33 languages**, including English, Español, Français, Deutsch, العربية, 日本語 and 中文.
 
 ## Optional upgrade
 

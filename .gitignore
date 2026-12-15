@@ -30,6 +30,7 @@ playwright-report/
 # misc
 .DS_Store
 *.pem
+android/app/google-services.json
 
 # debug
 npm-debug.log*

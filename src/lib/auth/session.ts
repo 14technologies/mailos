@@ -2,7 +2,7 @@ import { and, eq, gt, ne } from "drizzle-orm";
 import { revokeAllDeviceKeys } from "@/lib/auth/device-keys";
 import { newId } from "@/lib/ids";
 import { getDb } from "@/db";
-import { sessions, users } from "@/db/schema";
+import { apiKeys, sessions, users } from "@/db/schema";
 
 export const SESSION_COOKIE = "ep_session";
 const SESSION_DAYS = 30;
@@ -64,6 +64,12 @@ export async function getSessionFromToken(
 export async function deleteSession(env: CloudflareEnv, token: string): Promise<void> {
 	const db = getDb(env);
 	const tokenHash = await hashSessionToken(token);
+	const session = await getSessionFromToken(env, token);
+	if (session) {
+		// The Android FCM credential is server-only and exists solely to anchor its push row.
+		// Remove it on sign-out so the app cannot receive mail for a logged-out session.
+		await db.delete(apiKeys).where(and(eq(apiKeys.userId, session.userId), eq(apiKeys.name, `MailOS Android ${session.id}`)));
+	}
 	await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
 }
 

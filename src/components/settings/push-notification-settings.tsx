@@ -63,7 +63,7 @@ export function PushNotificationSettings() {
 		<div>
 			<label className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
 				<span className="flex-1">
-					<span className="block text-sm font-medium text-neutral-900">Browser push notifications</span>
+					<span className="block text-sm font-medium text-neutral-900">Push notifications when MailOS is closed</span>
 					<span className="mt-1 block text-sm text-neutral-500">{description}</span>
 				</span>
 				<Switch
@@ -82,7 +82,7 @@ export function PushNotificationSettings() {
 								}));
 							});
 					}}
-					aria-label="Enable browser push notifications"
+					aria-label="Enable push notifications when MailOS is closed"
 				/>
 			</label>
 			{state.error && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{state.error}</p>}
