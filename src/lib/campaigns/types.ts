@@ -1,3 +1,4 @@
+import type { CampaignDesign } from "./design";
 import type { CampaignSchedule } from "./schedule";
 
 export type CampaignStatus = "draft" | "running" | "paused" | "completed" | "cancelled";
@@ -13,6 +14,8 @@ export type CampaignSettings = {
 	unsubscribeLink: boolean;
 	/** Pause the campaign after this many failures in a row (0 = never). */
 	stopAfterFailures: number;
+	/** Plain or designed (logo, heading, button) email. */
+	design: CampaignDesign;
 	/** Origin used for unsubscribe links, taken from the address the campaign was created at. */
 	publicOrigin: string | null;
 };
@@ -60,6 +63,6 @@ export type CreateCampaignInput = {
 	fromAddress: string;
 	subjectTemplate: string;
 	bodyTemplate: string;
-	settings: Omit<CampaignSettings, "publicOrigin">;
+	settings: Omit<CampaignSettings, "publicOrigin" | "design"> & { design?: CampaignDesign };
 	rows: CampaignInputRow[];
 };

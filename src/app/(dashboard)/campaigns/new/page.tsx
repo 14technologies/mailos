@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { authFetch } from "@/lib/auth/client";
+import { DEFAULT_DESIGN, DESIGN_LIMITS, safeButtonUrl, type CampaignDesign } from "@/lib/campaigns/design";
 import { cleanEmail, isValidRecipientEmail, missingFields, renderMessage } from "@/lib/campaigns/merge";
 import { DEFAULT_SCHEDULE, SCHEDULE_LIMITS, planNextSend, type CampaignSchedule } from "@/lib/campaigns/schedule";
 import { TEMPLATE_GRID, gridToCsv, gridToXlsx, readSpreadsheet, type SheetData } from "@/lib/campaigns/spreadsheet";
@@ -99,7 +100,8 @@ export default function NewCampaignPage() {
 	const fileInput = useRef<HTMLInputElement>(null);
 	const bodyRef = useRef<HTMLTextAreaElement>(null);
 	const subjectRef = useRef<HTMLInputElement>(null);
-	const [lastFocus, setLastFocus] = useState<"subject" | "body">("body");
+	const headingRef = useRef<HTMLInputElement>(null);
+	const [lastFocus, setLastFocus] = useState<"subject" | "body" | "heading">("body");
 
 	const [fileName, setFileName] = useState("");
 	const [sheet, setSheet] = useState<SheetData | null>(null);
@@ -117,6 +119,10 @@ export default function NewCampaignPage() {
 	const [subject, setSubject] = useState("");
 	const [body, setBody] = useState("");
 	const [previewIndex, setPreviewIndex] = useState(0);
+	const [design, setDesign] = useState<CampaignDesign>(DEFAULT_DESIGN);
+	const [previewHeight, setPreviewHeight] = useState(480);
+	const designed = design.style === "designed";
+	const updateDesign = (patch: Partial<CampaignDesign>) => setDesign((current) => ({ ...current, ...patch }));
 
 	const [schedule, setSchedule] = useState<CampaignSchedule>({ ...DEFAULT_SCHEDULE, timeZone: browserTimeZone() });
 	const [startMode, setStartMode] = useState<"now" | "later">("now");
@@ -188,9 +194,10 @@ export default function NewCampaignPage() {
 
 	function insertField(column: string) {
 		const token = `{{${column}}}`;
-		const target = lastFocus === "subject" ? subjectRef.current : bodyRef.current;
-		const value = lastFocus === "subject" ? subject : body;
-		const setValue = lastFocus === "subject" ? setSubject : setBody;
+		const focus = lastFocus === "heading" && !designed ? "body" : lastFocus;
+		const target = focus === "subject" ? subjectRef.current : focus === "heading" ? headingRef.current : bodyRef.current;
+		const value = focus === "subject" ? subject : focus === "heading" ? design.heading : body;
+		const setValue = focus === "subject" ? setSubject : focus === "heading" ? (next: string) => updateDesign({ heading: next.slice(0, DESIGN_LIMITS.heading) }) : setBody;
 		const start = target?.selectionStart ?? value.length;
 		const end = target?.selectionEnd ?? value.length;
 		setValue(value.slice(0, start) + token + value.slice(end));
@@ -203,8 +210,16 @@ export default function NewCampaignPage() {
 	const row = sheet?.rows[previewIndex] ?? {};
 	const previewSubjectTemplate = subjectColumn && row[subjectColumn]?.trim() ? row[subjectColumn] : subject;
 	const previewBodyTemplate = bodyColumn && row[bodyColumn]?.trim() ? row[bodyColumn] : body;
-	const preview = sheet ? renderMessage(previewSubjectTemplate, previewBodyTemplate, { email: cleanEmail(row[emailColumn] ?? ""), name: nameColumn ? row[nameColumn] ?? "" : "", ...row }, { unsubscribeUrl: unsubscribeLink ? "https://…/unsubscribe" : null, footer: t("campaigns.unsubscribeFooter") }) : null;
-	const unknownFields = sheet ? missingFields(`${subject}\n${body}`, [...sheet.columns, "email", "name"]) : [];
+	const preview = sheet ? renderMessage(previewSubjectTemplate, previewBodyTemplate, { email: cleanEmail(row[emailColumn] ?? ""), name: nameColumn ? row[nameColumn] ?? "" : "", ...row }, {
+		unsubscribeUrl: unsubscribeLink ? "https://…/unsubscribe" : null,
+		footer: t("campaigns.unsubscribeFooter"),
+		design,
+		logoUrl: typeof window === "undefined" ? null : `${window.location.origin}/api/branding/email-logo`,
+		logoAlt: senderOptions.find((o) => o.value === sender)?.displayName || "Logo",
+		unsubscribeLabel: t("campaigns.design.unsubscribe"),
+	}) : null;
+	const designTexts = designed ? `\n${design.heading}\n${design.preheader}\n${design.buttonText}\n${design.buttonUrl}\n${design.footer}` : "";
+	const unknownFields = sheet ? missingFields(`${subject}\n${body}${designTexts}`, [...sheet.columns, "email", "name"]) : [];
 	const days = estimateDays(checked.valid, schedule);
 	const previewStatus = checked.status[previewIndex] ?? "ok";
 	// When the first email would go out, so a campaign started after hours doesn't look stuck.
@@ -223,6 +238,10 @@ export default function NewCampaignPage() {
 	if (!body.trim() && !bodyColumn) problems.push(t("campaigns.problem.body"));
 	if (startMode === "later" && !startLocal) problems.push(t("campaigns.problem.startTime"));
 	if (!schedule.days.length) problems.push(t("campaigns.problem.days"));
+	// A link made only of a merge field ({{Link}}) is checked per row when sending; a typed one is checked here.
+	if (designed && design.buttonText.trim() && (!design.buttonUrl.trim() || (!design.buttonUrl.trim().startsWith("{{") && !safeButtonUrl(design.buttonUrl.replace(/\{\{[^{}]*\}\}/g, "x"))))) {
+		problems.push(t("campaigns.problem.buttonUrl"));
+	}
 
 	function updateSchedule(patch: Partial<CampaignSchedule>) {
 		setSchedule((current) => ({ ...current, ...patch }));
@@ -249,6 +268,7 @@ export default function NewCampaignPage() {
 					trackOpens,
 					unsubscribeLink,
 					stopAfterFailures,
+					design,
 				},
 				rows: sheet.rows,
 			};
@@ -371,6 +391,7 @@ export default function NewCampaignPage() {
 					<div className="mt-4 space-y-1.5">
 						<Label htmlFor="campaign-body">{t("campaigns.field.body")}</Label>
 						<Textarea id="campaign-body" ref={bodyRef} value={body} onFocus={() => setLastFocus("body")} onChange={(event) => setBody(event.target.value)} rows={10} placeholder={bodyColumn ? t("campaigns.field.fromColumn", { column: bodyColumn }) : t("campaigns.field.bodyPlaceholder")} />
+						<p className="text-xs text-neutral-500">{t("campaigns.design.boldTip")}</p>
 					</div>
 					{sheet && (
 						<div className="mt-3">
@@ -385,6 +406,64 @@ export default function NewCampaignPage() {
 					)}
 					{unknownFields.length > 0 && (
 						<p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{t("campaigns.field.unknown", { fields: unknownFields.join(", ") })}</p>
+					)}
+					<fieldset className="mt-5">
+						<legend className="mb-2 text-sm font-medium text-neutral-800">{t("campaigns.design.title")}</legend>
+						<div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+							{(["plain", "designed"] as const).map((style) => (
+								<button
+									key={style}
+									type="button"
+									role="radio"
+									aria-checked={design.style === style}
+									onClick={() => updateDesign({ style })}
+									className={cn("rounded-xl border px-4 py-3 text-left transition-colors", design.style === style ? "border-neutral-900 bg-neutral-50 ring-1 ring-neutral-900" : "border-neutral-300 hover:border-neutral-500")}
+								>
+									<span className="block text-sm font-medium text-neutral-900">{t(style === "plain" ? "campaigns.design.plain" : "campaigns.design.designed")}</span>
+									<span className="mt-0.5 block text-xs text-neutral-600">{t(style === "plain" ? "campaigns.design.plainHint" : "campaigns.design.designedHint")}</span>
+								</button>
+							))}
+						</div>
+					</fieldset>
+					{designed && (
+						<div className="mt-4 grid gap-4 rounded-xl border border-neutral-200 p-4 sm:grid-cols-2">
+							<div className="flex items-start justify-between gap-4 sm:col-span-2">
+								<div><p className="text-sm font-medium text-neutral-800">{t("campaigns.design.logo")}</p><p className="text-xs text-neutral-500">{t("campaigns.design.logoHint")}</p></div>
+								<Switch checked={design.logo} onCheckedChange={(logo) => updateDesign({ logo })} aria-label={t("campaigns.design.logo")} />
+							</div>
+							<div className="space-y-1.5 sm:col-span-2">
+								<Label htmlFor="campaign-heading">{t("campaigns.design.heading")}</Label>
+								<Input id="campaign-heading" ref={headingRef} value={design.heading} onFocus={() => setLastFocus("heading")} onChange={(event) => updateDesign({ heading: event.target.value })} maxLength={DESIGN_LIMITS.heading} placeholder={t("campaigns.design.headingPlaceholder")} />
+							</div>
+							<div className="space-y-1.5 sm:col-span-2">
+								<Label htmlFor="campaign-preheader">{t("campaigns.design.preheader")}</Label>
+								<Input id="campaign-preheader" value={design.preheader} onChange={(event) => updateDesign({ preheader: event.target.value })} maxLength={DESIGN_LIMITS.preheader} />
+								<p className="text-xs text-neutral-500">{t("campaigns.design.preheaderHint")}</p>
+							</div>
+							<div className="space-y-1.5">
+								<Label htmlFor="campaign-button-text">{t("campaigns.design.buttonText")}</Label>
+								<Input id="campaign-button-text" value={design.buttonText} onChange={(event) => updateDesign({ buttonText: event.target.value })} maxLength={DESIGN_LIMITS.buttonText} placeholder={t("campaigns.design.buttonTextPlaceholder")} />
+							</div>
+							<div className="space-y-1.5">
+								<Label htmlFor="campaign-button-url">{t("campaigns.design.buttonUrl")}</Label>
+								<Input id="campaign-button-url" type="url" inputMode="url" value={design.buttonUrl} onChange={(event) => updateDesign({ buttonUrl: event.target.value })} maxLength={DESIGN_LIMITS.buttonUrl} placeholder="https://example.com" />
+							</div>
+							<div className="space-y-1.5 sm:col-span-2">
+								<Label htmlFor="campaign-accent">{t("campaigns.design.color")}</Label>
+								<div className="flex items-center gap-2">
+									{["#111111", "#3f3f46", "#1d4ed8", "#047857", "#b91c1c"].map((color) => (
+										<button key={color} type="button" onClick={() => updateDesign({ accent: color })} aria-label={color} aria-pressed={design.accent === color} className={cn("h-7 w-7 rounded-full border", design.accent === color ? "ring-2 ring-neutral-900 ring-offset-2" : "border-neutral-300")} style={{ backgroundColor: color }} />
+									))}
+									<input id="campaign-accent" type="color" value={design.accent} onChange={(event) => updateDesign({ accent: event.target.value.toLowerCase() })} className="h-8 w-10 cursor-pointer rounded border border-neutral-300 bg-transparent p-0.5" />
+									<span className="font-mono text-xs text-neutral-600">{design.accent}</span>
+								</div>
+							</div>
+							<div className="space-y-1.5 sm:col-span-2">
+								<Label htmlFor="campaign-footer">{t("campaigns.design.footer")}</Label>
+								<Textarea id="campaign-footer" value={design.footer} onChange={(event) => updateDesign({ footer: event.target.value })} rows={2} maxLength={DESIGN_LIMITS.footer} placeholder={t("campaigns.design.footerPlaceholder")} />
+								<p className="text-xs text-neutral-500">{t("campaigns.design.footerHint")}</p>
+							</div>
+						</div>
 					)}
 					{preview && (
 						<div className="mt-5 rounded-xl border border-neutral-200">
@@ -402,7 +481,22 @@ export default function NewCampaignPage() {
 								<p className="text-neutral-600">{t("campaigns.preview.to")} <span className="text-neutral-900">{cleanEmail(row[emailColumn] ?? "") || "—"}</span></p>
 								<p className="text-neutral-600">{t("campaigns.preview.subject")} <span className="font-medium text-neutral-900">{preview.subject || "—"}</span></p>
 							</div>
-							<div className="border-t border-neutral-100 px-4 py-3 text-sm leading-relaxed text-neutral-900 [&_a]:text-teal-700 [&_a]:underline" dangerouslySetInnerHTML={{ __html: preview.html }} />
+							{designed ? (
+								<iframe
+									title={t("campaigns.design.previewFrame")}
+									srcDoc={preview.html}
+									// No scripts run; same origin only so the frame can be sized to the email.
+									sandbox="allow-same-origin"
+									className="block w-full rounded-b-xl border-t border-neutral-100 bg-[#f4f4f5]"
+									style={{ height: previewHeight }}
+									onLoad={(event) => {
+										const height = event.currentTarget.contentDocument?.documentElement.scrollHeight;
+										if (height) setPreviewHeight(Math.min(1600, height + 4));
+									}}
+								/>
+							) : (
+								<div className="border-t border-neutral-100 px-4 py-3 text-sm leading-relaxed text-neutral-900 [&_a]:text-teal-700 [&_a]:underline" dangerouslySetInnerHTML={{ __html: preview.html }} />
+							)}
 						</div>
 					)}
 				</Section>
