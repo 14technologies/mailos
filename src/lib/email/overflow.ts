@@ -1,14 +1,15 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, like, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, sendingProviderUsage } from "@/db/schema";
-import { ProviderQuotaError, sendWithBrevo, sendWithMailjet, type OverflowProviderId } from "@/lib/email/overflow-senders";
+import { OVERFLOW_PROVIDER_IDS, ProviderQuotaError, sendWithBrevo, sendWithMailgun, sendWithMaileroo, sendWithMailjet, sendWithMailtrap, sendWithSmtp2go, type MailgunRegion, type OverflowProviderId } from "@/lib/email/overflow-senders";
 import type { DomainSetupStatus } from "@/lib/email/overflow-domains";
 
 /**
  * Overflow sending: each domain sends through its own provider (Resend, Cloudflare or SES) until that
- * provider's daily limit, then the mail moves on to Mailjet and Brevo in the order the administrator set.
- * Each provider's count for the UTC day lives in `sending_provider_usage`; a provider that reports its
- * quota as used up is skipped for the rest of the day.
+ * provider's daily limit, then the mail moves on to Mailjet, Brevo, SMTP2GO, Mailtrap, Mailgun and Maileroo
+ * in the order the administrator set. Each provider's count for the UTC day lives in
+ * `sending_provider_usage` (a month's limit adds up those days); a provider that reports its quota as
+ * used up is skipped for the rest of the day.
  */
 
 export type OverflowProvider = {
@@ -19,6 +20,10 @@ export type OverflowProvider = {
 	secretKey?: string;
 	/** Emails a day to send through this provider before moving on; 0 means no limit of MailOS's own. */
 	dailyLimit: number;
+	/** Emails a calendar month (UTC); 0 means none. Free plans such as SMTP2GO's cap the month, not the day. */
+	monthlyLimit: number;
+	/** Mailgun only: the region its domain lives in, found during setup. */
+	region?: MailgunRegion;
 	/** The last automatic domain setup: which sending domains the service accepts (see overflow-domains.ts). */
 	setup?: OverflowSetup;
 };
@@ -38,18 +43,26 @@ export type SendingOverflowSettings = {
 	providers: OverflowProvider[];
 };
 
-export const OVERFLOW_DEFAULT_LIMITS: Record<OverflowProviderId, number> = { mailjet: 200, brevo: 300 };
+/** The free plans' limits: emails a day, and a month where the month is the tighter cap. */
+export const OVERFLOW_DEFAULT_LIMITS: Record<OverflowProviderId, number> = { mailjet: 200, brevo: 300, smtp2go: 200, mailtrap: 150, mailgun: 100, maileroo: 150 };
+export const OVERFLOW_DEFAULT_MONTHLY: Record<OverflowProviderId, number> = { mailjet: 6000, brevo: 0, smtp2go: 1000, mailtrap: 4000, mailgun: 3000, maileroo: 3000 };
 export const PRIMARY_DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 1_000_000;
 
 export const DEFAULT_OVERFLOW: SendingOverflowSettings = {
 	enabled: false,
 	primaryDailyLimit: PRIMARY_DEFAULT_LIMIT,
-	providers: [
-		{ id: "mailjet", enabled: false, apiKey: "", secretKey: "", dailyLimit: OVERFLOW_DEFAULT_LIMITS.mailjet },
-		{ id: "brevo", enabled: false, apiKey: "", dailyLimit: OVERFLOW_DEFAULT_LIMITS.brevo },
-	],
+	providers: OVERFLOW_PROVIDER_IDS.map((id) => ({
+		id,
+		enabled: false,
+		apiKey: "",
+		...(id === "mailjet" ? { secretKey: "" } : {}),
+		dailyLimit: OVERFLOW_DEFAULT_LIMITS[id],
+		monthlyLimit: OVERFLOW_DEFAULT_MONTHLY[id],
+	})),
 };
+
+const isProviderId = (value: unknown): value is OverflowProviderId => (OVERFLOW_PROVIDER_IDS as readonly unknown[]).includes(value);
 
 function limit(value: unknown, fallback: number): number {
 	const number = typeof value === "number" ? value : Number(value);
@@ -61,13 +74,15 @@ export function normalizeOverflow(value: unknown): SendingOverflowSettings {
 	const given = Array.isArray(input.providers) ? input.providers : [];
 	const providers: OverflowProvider[] = [];
 	for (const item of given) {
-		if (!item || (item.id !== "mailjet" && item.id !== "brevo") || providers.some((p) => p.id === item.id)) continue;
+		if (!item || !isProviderId(item.id) || providers.some((p) => p.id === item.id)) continue;
 		providers.push({
 			id: item.id,
 			enabled: item.enabled === true,
 			apiKey: typeof item.apiKey === "string" ? item.apiKey.trim().slice(0, 500) : "",
 			...(item.id === "mailjet" ? { secretKey: typeof item.secretKey === "string" ? item.secretKey.trim().slice(0, 500) : "" } : {}),
 			dailyLimit: limit(item.dailyLimit, OVERFLOW_DEFAULT_LIMITS[item.id]),
+			monthlyLimit: limit(item.monthlyLimit, OVERFLOW_DEFAULT_MONTHLY[item.id]),
+			...(item.id === "mailgun" && (item.region === "us" || item.region === "eu") ? { region: item.region } : {}),
 			...(normalizeSetup(item.setup) ? { setup: normalizeSetup(item.setup) } : {}),
 		});
 	}
@@ -151,14 +166,24 @@ export function isDailyLimitError(error: unknown): boolean {
 	return error instanceof AllProvidersFullError || error instanceof ProviderQuotaError;
 }
 
-export type ProviderUsage = { sent: number; exhausted: boolean };
+export type ProviderUsage = { sent: number; exhausted: boolean; /** This calendar month, today included. */ sentMonth?: number };
 
 export async function getUsage(env: CloudflareEnv, day = usageDay()): Promise<Record<string, ProviderUsage>> {
 	const rows = await getDb(env)
-		.select({ provider: sendingProviderUsage.provider, sent: sendingProviderUsage.sent, exhaustedAt: sendingProviderUsage.exhaustedAt })
+		.select({ provider: sendingProviderUsage.provider, day: sendingProviderUsage.day, sent: sendingProviderUsage.sent, exhaustedAt: sendingProviderUsage.exhaustedAt })
 		.from(sendingProviderUsage)
-		.where(eq(sendingProviderUsage.day, day));
-	return Object.fromEntries(rows.map((row) => [row.provider, { sent: Number(row.sent) || 0, exhausted: !!row.exhaustedAt }]));
+		.where(like(sendingProviderUsage.day, `${day.slice(0, 7)}-%`));
+	const usage: Record<string, ProviderUsage> = {};
+	for (const row of rows) {
+		const entry = usage[row.provider] ??= { sent: 0, exhausted: false, sentMonth: 0 };
+		const sent = Number(row.sent) || 0;
+		entry.sentMonth = (entry.sentMonth ?? 0) + sent;
+		if (row.day === day) {
+			entry.sent = sent;
+			entry.exhausted = !!row.exhaustedAt;
+		}
+	}
+	return usage;
 }
 
 async function ensureRow(env: CloudflareEnv, provider: string, day: string) {
@@ -189,17 +214,19 @@ export function recipientCount(message: { to: string[]; cc?: string[]; bcc?: str
 	return Math.max(1, message.to.length + (message.cc?.length ?? 0) + (message.bcc?.length ?? 0));
 }
 
-/** Whether a provider still has room for `count` more emails today. */
-export function hasRoom(usage: ProviderUsage | undefined, dailyLimit: number, count: number): boolean {
+/** Whether a provider still has room for `count` more emails today (and this month, when it has a monthly cap). */
+export function hasRoom(usage: ProviderUsage | undefined, dailyLimit: number, count: number, monthlyLimit = 0): boolean {
 	if (usage?.exhausted) return false;
-	if (!dailyLimit) return true;
-	return (usage?.sent ?? 0) + count <= dailyLimit;
+	if (dailyLimit && (usage?.sent ?? 0) + count > dailyLimit) return false;
+	if (monthlyLimit && (usage?.sentMonth ?? usage?.sent ?? 0) + count > monthlyLimit) return false;
+	return true;
 }
 
 export type OverflowAttempt = {
 	/** The usage key: the domain's provider ("resend", "cloudflare", "ses") or an overflow provider id. */
 	key: string;
 	dailyLimit: number;
+	monthlyLimit?: number;
 	send: () => Promise<{ messageId: string }>;
 };
 
@@ -223,7 +250,7 @@ export async function runOverflow(
 	const usage = await getUsage(env).catch(() => ({} as Record<string, ProviderUsage>));
 	let lastError: unknown = null;
 	for (const [index, attempt] of attempts.entries()) {
-		if (!hasRoom(usage[attempt.key], attempt.dailyLimit, count)) continue;
+		if (!hasRoom(usage[attempt.key], attempt.dailyLimit, count, attempt.monthlyLimit)) continue;
 		try {
 			const result = await attempt.send();
 			await recordSent(env, attempt.key, count).catch((error) => console.error("Sending usage not recorded", error));
@@ -251,6 +278,12 @@ export async function sendOverflowProvider(
 	message: Parameters<typeof sendWithBrevo>[1],
 	messageId: string,
 ): Promise<{ messageId: string }> {
-	if (provider.id === "mailjet") return sendWithMailjet({ apiKey: provider.apiKey, secretKey: provider.secretKey ?? "" }, message, messageId);
-	return sendWithBrevo(provider.apiKey, message, messageId);
+	switch (provider.id) {
+		case "mailjet": return sendWithMailjet({ apiKey: provider.apiKey, secretKey: provider.secretKey ?? "" }, message, messageId);
+		case "brevo": return sendWithBrevo(provider.apiKey, message, messageId);
+		case "smtp2go": return sendWithSmtp2go(provider.apiKey, message, messageId);
+		case "mailtrap": return sendWithMailtrap(provider.apiKey, message, messageId);
+		case "mailgun": return sendWithMailgun(provider.apiKey, provider.region, message, messageId);
+		case "maileroo": return sendWithMaileroo(provider.apiKey, message, messageId);
+	}
 }

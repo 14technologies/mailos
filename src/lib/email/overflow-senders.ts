@@ -3,10 +3,21 @@ import { getEmailAddress, parseEmailAddressParts } from "@/lib/email/address";
 
 /**
  * Senders for the free plans MailOS can overflow to once the domain's own provider reaches its
- * daily limit: Mailjet (Send API v3.1) and Brevo (transactional API v3).
+ * daily limit: Mailjet (Send API v3.1), Brevo (transactional API v3), SMTP2GO (API v3),
+ * Mailtrap (Email Sending API), Mailgun (Messages API v3) and Maileroo (Email API v2).
  */
 
-export type OverflowProviderId = "mailjet" | "brevo";
+export const OVERFLOW_PROVIDER_IDS = ["mailjet", "brevo", "smtp2go", "mailtrap", "mailgun", "maileroo"] as const;
+export type OverflowProviderId = (typeof OVERFLOW_PROVIDER_IDS)[number];
+export type MailgunRegion = "us" | "eu";
+
+/** Mailgun keeps each domain in one region; its API lives on a different host for each. */
+export function mailgunBase(region: MailgunRegion | undefined): string {
+	return region === "eu" ? "https://api.eu.mailgun.net" : "https://api.mailgun.net";
+}
+
+/** Mailtrap's edge turns away requests that do not name a client. */
+export const MAILTRAP_USER_AGENT = "MailOS (+https://mail.14technologies.com)";
 
 /** A provider said its sending quota (daily or monthly) is used up; the next provider should take the mail. */
 export class ProviderQuotaError extends Error {
@@ -150,15 +161,197 @@ export async function sendWithBrevo(apiKey: string, message: OutboundProviderMes
 	throw new Error(`Brevo: ${detail}`);
 }
 
-/** Checks a key against the provider's account endpoint. Returns null when the provider could not be reached. */
+/* ------------------------------- SMTP2GO --------------------------------- */
+
+/** Headers SMTP2GO refuses in custom_headers; it builds the MIME structure itself. */
+const SMTP2GO_REFUSED = new Set(["content-type", "content-transfer-encoding", "mime-version", "from", "to", "cc", "bcc", "subject"]);
+
+export function smtp2goPayload(message: OutboundProviderMessage) {
+	const attachments = message.attachments ?? [];
+	const inline = attachments.filter((a) => a.disposition === "inline" && a.contentId);
+	const regular = attachments.filter((a) => !inline.includes(a));
+	const headers = Object.entries(message.headers ?? {}).filter(([name]) => !SMTP2GO_REFUSED.has(name.toLowerCase()));
+	return {
+		sender: message.from,
+		to: message.to,
+		...(message.cc?.length ? { cc: message.cc } : {}),
+		...(message.bcc?.length ? { bcc: message.bcc } : {}),
+		subject: message.subject,
+		...(message.text ? { text_body: message.text } : {}),
+		...(message.html ? { html_body: message.html } : {}),
+		...(headers.length ? { custom_headers: headers.map(([header, value]) => ({ header, value })) } : {}),
+		...(regular.length ? { attachments: regular.map((a) => ({ filename: a.filename, fileblob: base64FromBuffer(a.content), mimetype: a.type })) } : {}),
+		// SMTP2GO uses the file name as the cid, so inline images are named after their Content-ID.
+		...(inline.length ? { inlines: inline.map((a) => ({ filename: String(a.contentId).replace(/[<>]/g, ""), fileblob: base64FromBuffer(a.content), mimetype: a.type })) } : {}),
+	};
+}
+
+export async function sendWithSmtp2go(apiKey: string, message: OutboundProviderMessage, messageId: string): Promise<{ messageId: string }> {
+	const payload = smtp2goPayload(message);
+	const response = await fetch("https://api.smtp2go.com/v3/email/send", {
+		method: "POST",
+		headers: { "X-Smtp2go-Api-Key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
+		body: JSON.stringify(payload),
+	});
+	const body = (await response.json().catch(() => null)) as { data?: { succeeded?: number; failed?: number; failures?: unknown[]; email_id?: string; error?: string; error_code?: string } } | null;
+	// SMTP2GO answers 200 even when a recipient failed, so the counts decide.
+	if (response.ok && (body?.data?.succeeded ?? 0) > 0 && !body?.data?.failed) return { messageId };
+	const detail = [body?.data?.error_code, body?.data?.error].filter(Boolean).join(": ")
+		|| (body?.data?.failures?.length ? JSON.stringify(body.data.failures).slice(0, 300) : `request failed (${response.status})`);
+	if (looksLikeQuotaError(response.status, detail)) throw new ProviderQuotaError(`SMTP2GO: ${detail}`);
+	throw new Error(`SMTP2GO: ${detail}`);
+}
+
+/* ------------------------------- Mailtrap --------------------------------- */
+
+export function mailtrapPayload(message: OutboundProviderMessage) {
+	const person = (value: string) => {
+		const { email, name } = splitAddress(value);
+		return name ? { email, name } : { email };
+	};
+	const headers = Object.fromEntries(Object.entries(message.headers ?? {}).filter(([name]) => !["from", "to", "cc", "bcc", "subject", "content-type", "mime-version"].includes(name.toLowerCase())));
+	return {
+		from: person(message.from),
+		to: message.to.map(person),
+		...(message.cc?.length ? { cc: message.cc.map(person) } : {}),
+		...(message.bcc?.length ? { bcc: message.bcc.map(person) } : {}),
+		subject: message.subject,
+		...(message.text || !message.html ? { text: message.text || " " } : {}),
+		...(message.html ? { html: message.html } : {}),
+		...(Object.keys(headers).length ? { headers } : {}),
+		...(message.attachments?.length ? {
+			attachments: message.attachments.map((a) => ({
+				content: base64FromBuffer(a.content),
+				filename: a.filename,
+				type: a.type,
+				disposition: a.disposition === "inline" && a.contentId ? "inline" : "attachment",
+				...(a.disposition === "inline" && a.contentId ? { content_id: String(a.contentId).replace(/[<>]/g, "") } : {}),
+			})),
+		} : {}),
+	};
+}
+
+export async function sendWithMailtrap(apiKey: string, message: OutboundProviderMessage, messageId: string): Promise<{ messageId: string }> {
+	const response = await fetch("https://send.api.mailtrap.io/api/send", {
+		method: "POST",
+		headers: { "Api-Token": apiKey, "Content-Type": "application/json", Accept: "application/json", "User-Agent": MAILTRAP_USER_AGENT },
+		body: JSON.stringify(mailtrapPayload(message)),
+	});
+	const body = (await response.json().catch(() => null)) as { success?: boolean; errors?: string[] | string; error?: string } | null;
+	if (response.ok && body?.success !== false) return { messageId };
+	const detail = (Array.isArray(body?.errors) ? body.errors.join("; ") : body?.errors) || body?.error || `request failed (${response.status})`;
+	if (looksLikeQuotaError(response.status, detail)) throw new ProviderQuotaError(`Mailtrap: ${detail}`);
+	throw new Error(`Mailtrap: ${detail}`);
+}
+
+/* -------------------------------- Mailgun --------------------------------- */
+
+/** Mailgun takes form fields; custom headers go as h:Name, inline images as inline parts named after their Content-ID. */
+export function mailgunForm(message: OutboundProviderMessage): FormData {
+	const form = new FormData();
+	form.append("from", message.from);
+	for (const value of message.to) form.append("to", value);
+	for (const value of message.cc ?? []) form.append("cc", value);
+	for (const value of message.bcc ?? []) form.append("bcc", value);
+	form.append("subject", message.subject);
+	if (message.text || !message.html) form.append("text", message.text || " ");
+	if (message.html) form.append("html", message.html);
+	for (const [name, value] of Object.entries(message.headers ?? {})) {
+		if (["from", "to", "cc", "bcc", "subject", "content-type", "mime-version"].includes(name.toLowerCase())) continue;
+		form.append(`h:${name}`, value);
+	}
+	for (const a of message.attachments ?? []) {
+		const inline = a.disposition === "inline" && a.contentId;
+		const name = inline ? String(a.contentId).replace(/[<>]/g, "") : a.filename;
+		form.append(inline ? "inline" : "attachment", new Blob([a.content], { type: a.type }), name);
+	}
+	return form;
+}
+
+export async function sendWithMailgun(apiKey: string, region: MailgunRegion | undefined, message: OutboundProviderMessage, messageId: string): Promise<{ messageId: string }> {
+	const domain = getEmailAddress(message.from).split("@")[1] ?? "";
+	const response = await fetch(`${mailgunBase(region)}/v3/${encodeURIComponent(domain)}/messages`, {
+		method: "POST",
+		headers: { Authorization: `Basic ${btoa(`api:${apiKey}`)}` },
+		body: mailgunForm(message),
+	});
+	const body = (await response.json().catch(() => null)) as { id?: string; message?: string } | null;
+	if (response.ok) return { messageId };
+	const detail = body?.message || `request failed (${response.status})`;
+	if (looksLikeQuotaError(response.status, detail)) throw new ProviderQuotaError(`Mailgun: ${detail}`);
+	throw new Error(`Mailgun: ${detail}`);
+}
+
+/* -------------------------------- Maileroo -------------------------------- */
+
+export function mailerooPayload(message: OutboundProviderMessage) {
+	const person = (value: string) => {
+		const { email, name } = splitAddress(value);
+		return name ? { address: email, display_name: name } : { address: email };
+	};
+	const headers = Object.fromEntries(Object.entries(message.headers ?? {}).filter(([name]) => !["from", "to", "cc", "bcc", "subject", "content-type", "mime-version"].includes(name.toLowerCase())));
+	return {
+		from: person(message.from),
+		to: message.to.map(person),
+		...(message.cc?.length ? { cc: message.cc.map(person) } : {}),
+		...(message.bcc?.length ? { bcc: message.bcc.map(person) } : {}),
+		subject: message.subject.slice(0, 255),
+		...(message.html ? { html: message.html } : {}),
+		...(message.text || !message.html ? { plain: message.text || " " } : {}),
+		...(Object.keys(headers).length ? { headers } : {}),
+		...(message.attachments?.length ? {
+			attachments: message.attachments.map((a) => {
+				const inline = a.disposition === "inline" && !!a.contentId;
+				return { file_name: inline ? String(a.contentId).replace(/[<>]/g, "") : a.filename, content_type: a.type, content: base64FromBuffer(a.content), inline };
+			}),
+		} : {}),
+	};
+}
+
+export async function sendWithMaileroo(apiKey: string, message: OutboundProviderMessage, messageId: string): Promise<{ messageId: string }> {
+	const response = await fetch("https://smtp.maileroo.com/api/v2/emails", {
+		method: "POST",
+		headers: { "X-Api-Key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
+		body: JSON.stringify(mailerooPayload(message)),
+	});
+	const body = (await response.json().catch(() => null)) as { success?: boolean; message?: string } | null;
+	if (response.ok && body?.success !== false) return { messageId };
+	const detail = body?.message || `request failed (${response.status})`;
+	if (looksLikeQuotaError(response.status, detail)) throw new ProviderQuotaError(`Maileroo: ${detail}`);
+	throw new Error(`Maileroo: ${detail}`);
+}
+
+/* ------------------------------- Key checks ------------------------------- */
+
+/** 401/403 means the key is wrong; any other answer means the key was accepted. */
+function judge(response: Response, acceptedStatuses: number[] = []): boolean | null {
+	if (response.ok || acceptedStatuses.includes(response.status)) return true;
+	if (response.status === 401 || response.status === 403) return false;
+	return null;
+}
+
+/** Checks a key against the provider. Returns null when the provider could not be reached. */
 export async function checkOverflowKey(provider: OverflowProviderId, keys: { apiKey: string; secretKey?: string }): Promise<boolean | null> {
 	try {
-		const response = provider === "mailjet"
-			? await fetch("https://api.mailjet.com/v3/REST/user", { headers: { Authorization: `Basic ${btoa(`${keys.apiKey}:${keys.secretKey ?? ""}`)}` } })
-			: await fetch("https://api.brevo.com/v3/account", { headers: { "api-key": keys.apiKey, Accept: "application/json" } });
-		if (response.ok) return true;
-		if (response.status === 401 || response.status === 403) return false;
-		return null;
+		switch (provider) {
+			case "mailjet":
+				return judge(await fetch("https://api.mailjet.com/v3/REST/user", { headers: { Authorization: `Basic ${btoa(`${keys.apiKey}:${keys.secretKey ?? ""}`)}` } }));
+			case "brevo":
+				return judge(await fetch("https://api.brevo.com/v3/account", { headers: { "api-key": keys.apiKey, Accept: "application/json" } }));
+			case "smtp2go":
+				// Every key may read its own key list; a missing permission (400) still proves the key is real.
+				return judge(await fetch("https://api.smtp2go.com/v3/api_keys/view", { method: "POST", headers: { "X-Smtp2go-Api-Key": keys.apiKey, "Content-Type": "application/json" }, body: "{}" }), [400]);
+			case "mailtrap":
+				return judge(await fetch("https://mailtrap.io/api/accounts", { headers: { "Api-Token": keys.apiKey, Accept: "application/json", "User-Agent": MAILTRAP_USER_AGENT } }));
+			case "mailgun": {
+				const auth = { Authorization: `Basic ${btoa(`api:${keys.apiKey}`)}` };
+				const us = judge(await fetch(`${mailgunBase("us")}/v4/domains?limit=1`, { headers: auth }));
+				return us === false ? judge(await fetch(`${mailgunBase("eu")}/v4/domains?limit=1`, { headers: auth })) : us;
+			}
+			case "maileroo":
+				// A sending key has no account endpoint: an empty email is refused as incomplete (400/422) only when the key is good.
+				return judge(await fetch("https://smtp.maileroo.com/api/v2/emails", { method: "POST", headers: { "X-Api-Key": keys.apiKey, "Content-Type": "application/json" }, body: "{}" }), [400, 422]);
+		}
 	} catch {
 		return null;
 	}

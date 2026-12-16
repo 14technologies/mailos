@@ -121,11 +121,11 @@ export async function sendThroughProvider(
 	// A service whose domain check has not passed yet would only refuse the mail.
 	const overflow = settings ? activeOverflowProviders(settings).filter((provider) => readyFor(provider, fromDomain)) : [];
 	if (!settings || !overflow.length) return sendDirect(env, config, message, idempotencyKey);
-	// Mailjet and Brevo set their own Message-ID; MailOS keeps one of its own for the copy in Sent.
+	// The overflow services set their own Message-ID; MailOS keeps one of its own for the copy in Sent.
 	const messageId = message.headers?.["Message-ID"] ?? mintMessageId(message.from);
 	const { messageId: sentId } = await runOverflow(env, [
 		{ key: config.provider, dailyLimit: settings.primaryDailyLimit, send: () => sendDirect(env, config, message, idempotencyKey) },
-		...overflow.map((provider) => ({ key: provider.id, dailyLimit: provider.dailyLimit, send: () => sendOverflowProvider(provider, message, messageId) })),
+		...overflow.map((provider) => ({ key: provider.id, dailyLimit: provider.dailyLimit, monthlyLimit: provider.monthlyLimit, send: () => sendOverflowProvider(provider, message, messageId) })),
 	], recipientCount(message));
 	return { messageId: sentId };
 }

@@ -6,13 +6,15 @@ import { requireSessionUser } from "@/lib/api/auth";
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getOverflowSettings, getUsage, hasKeys, normalizeOverflow, saveOverflowSettings, usageDay, type SendingOverflowSettings } from "@/lib/email/overflow";
-import { checkOverflowKey } from "@/lib/email/overflow-senders";
+import { checkOverflowKey, OVERFLOW_PROVIDER_IDS, type OverflowProviderId } from "@/lib/email/overflow-senders";
 import { runOverflowSetup } from "@/lib/email/overflow-domains";
 
 const providerSchema = z.object({
-	id: z.enum(["mailjet", "brevo"]),
+	id: z.enum(OVERFLOW_PROVIDER_IDS),
 	enabled: z.boolean(),
 	dailyLimit: z.number().int().min(0).max(1_000_000),
+	/** Left out by older screens: the saved monthly limit is kept. */
+	monthlyLimit: z.number().int().min(0).max(1_000_000).optional(),
 	/** A new key; leave out to keep the saved one. */
 	apiKey: z.string().trim().max(500).optional(),
 	secretKey: z.string().trim().max(500).optional(),
@@ -23,8 +25,10 @@ const providerSchema = z.object({
 const schema = z.object({
 	enabled: z.boolean(),
 	primaryDailyLimit: z.number().int().min(0).max(1_000_000),
-	providers: z.array(providerSchema).max(2),
+	providers: z.array(providerSchema).max(OVERFLOW_PROVIDER_IDS.length),
 });
+
+const PROVIDER_NAMES: Record<OverflowProviderId, string> = { mailjet: "Mailjet", brevo: "Brevo", smtp2go: "SMTP2GO", mailtrap: "Mailtrap", mailgun: "Mailgun", maileroo: "Maileroo" };
 
 async function authorize(request: Request, mutation: boolean) {
 	const env = getEnv();
@@ -47,6 +51,7 @@ async function view(env: CloudflareEnv, settings?: SendingOverflowSettings) {
 			id: provider.id,
 			enabled: provider.enabled,
 			dailyLimit: provider.dailyLimit,
+			monthlyLimit: provider.monthlyLimit,
 			configured: hasKeys(provider),
 			keyEnding: provider.apiKey ? provider.apiKey.slice(-4) : null,
 			setup: provider.setup ?? null,
@@ -69,12 +74,12 @@ export async function PUT(request: Request) {
 	if (!parsed.success) return Response.json({ error: "Check the sending limits and try again" }, { status: 400 });
 	const saved = await getOverflowSettings(access.env);
 	const providers: SendingOverflowSettings["providers"] = [];
-	const newKeys: ("mailjet" | "brevo")[] = [];
+	const newKeys: OverflowProviderId[] = [];
 	for (const input of parsed.data.providers) {
 		const previous = saved.providers.find((provider) => provider.id === input.id);
 		let apiKey = input.clearKeys ? "" : previous?.apiKey ?? "";
 		let secretKey = input.clearKeys ? "" : previous?.secretKey ?? "";
-		const name = input.id === "mailjet" ? "Mailjet" : "Brevo";
+		const name = PROVIDER_NAMES[input.id];
 		if (input.apiKey || input.secretKey) {
 			apiKey = input.apiKey || apiKey;
 			secretKey = input.id === "mailjet" ? input.secretKey || secretKey : "";
@@ -92,7 +97,9 @@ export async function PUT(request: Request) {
 			// A key just pasted switches its service on: pasting it is the whole setup.
 			enabled: newKeys.includes(input.id) ? true : input.enabled,
 			dailyLimit: input.dailyLimit,
+			monthlyLimit: input.monthlyLimit ?? previous?.monthlyLimit ?? 0,
 			apiKey,
+			...(!keyChanged && previous?.region ? { region: previous.region } : {}),
 			...(input.id === "mailjet" ? { secretKey } : {}),
 			...(!keyChanged && previous?.setup ? { setup: previous.setup } : {}),
 		});
@@ -108,7 +115,7 @@ export async function PUT(request: Request) {
 export async function POST(request: Request) {
 	const access = await authorize(request, true);
 	if (access.error) return access.error;
-	const parsed = z.object({ id: z.enum(["mailjet", "brevo"]) }).safeParse(await request.json().catch(() => null));
+	const parsed = z.object({ id: z.enum(OVERFLOW_PROVIDER_IDS) }).safeParse(await request.json().catch(() => null));
 	if (!parsed.success) return Response.json({ error: "Choose a service to check" }, { status: 400 });
 	const settings = await runOverflowSetup(access.env, [parsed.data.id]);
 	return Response.json(await view(access.env, settings), { headers: { "Cache-Control": "no-store" } });

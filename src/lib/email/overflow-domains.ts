@@ -4,12 +4,14 @@ import { domains, mailboxes } from "@/db/schema";
 import { createDnsRecord, listDnsRecords, updateDnsRecordContent } from "@/lib/cloudflare-dns";
 import { isManualZone } from "@/lib/domains/provision";
 import { getOverflowSettings, hasKeys, saveOverflowSettings, type OverflowProvider, type SendingOverflowSettings } from "@/lib/email/overflow";
-import type { OverflowProviderId } from "@/lib/email/overflow-senders";
+import { mailgunBase, MAILTRAP_USER_AGENT, type MailgunRegion, type OverflowProviderId } from "@/lib/email/overflow-senders";
 
 /**
- * Turns a pasted Mailjet or Brevo key into a working sender: registers each MailOS sending domain
- * with the service, publishes the DNS records it asks for in the domain's Cloudflare zone, and asks
- * the service to check them. Run on save and again from "Check again"; every step is safe to repeat.
+ * Turns a pasted Mailjet, Brevo, SMTP2GO, Mailtrap or Mailgun key into a working sender: registers each
+ * MailOS sending domain with the service, publishes the DNS records it asks for in the domain's
+ * Cloudflare zone (never MX records, so incoming mail is untouched), and asks the service to check
+ * them. Maileroo's sending key belongs to one domain added in Maileroo itself, so it has no setup here.
+ * Run on save and again from "Check again"; every step is safe to repeat.
  */
 
 export type DnsRecordToAdd = { type: "TXT" | "CNAME"; name: string; value: string };
@@ -155,7 +157,175 @@ async function setUpMailjet(env: CloudflareEnv, keys: { apiKey: string; secretKe
 	return { domain: domain.hostname, ready, dnsManaged: managed, records: manualRecords };
 }
 
-/* ---------------------------------- Both ----------------------------------- */
+/* ------------------------- Records from any service ------------------------ */
+
+type ServiceRecord = { type?: string; name?: string; value?: string };
+
+/** A DKIM key or other text value is a TXT record; a bare host name is a CNAME target. */
+function recordType(type: string | undefined, value: string): "TXT" | "CNAME" | null {
+	const given = type?.toUpperCase();
+	if (given === "TXT" || given === "CNAME") return given;
+	if (given) return null; // MX and anything else: never touched.
+	return /\s|=|;/.test(value) ? "TXT" : "CNAME";
+}
+
+/** Splits a service's records into ones to publish and SPF includes to merge into the root SPF. */
+export function serviceRecords(list: ServiceRecord[], hostname: string): { records: DnsRecordToAdd[]; spf: string[] } {
+	const records: DnsRecordToAdd[] = [];
+	const spf: string[] = [];
+	for (const item of list) {
+		if (!item.name || !item.value) continue;
+		const value = unquote(item.value);
+		const type = recordType(item.type, value);
+		if (!type) continue;
+		const name = fqdn(item.name, hostname);
+		if (type === "TXT" && /^v=spf1\b/i.test(value)) {
+			if (name === hostname) spf.push(...spfIncludes(value));
+			continue;
+		}
+		records.push({ type, name, value });
+	}
+	return { records, spf };
+}
+
+function manualList(records: DnsRecordToAdd[], spf: string[], hostname: string): DnsRecordToAdd[] {
+	return spf.length ? [...records, { type: "TXT", name: hostname, value: mergeSpf(null, spf) }] : records;
+}
+
+/* --------------------------------- SMTP2GO --------------------------------- */
+
+type Smtp2goDomain = { domain?: { fulldomain?: string; dkim_selector?: string; dkim_value?: string; dkim_verified?: boolean; rpath_selector?: string; rpath_value?: string; rpath_verified?: boolean } };
+type Smtp2goAnswer = { data?: { domains?: Smtp2goDomain[]; error?: string } };
+
+const SMTP2GO = "https://api.smtp2go.com/v3";
+
+export function smtp2goRecords(entry: Smtp2goDomain["domain"], hostname: string): DnsRecordToAdd[] {
+	const list: ServiceRecord[] = [];
+	if (entry?.dkim_selector && entry.dkim_value) {
+		const selector = entry.dkim_selector.includes("_domainkey") ? entry.dkim_selector : `${entry.dkim_selector}._domainkey`;
+		list.push({ name: selector, value: entry.dkim_value });
+	}
+	if (entry?.rpath_selector && entry.rpath_value) list.push({ name: entry.rpath_selector, value: entry.rpath_value });
+	return serviceRecords(list, hostname).records;
+}
+
+async function setUpSmtp2go(env: CloudflareEnv, apiKey: string, domain: Domain): Promise<DomainSetupStatus> {
+	const headers = { "X-Smtp2go-Api-Key": apiKey };
+	const find = async () => {
+		const viewed = await api<Smtp2goAnswer>(`${SMTP2GO}/domain/view`, { method: "POST", headers, body: JSON.stringify({ domain: domain.hostname }) });
+		return viewed.body?.data?.domains?.find((d) => d.domain?.fulldomain?.toLowerCase() === domain.hostname)?.domain;
+	};
+	let entry = await find();
+	if (!entry) {
+		const added = await api<Smtp2goAnswer>(`${SMTP2GO}/domain/add`, { method: "POST", headers, body: JSON.stringify({ domain: domain.hostname, auto_verify: true }) });
+		if (added.status >= 400) throw new Error(added.body?.data?.error ?? `SMTP2GO could not add ${domain.hostname}`);
+		entry = added.body?.data?.domains?.find((d) => d.domain?.fulldomain?.toLowerCase() === domain.hostname)?.domain ?? await find();
+	}
+	if (!entry) throw new Error(`SMTP2GO did not return DNS settings for ${domain.hostname}`);
+	const verified = (item: Smtp2goDomain["domain"]) => !!item?.dkim_verified && (item?.rpath_verified !== false);
+	const records = smtp2goRecords(entry, domain.hostname);
+	const managed = !isManualZone(domain.zoneId);
+	let ready = verified(entry);
+	if (!ready) {
+		if (managed) await publish(env, domain, records, []);
+		const checked = await api<Smtp2goAnswer>(`${SMTP2GO}/domain/verify`, { method: "POST", headers, body: JSON.stringify({ domain: domain.hostname }) });
+		ready = verified(checked.body?.data?.domains?.find((d) => d.domain?.fulldomain?.toLowerCase() === domain.hostname)?.domain);
+	}
+	return { domain: domain.hostname, ready, dnsManaged: managed, records: managed ? [] : records };
+}
+
+/* --------------------------------- Mailgun --------------------------------- */
+
+type MailgunRecord = { record_type?: string; name?: string; value?: string; valid?: string };
+type MailgunDomain = { domain?: { name?: string; state?: string }; sending_dns_records?: MailgunRecord[]; message?: string };
+
+/** Mailgun's SPF and DKIM records; its tracking CNAME is left out (MailOS turns tracking off) and its MX records are never touched. */
+export function mailgunRecords(found: MailgunDomain, hostname: string): { records: DnsRecordToAdd[]; spf: string[] } {
+	const list = (found.sending_dns_records ?? []).filter((record) => record.record_type?.toUpperCase() === "TXT");
+	return serviceRecords(list.map((record) => ({ type: record.record_type, name: record.name, value: record.value })), hostname);
+}
+
+async function setUpMailgun(env: CloudflareEnv, provider: OverflowProvider, domain: Domain): Promise<DomainSetupStatus> {
+	const headers = { Authorization: `Basic ${btoa(`api:${provider.apiKey}`)}` };
+	const path = (region: MailgunRegion) => `${mailgunBase(region)}/v4/domains/${encodeURIComponent(domain.hostname)}`;
+	let region: MailgunRegion = provider.region ?? "us";
+	let found = await api<MailgunDomain>(path(region), { headers });
+	if (found.status === 404) {
+		const other: MailgunRegion = region === "us" ? "eu" : "us";
+		const elsewhere = await api<MailgunDomain>(path(other), { headers });
+		if (elsewhere.status === 200) { region = other; found = elsewhere; }
+	}
+	if (found.status === 404) {
+		const form = new FormData();
+		form.append("name", domain.hostname);
+		const response = await fetch(`${mailgunBase(region)}/v4/domains`, { method: "POST", headers: { ...headers, Accept: "application/json" }, body: form });
+		const created = (await response.json().catch(() => null)) as MailgunDomain | null;
+		if (!response.ok) throw new Error(created?.message ?? `Mailgun could not add ${domain.hostname}`);
+		found = { status: response.status, body: created };
+	}
+	if (found.status >= 400 || !found.body) throw new Error(found.body?.message ?? `Mailgun could not read ${domain.hostname}`);
+	provider.region = region;
+	const { records, spf } = mailgunRecords(found.body, domain.hostname);
+	const managed = !isManualZone(domain.zoneId);
+	let ready = found.body.domain?.state === "active";
+	if (!ready) {
+		if (managed) await publish(env, domain, records, spf);
+		const checked = await api<MailgunDomain>(`${path(region)}/verify`, { method: "PUT", headers });
+		ready = checked.body?.domain?.state === "active";
+	}
+	return { domain: domain.hostname, ready, dnsManaged: managed, records: managed ? [] : manualList(records, spf, domain.hostname) };
+}
+
+/* --------------------------------- Mailtrap -------------------------------- */
+
+type MailtrapRecord = { name?: string; domain?: string; type?: string; value?: string };
+type MailtrapDomain = { id?: number | string; domain_name?: string; dns_verified?: boolean; compliance_status?: string; dns_records?: MailtrapRecord[]; error?: string; errors?: unknown };
+
+function mailtrapList(body: unknown): MailtrapDomain[] {
+	if (Array.isArray(body)) return body as MailtrapDomain[];
+	const object = (body ?? {}) as { data?: unknown; sending_domains?: unknown; domains?: unknown };
+	const list = object.data ?? object.sending_domains ?? object.domains;
+	return Array.isArray(list) ? list as MailtrapDomain[] : [];
+}
+
+function mailtrapError(body: MailtrapDomain | null, fallback: string): string {
+	if (typeof body?.error === "string") return body.error;
+	if (typeof body?.errors === "string") return body.errors;
+	if (Array.isArray(body?.errors)) return body.errors.join("; ");
+	if (body?.errors && typeof body.errors === "object") return Object.values(body.errors).flat().join("; ") || fallback;
+	return fallback;
+}
+
+export function mailtrapRecords(found: MailtrapDomain, hostname: string): { records: DnsRecordToAdd[]; spf: string[] } {
+	return serviceRecords((found.dns_records ?? []).map((record) => ({ type: record.type, name: record.name || record.domain, value: record.value })), hostname);
+}
+
+async function setUpMailtrap(env: CloudflareEnv, apiKey: string, domain: Domain): Promise<DomainSetupStatus> {
+	const headers = { "Api-Token": apiKey, "User-Agent": MAILTRAP_USER_AGENT };
+	const accounts = await api<{ id?: number | string }[]>("https://mailtrap.io/api/accounts", { headers });
+	const accountId = Array.isArray(accounts.body) ? accounts.body[0]?.id : undefined;
+	if (!accountId) throw new Error("Mailtrap did not return an account for this token");
+	const base = `https://mailtrap.io/api/accounts/${accountId}/sending_domains`;
+	const listed = await api<unknown>(base, { headers });
+	let found = mailtrapList(listed.body).find((item) => item.domain_name?.toLowerCase() === domain.hostname);
+	if (!found) {
+		let created = await api<MailtrapDomain>(base, { method: "POST", headers, body: JSON.stringify({ sending_domain: { domain_name: domain.hostname } }) });
+		// Mailtrap's reference also documents the same action without the account in the path.
+		if (created.status === 404) created = await api<MailtrapDomain>("https://mailtrap.io/api/domains", { method: "POST", headers, body: JSON.stringify({ domain: { domain_name: domain.hostname } }) });
+		if (created.status >= 400 || !created.body) throw new Error(mailtrapError(created.body, `Mailtrap could not add ${domain.hostname}`));
+		found = created.body;
+	} else if (found.id && !found.dns_records) {
+		found = (await api<MailtrapDomain>(`${base}/${found.id}`, { headers })).body ?? found;
+	}
+	const { records, spf } = mailtrapRecords(found, domain.hostname);
+	const managed = !isManualZone(domain.zoneId);
+	const ready = found.dns_verified === true;
+	// Mailtrap checks the records itself about once an hour; MailOS reads the result on each recheck.
+	if (!ready && managed) await publish(env, domain, records, spf);
+	return { domain: domain.hostname, ready, dnsManaged: managed, records: managed ? [] : manualList(records, spf, domain.hostname) };
+}
+
+/* ---------------------------------- All ------------------------------------ */
 
 /** The domains MailOS sends from, with the mailboxes on each (Brevo wants each sender address). */
 async function sendingDomains(env: CloudflareEnv): Promise<{ domain: Domain; senders: { email: string; name: string }[] }[]> {
@@ -176,9 +346,14 @@ export async function setUpOverflowDomains(env: CloudflareEnv, provider: Overflo
 	const statuses: DomainSetupStatus[] = [];
 	for (const { domain, senders } of await sendingDomains(env)) {
 		try {
-			statuses.push(provider.id === "mailjet"
-				? await setUpMailjet(env, { apiKey: provider.apiKey, secretKey: provider.secretKey ?? "" }, domain)
-				: await setUpBrevo(env, provider.apiKey, domain, senders));
+			switch (provider.id) {
+				case "mailjet": statuses.push(await setUpMailjet(env, { apiKey: provider.apiKey, secretKey: provider.secretKey ?? "" }, domain)); break;
+				case "brevo": statuses.push(await setUpBrevo(env, provider.apiKey, domain, senders)); break;
+				case "smtp2go": statuses.push(await setUpSmtp2go(env, provider.apiKey, domain)); break;
+				case "mailtrap": statuses.push(await setUpMailtrap(env, provider.apiKey, domain)); break;
+				case "mailgun": statuses.push(await setUpMailgun(env, provider, domain)); break;
+				case "maileroo": return []; // Its key belongs to one domain set up in Maileroo.
+			}
 		} catch (error) {
 			statuses.push({ domain: domain.hostname, ready: false, dnsManaged: !isManualZone(domain.zoneId), records: [], error: error instanceof Error ? error.message : "Setup failed" });
 		}
@@ -201,7 +376,10 @@ export async function runOverflowSetup(env: CloudflareEnv, ids?: OverflowProvide
 		const latest = await getOverflowSettings(env);
 		for (const provider of latest.providers) {
 			const done = settings.providers.find((p) => p.id === provider.id);
-			if (done?.setup && done.apiKey === provider.apiKey) provider.setup = done.setup;
+			if (done?.setup && done.apiKey === provider.apiKey) {
+				provider.setup = done.setup;
+				if (done.region) provider.region = done.region;
+			}
 		}
 		await saveOverflowSettings(env, latest);
 		return latest;
