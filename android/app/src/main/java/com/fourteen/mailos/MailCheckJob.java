@@ -35,8 +35,6 @@ public final class MailCheckJob extends JobService {
     static final String SERVER_KEY = "server_origin";
     private static final String LAST_SEEN_KEY = "last_seen_iso";
     private static final int JOB_ID = 6201;
-    private static final String GROUP = "mailos_new_mail_group";
-    private static final int SUMMARY_ID = 6200;
 
     /** Set by MainActivity: no notifications while the app is on screen (it shows mail live). */
     static volatile boolean appVisible = false;
@@ -125,53 +123,11 @@ public final class MailCheckJob extends JobService {
     }
 
     private void notifyNewMail(String origin, List<JSONObject> fresh) {
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        if (manager == null || !manager.areNotificationsEnabled()) return;
         for (JSONObject message : fresh) {
-            String id = message.optString("id");
-            String sender = firstNonEmpty(message.optString("fromContactName"), message.optString("fromAddr"), "New email");
-            String subject = firstNonEmpty(message.optString("subject"), "(no subject)");
-            String preview = message.optString("snippet", "");
-            Notification notification = baseBuilder()
-                    .setContentTitle(sender)
-                    .setContentText(subject)
-                    .setStyle(new Notification.BigTextStyle().bigText(subject + (preview.isEmpty() ? "" : "\n" + preview)))
-                    .setContentIntent(openIntent(origin + "/inbox/" + id, id.hashCode()))
-                    .setGroup(GROUP)
-                    .setWhen(System.currentTimeMillis())
-                    .build();
-            manager.notify(id.hashCode(), notification);
+            String sender = firstNonEmpty(message.optString("fromContactName"), message.optString("fromName"), message.optString("fromAddr"), "New email");
+            MailNotifier.show(this, origin, message.optString("id"), sender,
+                    firstNonEmpty(message.optString("subject"), "(no subject)"), message.optString("snippet", ""));
         }
-        Notification summary = baseBuilder()
-                .setContentTitle("MailOS")
-                .setContentText(fresh.size() == 1 ? "1 new email" : fresh.size() + " new emails")
-                .setContentIntent(openIntent(origin + "/inbox", SUMMARY_ID))
-                .setGroup(GROUP)
-                .setGroupSummary(true)
-                .build();
-        manager.notify(SUMMARY_ID, summary);
-    }
-
-    private Notification.Builder baseBuilder() {
-        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                ? new Notification.Builder(this, MainActivity.MAIL_NOTIFICATION_CHANNEL_ID)
-                : new Notification.Builder(this);
-        return builder
-                .setSmallIcon(R.drawable.ic_stat_mail)
-                .setColor(Color.rgb(17, 17, 17))
-                .setCategory(Notification.CATEGORY_EMAIL)
-                .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setAutoCancel(true)
-                .setShowWhen(true);
-    }
-
-    private PendingIntent openIntent(String url, int requestCode) {
-        Intent intent = new Intent(this, MainActivity.class)
-                .setAction(Intent.ACTION_VIEW)
-                .putExtra(MainActivity.EXTRA_OPEN_URL, url)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        return PendingIntent.getActivity(this, requestCode, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static String firstNonEmpty(String... values) {

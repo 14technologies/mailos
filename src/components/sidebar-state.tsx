@@ -1,8 +1,8 @@
 "use client";
 
-import { useBackHandler } from "@/lib/back-stack";
+import { noteVisit, setBackNavigator, useBackHandler } from "@/lib/back-stack";
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { fetchCurrentUser } from "@/hooks/use-current-user";
 import { readColumnWidth, readInitialColumnWidth, saveColumnWidth } from "./column-width-preferences";
 import { isMobileViewport, useIsMobile } from "./sidebar-mobile-utils";
@@ -24,9 +24,16 @@ export function SidebarProvider({ children, expandedWidth = 260, mobileOverlay =
 	// Overlay layouts have no minified rail on phones: the menu is either fully shown over the page or hidden.
 	const overlay = mobileOverlay && mobile;
 
+	const router = useRouter();
 	useEffect(() => {
 		setMobileOpen(false);
 	}, [pathname, mobile]);
+	// The phone's back button walks MailOS's own screens (see back-stack).
+	useEffect(() => { if (pathname) noteVisit(pathname); }, [pathname]);
+	useEffect(() => {
+		setBackNavigator((path) => router.replace(path));
+		return () => setBackNavigator(null);
+	}, [router]);
 	useBackHandler(mobileOpen, () => setMobileOpen(false));
 
 	// Collapse on first load and after every navigation on phones, so the overlay never sticks open.

@@ -8,6 +8,7 @@ This native Android app opens an existing MailOS server in a first-party WebView
 - Later launches go directly to `/inbox`; MailOS redirects to sign-in when needed.
 - The address is stored in private app preferences. Press Back at the inbox to open the native actions for reloading, changing servers, or closing the app.
 - The native app bar is hidden so the inbox fills the screen. Your teal paper-plane image is used for the launcher and first-run icon.
+- New-mail notifications show the sender, subject and a preview, grouped together, with **Reply** (type the reply right in the notification), **Mark as read** and **Delete**. The reply goes to the sender in the same conversation, with your signature. Back goes from an email to its folder and from other screens to the inbox before it offers to exit; leaving keeps MailOS in the background so it reopens instantly.
 - On Android 13 and later, MailOS asks for notification permission after sign-in and creates a private, sound-and-vibration “New mail” channel. Users can change it from the app’s system notification settings.
 - Same-server navigation stays in the app. External HTTPS links, `mailto:`, and `tel:` links open in their matching Android apps.
 - File attachments use Android's system file picker.
@@ -37,7 +38,7 @@ Debug APKs are for testing and sideloading. A Play Store release needs a release
 
 ## Download the built APK
 
-**[Download MailOS for Android 1.0.14](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk)**, part of the [MailOS apps release](https://github.com/14technologies/mailos/releases/tag/apps-v1.0.0) together with Windows, macOS, Linux and iPhone; checksums are in its `SHA256SUMS.txt`. Since 1.0.12 the APK is signed with the MailOS upload key (`CN=MailOS Upload Key, O=14 Technologies`); phones with an older debug-signed build must uninstall it first. It installs by sideloading; it is not a Google Play release. The files in `releases/` are old debug builds kept for reference.
+**[Download MailOS for Android 1.0.15](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk)**, part of the [MailOS apps release](https://github.com/14technologies/mailos/releases/tag/apps-v1.0.0) together with Windows, macOS, Linux and iPhone; checksums are in its `SHA256SUMS.txt`. Since 1.0.12 the APK is signed with the MailOS upload key (`CN=MailOS Upload Key, O=14 Technologies`); phones with an older debug-signed build must uninstall it first. It installs by sideloading; it is not a Google Play release. The files in `releases/` are old debug builds kept for reference.
 
 ## Google Play preparation
 

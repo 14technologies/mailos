@@ -4,6 +4,8 @@ export interface NewMessageNotification {
 	mailboxId: string;
 	messageId: string;
 	subject: string | null;
+	/** A short preview of the body, for phone notifications that show one. */
+	snippet?: string | null;
 	type: "new_message";
 }
 

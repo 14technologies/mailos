@@ -14,8 +14,6 @@ import com.google.firebase.messaging.RemoteMessage;
 
 /** Receives data-only high-priority mail pushes and turns them into Android notifications. */
 public final class MailPushService extends FirebaseMessagingService {
-    private static final String GROUP = "mailos_new_mail_group";
-    private static final int SUMMARY_ID = 6200;
 
     @Override
     public void onNewToken(String token) {
@@ -31,42 +29,20 @@ public final class MailPushService extends FirebaseMessagingService {
         if (manager == null || !manager.areNotificationsEnabled()) return;
         ensureChannel(manager);
 
-        String title = first(message.getData().get("title"), "MailOS");
-        String body = first(message.getData().get("body"), "New message");
-        String url = message.getData().get("url");
-        String messageId = first(message.getData().get("messageId"), String.valueOf(System.currentTimeMillis()));
-        Intent intent = new Intent(this, MainActivity.class)
-                .setAction(Intent.ACTION_VIEW)
-                .putExtra(MainActivity.EXTRA_OPEN_URL, url)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent open = PendingIntent.getActivity(this, messageId.hashCode(), intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Notification notification = new Notification.Builder(this, MainActivity.MAIL_NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_mail)
-                .setColor(Color.rgb(17, 17, 17))
-                .setCategory(Notification.CATEGORY_EMAIL)
-                .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(new Notification.BigTextStyle().bigText(body))
-                .setContentIntent(open)
-                .setGroup(GROUP)
-                .setAutoCancel(true)
-                .setShowWhen(true)
-                .build();
-        manager.notify(messageId.hashCode(), notification);
-        Notification summary = new Notification.Builder(this, MainActivity.MAIL_NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_mail)
-                .setColor(Color.rgb(17, 17, 17))
-                .setCategory(Notification.CATEGORY_EMAIL)
-                .setContentTitle("MailOS")
-                .setContentText("New email")
-                .setContentIntent(open)
-                .setGroup(GROUP)
-                .setGroupSummary(true)
-                .setAutoCancel(true)
-                .build();
-        manager.notify(SUMMARY_ID, summary);
+        java.util.Map<String, String> data = message.getData();
+        String messageId = data.get("messageId");
+        if (messageId == null || messageId.isEmpty()) return;
+        String origin = getSharedPreferences(MailCheckJob.PREFS, MODE_PRIVATE).getString(MailCheckJob.SERVER_KEY, null);
+        if (origin == null) {
+            String url = data.get("url");
+            if (url == null) return;
+            android.net.Uri link = android.net.Uri.parse(url);
+            origin = link.getScheme() + "://" + link.getAuthority();
+        }
+        // Newer servers send sender, subject and preview; older ones only a title and body.
+        String sender = first(data.get("sender"), first(data.get("title"), "New email"));
+        String subject = first(data.get("subject"), first(data.get("body"), "New message"));
+        MailNotifier.show(this, origin, messageId, sender, subject, data.get("snippet"));
     }
 
     private void ensureChannel(NotificationManager manager) {

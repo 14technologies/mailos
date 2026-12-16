@@ -31,11 +31,76 @@ export function handleBack(): boolean {
 		top();
 		return true;
 	}
+	return goBackInApp();
+}
+
+/*
+ * The screens visited in this app session. The phone's own back button can skip history entries
+ * that a page added without a tap (Chrome's history-manipulation rule), which made back leave the
+ * app from an open email. MailOS therefore walks its own screens: back returns to the previous
+ * screen, and with none (opened from a notification) it goes up: from an email to its folder and
+ * from any other screen to the inbox.
+ */
+const visited: string[] = [];
+let poppedByBrowser = false;
+let replaceNext = false;
+let navigateUp: ((path: string) => void) | null = null;
+
+const MAIL_FOLDERS = new Set(["inbox", "all-inboxes", "archived", "drafts", "scheduled", "sent", "snoozed", "spam", "starred", "trash"]);
+const NO_PARENT = ["/login", "/setup", "/reset-password", "/offline", "/oauth"];
+
+export function parentPath(path: string): string | null {
+	if (path === "/" || NO_PARENT.some((prefix) => path === prefix || path.startsWith(prefix + "/"))) return null;
+	const parts = path.split("/").filter(Boolean);
+	if (parts.length === 0) return null;
+	if (MAIL_FOLDERS.has(parts[0]) && parts.length >= 2) return "/" + parts[0];
+	if (parts[0] === "folders" && parts.length >= 3) return `/folders/${parts[1]}`;
+	if (parts[0] === "inbox") return null;
+	return "/inbox";
+}
+
+/** Called on every screen change by the app shell. */
+export function noteVisit(path: string) {
+	if (visited[visited.length - 1] === path) return;
+	if (poppedByBrowser) {
+		poppedByBrowser = false;
+		const index = visited.lastIndexOf(path);
+		if (index >= 0) {
+			visited.length = index + 1;
+			return;
+		}
+	}
+	if (replaceNext && visited.length) visited[visited.length - 1] = path;
+	else visited.push(path);
+	replaceNext = false;
+	if (visited.length > 100) visited.splice(0, visited.length - 100);
+}
+
+export function setBackNavigator(navigate: ((path: string) => void) | null) {
+	navigateUp = navigate;
+}
+
+function goBackInApp(): boolean {
+	const current = window.location.pathname;
+	if (visited.length >= 2 && visited[visited.length - 1] === current) {
+		poppedByBrowser = true;
+		window.history.back();
+		return true;
+	}
+	const up = parentPath(current);
+	if (up && navigateUp) {
+		replaceNext = true;
+		navigateUp(up);
+		return true;
+	}
 	return false;
 }
 
 if (typeof window !== "undefined") {
 	(window as Window & { __mailosBack?: () => boolean }).__mailosBack = handleBack;
+	// Tells the Android app that a false answer means "nothing left to go back to": offer to exit.
+	(window as Window & { __mailosInAppBack?: boolean }).__mailosInAppBack = true;
+	window.addEventListener("popstate", () => { poppedByBrowser = true; });
 }
 
 /** While `active`, the back button runs `handler` (e.g. closes this panel) instead of going back. */

@@ -113,6 +113,13 @@ async function sendFcm(config: FcmConfig, device: typeof pushDevices.$inferSelec
 				url: `${(device.clientRef || "").replace(/\/$/, "")}/inbox/${encodeURIComponent(message.messageId)}`,
 				messageId: message.messageId,
 				mailboxId: message.mailboxId,
+				// Gmail-style notifications (app 1.0.15+): sender, subject and a preview, with actions.
+				...(device.previews ? {
+					sender: message.fromName || message.from || "",
+					fromAddr: message.from || "",
+					subject: message.subject || "",
+					snippet: (message.snippet || "").slice(0, 400),
+				} : {}),
 			},
 			android: { priority: "HIGH", ttl: "86400s" },
 		} }),
