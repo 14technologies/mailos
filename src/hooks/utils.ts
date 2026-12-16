@@ -1,3 +1,4 @@
+import { clearBootCache, readBootCache, writeBootCache } from "@/lib/boot-cache";
 import { authFetch } from "@/lib/auth/client";
 import { parseSearchQuery } from "@/lib/search/query-utils";
 import { getUserTimeZone } from "@/lib/time/utils";
@@ -131,6 +132,7 @@ if (typeof window !== "undefined") {
 }
 
 export function clearMessageClientState() {
+	clearBootCache();
 	messageCacheGeneration += 1;
 	messageCountsGeneration += 1;
 	messageCountsCache.clear();
@@ -171,8 +173,13 @@ export async function fetchMessageCounts(mailboxId?: string | null, force = fals
 	return request;
 }
 
+/** First pages are kept on the device too (see boot-cache), so a cold start paints straight away. */
+const bootListName = (key: string) => "list:" + key;
+const isFirstPage = (params: URLSearchParams) => !params.get("offset") || params.get("offset") === "0";
+
 export function peekMessageList(params: URLSearchParams): MessageListResponse | undefined {
-	return messageListCache.get(params.toString());
+	const key = params.toString();
+	return messageListCache.get(key) ?? (isFirstPage(params) && !params.get("q") ? readBootCache<MessageListResponse>(bootListName(key)) : undefined);
 }
 
 export async function fetchMessageList(params: URLSearchParams, force = false): Promise<MessageListResponse> {
@@ -186,6 +193,7 @@ export async function fetchMessageList(params: URLSearchParams, force = false): 
 			const response = data as MessageListResponse;
 			if (requestGeneration === messageCacheGeneration) {
 				messageListCache.set(key, response);
+				if (isFirstPage(params) && !params.get("q") && Array.isArray(response.messages)) writeBootCache(bootListName(key), response);
 			}
 			return response;
 		})

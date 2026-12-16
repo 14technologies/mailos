@@ -152,12 +152,31 @@ MailOS does the rest: it checks the key, adds every domain you send from to the 
 
 Every recipient counts as one email (one message to 3 people uses 3). The card shows how many each service sent today; counts reset at midnight UTC. **Limits and order** lets you change each service's daily number, switch one off or change the order. A service that reports its quota is used up is skipped for the rest of the day. If every service is full, campaign and scheduled emails wait and go out just after midnight UTC; an email you send right away fails with a message saying the daily limit is reached, so you can send it later. Replies to mail sent through Mailjet may not join the original conversation, because Mailjet sets its own message ID.
 
-## 10. Phones
+## 10. Apps for phones and computers
 
-- **Android**: install the MailOS app (APK from the releases page), enter `https://mail.yourcompany.com` once, then sign in.
-- **iPhone / any phone**: open `https://mail.yourcompany.com` in the browser → Share → **Add to Home Screen**. It works like an app and can show notifications.
+All apps are free and open your own MailOS server: enter `mail.yourcompany.com` once, then sign in. Download them from the [MailOS page](https://14technologies.github.io/mailos/#apps) or [GitHub Releases](https://github.com/14technologies/mailos/releases).
 
-On the phone: swipe a message right to mark read/unread, left to archive, pull down to refresh, and tap **Compose** at the bottom right.
+| Device | How to install | Notes |
+|---|---|---|
+| **Windows** 10 and 11 | Run `MailOS-Windows-Setup.exe` (also on ARM PCs; no install: the Portable file). | Windows may say "Windows protected your PC": choose **More info → Run anyway**. |
+| **Mac** (macOS 12+, Apple silicon and Intel) | Open `MailOS-macOS.dmg` and drag MailOS to Applications. | The first time, right-click MailOS → **Open**, or System Settings → Privacy & Security → **Open Anyway**. |
+| **Linux** | `MailOS-Linux-x86_64.AppImage` (any distribution), the `.deb` (Ubuntu, Debian) or the `.rpm` (Fedora). ARM64 builds are on the release page. | Make the AppImage runnable: `chmod +x MailOS-Linux-x86_64.AppImage`. |
+| **Android** 8+ | Open `MailOS-Android.apk` on the phone and allow installing from your browser. | New-mail notifications even when the app is closed. |
+| **iPhone / iPad** (iOS 16.4+) | Open your MailOS address in Safari → Share → **Add to Home Screen**. | Own icon, full screen and push notifications. An App Store version needs an Apple Developer account; until then, developers can sideload the unsigned `MailOS-iPhone-unsigned.ipa`. |
+
+**On a computer** the app keeps running near the clock (menu bar on Mac) when you close its window, so new mail still shows up as a notification, and the icon shows your unread count. Right-click the icon for **New email**, **Calendar**, **Drive**, **Start MailOS when I sign in**, **Change server**, **Check for updates** and **Quit**. Shortcuts: Ctrl+N (⌘N on Mac) new email, Ctrl+1 inbox, Ctrl+2 calendar, Ctrl+3 Drive. Links to other websites open in your normal browser. The app tells you when a new version is out.
+
+**Updates.** New MailOS features need no app update: the apps show your live server. When the app itself has a new version, Windows and Linux download it in the background and install it on the next restart (or right away from the tray menu: **Restart to update**); Android shows **Update** and installs it in about a minute (the first time, Android asks you to allow MailOS to install updates); Mac and iPhone show a notice with the download. If a version is too old to keep working, the app shows **Update MailOS to continue** before opening the mailbox. You stay signed in through every update. Android 1.0.13 and older have no update button: install the latest version once from the MailOS page.
+
+**Notifications on Android.** Each new email shows the sender, subject and a preview. Without opening the app you can **Reply** (type it in the notification and send), **Mark as read** or **Delete** (moves it to Trash). Tap the notification to open the email.
+
+**Warnings when installing.** Windows and macOS warn about apps that are not signed with a paid publisher certificate yet; it is a notice about the publisher, not about a virus. Every file is built by GitHub from the public source code: compare it with `SHA256SUMS.txt` or check it with `gh attestation verify <file> -R 14technologies/mailos`.
+
+**On a phone**: swipe a message right to mark read/unread, left to archive, pull down to refresh, and tap **Compose** at the bottom right. In the Android app, press Back at the inbox to reload or change the server.
+
+## Use MailOS from Claude, ChatGPT or another AI app
+
+In **Settings → API keys**, copy the address under **Use MailOS from Claude, ChatGPT or another AI app**. In Claude (Free plan too) go to Settings → Connectors → Add custom connector; in ChatGPT (plans with developer mode) go to Settings → Apps → Advanced → Developer mode → Create app. Paste the address, then sign in on the MailOS screen that opens and choose what the AI may do and in which mailboxes. The AI can then read, search, sort and draft mail and manage your calendar. Tick **Send and schedule without asking** and **Bulk campaigns** only if you want it to send and run campaigns by itself. To disconnect, select **Revoke** next to the app in Settings → API keys. More in [Email assistant and MCP](email-assistant-and-mcp.md).
 
 ## 11. Moving from Gmail, Outlook or another provider
 

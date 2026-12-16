@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Update MailOS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#111;font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+main{width:100%;max-width:380px;padding:32px}
+img{width:56px;height:56px;border-radius:13px}
+h1{margin:18px 0 6px;font-size:22px;font-weight:600}
+p{margin:0 0 14px;color:#5f6368}
+.notes{white-space:pre-line;font-size:13px;color:#3c4043;background:#f4f5f6;border-radius:10px;padding:10px 12px}
+.bar{height:8px;border-radius:99px;background:#eceef0;overflow:hidden;margin:18px 0 8px}
+.bar i{display:block;height:100%;width:0;background:#111;transition:width .3s}
+button{width:100%;margin-top:8px;padding:11px;border:0;border-radius:10px;background:#111;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button.sec{background:#fff;color:#111;border:1px solid #d0d4d9}
+button[hidden],.bar[hidden]{display:none}
+.status{font-size:13px;color:#5f6368;min-height:20px}
+.error{color:#b3261e}
+ol{margin:0 0 12px;padding-left:20px;color:#3c4043;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<img src="assets/tray-large.png" alt="">
+<h1 id="title">MailOS needs an update</h1>
+<p id="intro">This version of MailOS is too old to keep working. The update takes a minute and you stay signed in.</p>
+<div class="notes" id="notes" hidden></div>
+<div class="bar" id="bar" hidden><i id="fill"></i></div>
+<div class="status" id="status" role="status"></div>
+<ol id="steps" hidden><li>Download the new version.</li><li>Open it and install it over this one (on a Mac, drag it to Applications and choose Replace).</li><li>Open MailOS again: you are still signed in.</li></ol>
+<button id="go" type="button">Update now</button>
+<button id="download" class="sec" type="button" hidden>Download from the website instead</button>
+</main>
+<script src="update.js"></script>
+</body>
+</html>

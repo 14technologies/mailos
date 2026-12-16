@@ -11,6 +11,7 @@ import { cancelScheduledSend, getScheduledTime } from "@/lib/email/scheduled";
 import type { EmailToolName } from "@/lib/agent/types";
 import type { McpPrincipal } from "./types";
 import { registerAdminMcpTools } from "./admin-tools";
+import { registerSendTools } from "./send-tools";
 import { CALENDAR_TOOL_NAMES, calendarToolDescriptions, calendarToolSchemas, calendarToolScope, runCalendarTool } from "@/lib/calendar/tools";
 
 const scopeByTool: Record<EmailToolName, string> = {
@@ -99,6 +100,7 @@ export function createMailOSMcpHandler(env: CloudflareEnv, principal: McpPrincip
 			try { return output(await getAgentSendRequest(env, principal.user, approvalId)); }
 			catch { return output({ error: "Request not found" }, true); }
 		});
+		registerSendTools(server, env, principal, env.APP_URL || baseUrl);
 		}
 		registerAdminMcpTools(server, principal, baseUrl, authorization);
 		return server;

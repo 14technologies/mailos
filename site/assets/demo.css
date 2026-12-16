@@ -1,11 +1,12 @@
 /* v2.49 Live MailOS demo: an HTML copy of the real app's dark interface. */
-.mx{--a:#14b8a6;--a-strong:#0d9488;--a-soft:rgba(20,184,166,.14);--bg:#0e1013;--panel:#15181b;--panel2:#1b1f23;--line:#2a3035;--tx:#e8eaed;--mut:#9aa0a6;
+.mx{--a:#e8eaed;--a-strong:#ffffff;--a-on:#111111;--a-soft:rgba(255,255,255,.10);--bg:#0e1013;--panel:#15181b;--panel2:#1b1f23;--line:#2a3035;--tx:#e8eaed;--mut:#9aa0a6;
  font:14px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--tx);border-radius:18px;overflow:hidden;background:var(--bg);
- border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 90px -30px rgba(2,24,22,.6),0 10px 30px -12px rgba(0,0,0,.4);position:relative;max-width:1120px;margin:0 auto;text-align:left}
-.mx[data-accent=blue]{--a:#3b82f6;--a-strong:#2563eb;--a-soft:rgba(59,130,246,.15)}
-.mx[data-accent=violet]{--a:#8b5cf6;--a-strong:#7c3aed;--a-soft:rgba(139,92,246,.16)}
-.mx[data-accent=orange]{--a:#f97316;--a-strong:#ea580c;--a-soft:rgba(249,115,22,.15)}
-.mx[data-accent=rose]{--a:#f43f5e;--a-strong:#e11d48;--a-soft:rgba(244,63,94,.15)}
+ border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 90px -30px rgba(0,0,0,.6),0 10px 30px -12px rgba(0,0,0,.4);position:relative;max-width:1120px;margin:0 auto;text-align:left}
+.mx[data-accent=teal]{--a-on:#fff;--a:#14b8a6;--a-strong:#0d9488;--a-soft:rgba(20,184,166,.14)}
+.mx[data-accent=blue]{--a-on:#fff;--a:#3b82f6;--a-strong:#2563eb;--a-soft:rgba(59,130,246,.15)}
+.mx[data-accent=violet]{--a-on:#fff;--a:#8b5cf6;--a-strong:#7c3aed;--a-soft:rgba(139,92,246,.16)}
+.mx[data-accent=orange]{--a-on:#fff;--a:#f97316;--a-strong:#ea580c;--a-soft:rgba(249,115,22,.15)}
+.mx[data-accent=rose]{--a-on:#fff;--a:#f43f5e;--a-strong:#e11d48;--a-soft:rgba(244,63,94,.15)}
 .mx *{box-sizing:border-box}
 .mx button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .mx svg{flex:none}
@@ -74,7 +75,7 @@
 .mx-composer.is-done .mx-text::after{display:none}
 .mx-composer__foot{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
 .mx-composer__foot small{color:var(--mut)}
-.mx-send{min-width:84px;display:inline-flex;justify-content:center;align-items:center;padding:9px 18px;border-radius:999px;background:var(--a-strong)!important;color:#fff!important;font-weight:600;transition:transform .2s,background .2s}
+.mx-send{min-width:84px;display:inline-flex;justify-content:center;align-items:center;padding:9px 18px;border-radius:999px;background:var(--a-strong)!important;color:var(--a-on)!important;font-weight:600;transition:transform .2s,background .2s}
 .mx-send:hover{transform:translateY(-1px)}
 .mx-send[disabled]{opacity:.85;cursor:default}
 .mx-spin{width:16px;height:16px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:mx-spin .7s linear infinite}
@@ -88,7 +89,7 @@
 .mx-accents button:hover{transform:translateY(-1px)}
 .mx-accents button[aria-checked=true]{border-color:var(--tx)!important}
 .mx-accents i{width:12px;height:12px;border-radius:50%}
-.mx-accents [data-mx-accent=teal] i{background:#14b8a6}.mx-accents [data-mx-accent=blue] i{background:#3b82f6}.mx-accents [data-mx-accent=violet] i{background:#8b5cf6}.mx-accents [data-mx-accent=orange] i{background:#f97316}.mx-accents [data-mx-accent=rose] i{background:#f43f5e}
+.mx-accents [data-mx-accent=classic] i{background:#e8eaed}.mx-accents [data-mx-accent=teal] i{background:#14b8a6}.mx-accents [data-mx-accent=blue] i{background:#3b82f6}.mx-accents [data-mx-accent=violet] i{background:#8b5cf6}.mx-accents [data-mx-accent=orange] i{background:#f97316}.mx-accents [data-mx-accent=rose] i{background:#f43f5e}
 .mx-scrim{display:none}
 
 @keyframes mx-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}

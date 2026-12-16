@@ -84,6 +84,7 @@ public final class MainActivity extends Activity {
             WebView.setWebContentsDebuggingEnabled(true);
         }
         darkTheme = getPreferences(MODE_PRIVATE).getBoolean(DARK_THEME_KEY, true);
+        removeOldUpdateFile();
         createMailNotificationChannel();
         if (Build.VERSION.SDK_INT >= 33) {
             backInvokedCallback = this::handleBackNavigation;
@@ -98,6 +99,15 @@ public final class MainActivity extends Activity {
         }
         MailCheckJob.schedule(this, serverOrigin);
         openMailOS(urlFromIntent(getIntent(), serverOrigin + "/inbox"));
+    }
+
+    /** A finished update leaves its download behind; remove it once the new version runs. */
+    private void removeOldUpdateFile() {
+        java.io.File apk = AppUpdater.apkFile(this);
+        if (apk.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            apk.delete();
+        }
     }
 
     /** Notification taps open the right email, whether the app was closed or already open. */
@@ -585,6 +595,10 @@ public final class MainActivity extends Activity {
         super.onResume();
         MailCheckJob.appVisible = true;
         MailCheckJob.markSeenNow(this);
+        // New versions of the app: a prompt, or a required update before the mailbox opens.
+        boolean retryUpdate = AppUpdater.pendingRetry;
+        AppUpdater.pendingRetry = false;
+        AppUpdater.check(this, retryUpdate);
         if (webView != null) webView.onResume();
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.cancelAll();
@@ -623,9 +637,13 @@ public final class MainActivity extends Activity {
             finish();
             return;
         }
-        webView.evaluateJavascript("(function(){try{return !!(window.__mailosBack&&window.__mailosBack());}catch(e){return false;}})()",
+        webView.evaluateJavascript("(function(){try{if(window.__mailosBack&&window.__mailosBack())return 'handled';"
+                        + "return window.__mailosInAppBack?'top':'none';}catch(e){return 'none';}})()",
                 value -> {
-                    if (!"true".equals(value)) navigateBack();
+                    if ("\"handled\"".equals(value)) return;
+                    // MailOS walked its own screens and is on the inbox: offer to exit.
+                    if ("\"top\"".equals(value)) offerExit();
+                    else navigateBack();
                 });
     }
 
@@ -634,17 +652,46 @@ public final class MainActivity extends Activity {
             webView.goBack();
             return;
         }
+        // No history (opened from a notification, or after a reload): go up like a mail app does,
+        // from an email to its folder and from any other screen to the inbox, before offering to exit.
+        String up = webView == null ? null : parentPage(webView.getUrl());
+        if (up != null) {
+            webView.loadUrl(up);
+            return;
+        }
         if (webView != null) {
-            long now = SystemClock.elapsedRealtime();
-            if (now - lastBackPressedAt < BACK_PRESS_EXIT_WINDOW_MS) {
-                finish();
-                return;
-            }
-            lastBackPressedAt = now;
-            Toast.makeText(this, "Press back again to exit MailOS", Toast.LENGTH_SHORT).show();
+            offerExit();
             return;
         }
         finish();
+    }
+
+    private void offerExit() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastBackPressedAt < BACK_PRESS_EXIT_WINDOW_MS) {
+            // Leave MailOS in the background like other apps do, so it opens instantly next time.
+            moveTaskToBack(true);
+            return;
+        }
+        lastBackPressedAt = now;
+        Toast.makeText(this, "Press back again to exit MailOS", Toast.LENGTH_SHORT).show();
+    }
+
+    private static final java.util.Set<String> MAIL_FOLDERS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "inbox", "all-inboxes", "archived", "drafts", "scheduled", "sent", "snoozed", "spam", "starred", "trash"));
+
+    /** The screen "above" this one, or null on the inbox itself (and outside MailOS). */
+    private String parentPage(String url) {
+        if (url == null || serverOrigin == null) return null;
+        Uri page = Uri.parse(url);
+        if (!isSameOrigin(page) || !isSignedInMailPage(url)) return null;
+        java.util.List<String> parts = page.getPathSegments();
+        if (parts.isEmpty()) return null;
+        String first = parts.get(0);
+        if (MAIL_FOLDERS.contains(first) && parts.size() >= 2) return serverOrigin + "/" + first;
+        if (first.equals("folders") && parts.size() >= 3) return serverOrigin + "/folders/" + parts.get(1);
+        if (first.equals("inbox") && parts.size() == 1) return null;
+        return serverOrigin + "/inbox";
     }
 
     @Override

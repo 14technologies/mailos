@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<title>MailOS</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#111;font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;text-align:center}
+main{max-width:360px;padding:32px}
+img{width:56px;height:56px;border-radius:13px;opacity:.9}
+h1{margin:18px 0 6px;font-size:20px;font-weight:600}
+p{margin:0 0 20px;color:#5f6368}
+button{padding:10px 22px;border:0;border-radius:10px;background:#111;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<img src="assets/tray-large.png" alt="">
+<h1>Can't reach MailOS</h1>
+<p>Check your internet connection. MailOS tries again on its own when you come back online.</p>
+<button id="retry" type="button">Try again</button>
+</main>
+<script src="offline.js"></script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+name: Apps (Windows, macOS, Linux, iPhone)
+
+# Builds the MailOS apps, starts each one against the live server to check it works, saves a picture
+# of every app, and on an `apps-v*` tag publishes them all in one GitHub release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["apps-v*"]
+    branches: ["main", "release-*"]
+    paths: ["desktop/**", "ios/**", ".github/workflows/apps.yml"]
+
+permissions:
+  contents: read
+
+env:
+  TEST_SERVER: https://mail.14technologies.com
+
+jobs:
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-15-intel }
+          - { name: Linux, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm xvfb
+      - run: npm ci
+      - name: Build
+        env:
+          # Code signing turns on by itself once these repository secrets exist (see desktop/README.md).
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          EXTRA=""
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            if [ -n "$CSC_LINK" ] && [ -n "$APPLE_ID" ]; then
+              # Developer ID signature and Apple notarization: no warning on first open, and self-updates.
+              # (Without these secrets the app keeps the ad-hoc signature set in package.json.)
+              node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json"));delete p.build.mac.identity;fs.writeFileSync("package.json",JSON.stringify(p,null,2))'
+              EXTRA="-c.mac.hardenedRuntime=true -c.mac.notarize=true"
+            fi
+          fi
+          [ "$RUNNER_OS" = "macOS" ] || unset CSC_LINK CSC_KEY_PASSWORD
+          # Empty secrets would be read as a certificate path: drop them.
+          for v in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || unset "$v"
+          done
+          npx electron-builder --publish never $EXTRA
+      - name: Start the app against the live server
+        run: |
+          mkdir -p captures
+          case "$RUNNER_OS" in
+            Windows) ./dist/win-unpacked/MailOS.exe --smoke-test --server=$TEST_SERVER --capture=captures | tee captures/windows.json ;;
+            macOS)   ./dist/mac-universal/MailOS.app/Contents/MacOS/MailOS --smoke-test --server=$TEST_SERVER --capture=captures | tee captures/macos.json ;;
+            Linux)   xvfb-run -a ./dist/linux-unpacked/mailos --no-sandbox --smoke-test --server=$TEST_SERVER --capture=captures | tee captures/linux.json ;;
+          esac
+          grep -q '"ok":true' captures/*.json
+      - name: Collect files
+        run: |
+          mkdir -p ../out
+          for f in dist/MailOS-Windows-Setup.exe dist/MailOS-Windows-Portable.exe \
+                   dist/MailOS-macOS.dmg dist/MailOS-macOS.zip \
+                   dist/MailOS-Linux-*.AppImage dist/MailOS-Linux-*.deb dist/MailOS-Linux-*.rpm; do
+            [ -f "$f" ] && cp "$f" ../out/
+          done
+          # Auto-update feed (electron-updater) and the block maps for smaller downloads.
+          mkdir -p ../feed
+          cp dist/latest*.yml ../feed/ 2>/dev/null || true
+          for f in dist/*.blockmap; do [ -f "$f" ] && cp "$f" ../out/; done
+          ls -la ../out ../feed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feed-${{ matrix.name }}
+          path: feed/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures-${{ matrix.name }}
+          path: desktop/captures/*
+
+  iphone:
+    name: iPhone and iPad
+    runs-on: macos-15-intel
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project MailOS.xcodeproj -scheme MailOS -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | tail -20
+      - name: Run it in the iPhone simulator
+        run: |
+          mkdir -p captures
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime in sorted((k for k in devices if "iOS" in k), reverse=True):
+              for d in devices[runtime]:
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit()')
+          echo "Simulator: $DEVICE"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" build/sim/Build/Products/Release-iphonesimulator/MailOS.app
+          xcrun simctl launch "$DEVICE" com.fourteen.mailos
+          sleep 10
+          xcrun simctl io "$DEVICE" screenshot captures/iphone-setup.png
+          xcrun simctl terminate "$DEVICE" com.fourteen.mailos
+          xcrun simctl launch "$DEVICE" com.fourteen.mailos -server "$TEST_SERVER"
+          sleep 30
+          xcrun simctl io "$DEVICE" screenshot captures/iphone-server.png
+          xcrun simctl spawn "$DEVICE" launchctl list | grep -q com.fourteen.mailos && echo "MailOS is running"
+      - name: Build for iPhone (unsigned)
+        run: |
+          xcodebuild -project MailOS.xcodeproj -scheme MailOS -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -20
+          mkdir -p Payload ../out
+          cp -R build/device/Build/Products/Release-iphoneos/MailOS.app Payload/
+          zip -qry ../out/MailOS-iPhone-unsigned.ipa Payload
+          ls -la ../out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-iPhone
+          path: out/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures-iPhone
+          path: ios/captures/*
+
+  release:
+    name: Publish release, update feed and website
+    if: startsWith(github.ref, 'refs/tags/apps-v')
+    needs: [desktop, iphone]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          path: files
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: feed-*
+          path: feed
+          merge-multiple: true
+      - name: Point the update feed at the release files
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['TAG']}/"
+          for yml in pathlib.Path("feed").glob("latest*.yml"):
+              text = re.sub(r"^(\s*-?\s*(?:url|path):\s*)(\S+)$", lambda m: m.group(1) + (m.group(2) if m.group(2).startswith("http") else base + m.group(2)), yml.read_text(), flags=re.M)
+              yml.write_text(text)
+              print(yml.name); print(text)
+          PY
+      - name: Record how the files were built (public, verifiable)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: files/*
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd files && sha256sum * > SHA256SUMS.txt && cd ..
+          gh release create "$TAG" files/* feed/* --title "MailOS apps ${TAG#apps-v}" --notes-file desktop/RELEASE_NOTES.md
+      - name: Publish the website and update feed (gh-pages)
+        run: |
+          git fetch origin gh-pages
+          git worktree add pages origin/gh-pages
+          cp -R site/. pages/
+          mkdir -p pages/updates && cp feed/latest*.yml pages/updates/
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Website and app update feed for ${GITHUB_REF_NAME}" || echo "No changes"
+          git push origin HEAD:gh-pages

@@ -1,0 +1,4 @@
+MailOS.xcodeproj/
+build/
+DerivedData/
+MailOS/Info.plist

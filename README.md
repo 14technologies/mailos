@@ -24,7 +24,7 @@ MailOS is free to install and use. No trial, no card, no per-user fee.
 | What you get free | |
 |---|---|
 | Mailboxes on your domain | 10 (info@, sales@, you@ …) |
-| Web app and phone app | Install from the browser on Android, iPhone and desktop, with instant notifications |
+| Apps | Windows, Mac, Linux, Android and iPhone, with new-mail notifications |
 | Calendar | Events, invitations and reminders |
 | Booking page | A public link where clients pick a free slot |
 | Drive | 1 GB per person for files and sharing |
@@ -33,17 +33,21 @@ MailOS is free to install and use. No trial, no card, no per-user fee.
 
 Sending and receiving cost nothing too: Cloudflare Email Routing receives mail free, and Resend's free tier sends 3,000 emails a month.
 
-## Android app
+## Apps
 
-<p><a href="https://github.com/14technologies/mailos/releases/latest"><b>⬇ Download MailOS for Android (latest APK)</b></a></p>
+MailOS has free apps for **Windows, Mac, Linux, Android and iPhone**. Each one opens your own MailOS server: enter your address once, then sign in.
 
-Version **1.0.10** · [direct link](https://github.com/14technologies/mailos/releases/download/android-v1.0.10/MailOS-Android-1.0.10.apk) · SHA-256 `0342c750338234edcfa23dcd96a9b3da6145a84dfe8f1029c3304abfe1d3d4ee`
+<p><a href="https://14technologies.github.io/mailos/#apps"><b>⬇ Download the MailOS apps</b></a> · <a href="https://github.com/14technologies/mailos/releases/tag/apps-v1.0.0">all files on GitHub</a></p>
 
-1. Open the link on your Android phone and download the APK.
-2. Tap the file. If Android asks, allow installing apps from your browser or Files app (**Install unknown apps**).
-3. Open MailOS, enter your MailOS address (e.g. `https://mail.yourcompany.com`) once, and sign in.
+| Device | Install |
+|---|---|
+| Windows 10 and 11 | [Installer](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Setup.exe) · [Portable](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Windows-Portable.exe) |
+| Mac (Apple silicon and Intel) | [MailOS-macOS.dmg](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.dmg) |
+| Linux | [AppImage](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Linux-x86_64.AppImage), `.deb` and `.rpm` on the [release page](https://github.com/14technologies/mailos/releases/tag/apps-v1.0.0) |
+| Android 8+ | [MailOS-Android.apk](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk) (1.0.15) |
+| iPhone and iPad | Open your MailOS address in Safari → Share → **Add to Home Screen** (push notifications on iOS 16.4+) |
 
-Opens straight into your inbox, full screen, with background new-mail notifications, downloads to your Downloads folder, and the phone's back button closing menus and the composer first. The APK is sideloaded (not from Google Play yet), so Android shows its usual "unknown app" prompt; the SHA-256 above lets you check the file. Prefer no install? Open your MailOS address in Chrome and choose **Add to Home screen**.
+The desktop apps stay near the clock when you close the window, so new mail still arrives as a notification, and show your unread count. They are not code-signed yet: on Windows choose **More info → Run anyway**, on a Mac right-click → **Open** the first time. Source: [`desktop/`](desktop/README.md), [`ios/`](ios/README.md), [`android/`](android/README.md).
 
 ## Install free
 
@@ -96,10 +100,15 @@ The optional [MailOS bridge](bridge/) adds POP3 and SMTP so desktop and phone ma
 
 - **Email**: personal and shared mailboxes on your domain, conversations, instant search, snooze, follow-up reminders, read receipts, signatures and profile pictures.
 - **Routing rules**: store, forward, reject or sort incoming mail.
+- **Campaigns**: send one personal email to each person on an Excel or CSV list, with designed emails (logo, heading, button, footer), a test send first, pacing, pause and resume.
+- **Works with Claude and ChatGPT**: paste your MailOS address into Claude (Free plan too), ChatGPT or any MCP app, sign in, and let the AI read, sort, draft, send, schedule and run campaigns, with the permissions you choose.
+- **More free sending**: when Resend's free 100 a day are used, MailOS continues on free Mailjet and Brevo plans (about 600 a day); paste a key and it sets up the DNS itself.
+- **Several accounts**: stay signed in to more than one mailbox and switch from your profile picture.
+- **Sender logo (BIMI)** for every domain, and an optional **IMAP/SMTP bridge** for Outlook, Apple Mail and Thunderbird.
 - **Calendar**: repeating events with time zones; attendees get email invitations.
 - **Booking**: a public link so anyone can book a free time on your calendar.
 - **Drive**: store and share files.
-- **Phone app**: installs from the browser, with push notifications.
+- **Apps** for Windows, Mac, Linux, Android and iPhone, with new-mail notifications and an unread count.
 - **Admin**: users, domains, API keys, webhooks, audit logs and backups.
 - **Import**: bring in mail from IMAP, Gmail Takeout, `.eml` and `.mbox` files.
 - **Flexible hosting**: Cloudflare Workers or Docker; D1, PostgreSQL, MySQL or Turso; R2, Backblaze B2 or AWS S3.

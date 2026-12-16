@@ -1,5 +1,6 @@
 "use client";
 
+import { readBootCache, writeBootCache } from "@/lib/boot-cache";
 import {
 	createContext,
 	useCallback,
@@ -64,10 +65,19 @@ export function MailboxProvider({ children }: { children: ReactNode }) {
 	useEffect(() => {
 		let cancelled = false;
 		const sessionToken = getClientSessionToken();
+		// Paint with the mailboxes from the last visit while the server confirms them (see boot-cache).
+		const cached = readBootCache<MailboxOption[]>("mailboxes");
+		if (cached?.length) {
+			const storedId = localStorage.getItem(SELECTED_MAILBOX_STORAGE_KEY);
+			setMailboxes(cached);
+			setSelectedMailboxState(cached.find((mb) => mb.id === storedId) ?? cached.find((mb) => mb.isPrimary) ?? cached[0] ?? null);
+			setIsLoading(false);
+		}
 
 		fetchMailboxOptions()
 			.then((items) => {
 				if (cancelled || sessionToken !== getClientSessionToken()) return;
+				writeBootCache("mailboxes", items);
 				setMailboxes(items);
 
 				const storedId = localStorage.getItem(SELECTED_MAILBOX_STORAGE_KEY);

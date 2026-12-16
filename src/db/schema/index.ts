@@ -1341,6 +1341,29 @@ export const sendingProviderUsage = sqliteTable("sending_provider_usage", {
 	updatedAt: timestamp("updated_at").notNull().$defaultFn(() => new Date()),
 });
 
+/**
+ * One-time codes from the "Allow access" screen when an AI app (Claude, ChatGPT and other MCP clients)
+ * connects with OAuth. A code lives 10 minutes and is exchanged once for an MCP key.
+ */
+export const oauthCodes = sqliteTable("oauth_codes", {
+	id: text("id").primaryKey(),
+	codeHash: text("code_hash").notNull().unique(),
+	clientId: text("client_id").notNull(),
+	clientName: text("client_name").notNull(),
+	redirectUri: text("redirect_uri").notNull(),
+	codeChallenge: text("code_challenge").notNull(),
+	userId: text("user_id")
+		.notNull()
+		.references(() => users.id, { onDelete: "cascade" }),
+	/** JSON array of MCP scopes the person allowed. */
+	scopes: text("scopes").notNull(),
+	/** JSON array of mailbox ids the person allowed. */
+	mailboxIds: text("mailbox_ids").notNull(),
+	expiresAt: timestamp("expires_at").notNull(),
+	usedAt: timestamp("used_at"),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+});
+
 export const schema = {
 	users,
 	domains,
@@ -1387,4 +1410,5 @@ export const schema = {
 	campaignRecipients,
 	campaignSuppressions,
 	sendingProviderUsage,
+	oauthCodes,
 };

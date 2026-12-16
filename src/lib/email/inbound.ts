@@ -268,6 +268,7 @@ export async function processInboundMessage(
 			from: fromAddr,
 			fromName: contact?.displayName ?? null,
 			subject: parsed.subject,
+			snippet,
 		});
 	}
 	// Spam and blocked mail carry an unauthenticated From; consumers acting on it would be fooled.

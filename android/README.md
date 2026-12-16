@@ -8,9 +8,11 @@ This native Android app opens an existing MailOS server in a first-party WebView
 - Later launches go directly to `/inbox`; MailOS redirects to sign-in when needed.
 - The address is stored in private app preferences. Press Back at the inbox to open the native actions for reloading, changing servers, or closing the app.
 - The native app bar is hidden so the inbox fills the screen. Your teal paper-plane image is used for the launcher and first-run icon.
+- New-mail notifications show the sender, subject and a preview, grouped together, with **Reply** (type the reply right in the notification), **Mark as read** and **Delete**. The reply goes to the sender in the same conversation, with your signature. Back goes from an email to its folder and from other screens to the inbox before it offers to exit; leaving keeps MailOS in the background so it reopens instantly.
 - On Android 13 and later, MailOS asks for notification permission after sign-in and creates a private, sound-and-vibration “New mail” channel. Users can change it from the app’s system notification settings.
 - Same-server navigation stays in the app. External HTTPS links, `mailto:`, and `tel:` links open in their matching Android apps.
 - File attachments use Android's system file picker.
+- **Updates**: the app reads `apps.json` on the MailOS website (at most every 6 hours, when opened). A newer `versionCode` offers **Update**; below `minimumVersionCode` the update is required before the mailbox opens. The APK downloads inside the app and Android's installer replaces the app. It must be signed with the same upload key, so Android keeps the app's data and the person stays signed in. The first time, Android asks to allow MailOS to install updates.
 
 Use an HTTPS URL for MailOS servers. The Android app rejects plain HTTP. With Firebase Cloud Messaging configured, new-mail alerts arrive through Android's native push service while the app is closed, and tapping an alert opens that email. A 15-minute background check remains as a fallback when FCM is not active. Browser push and passkeys depend on Android WebView support; for those capabilities, install the MailOS PWA from Chrome on the same device.
 
@@ -36,7 +38,7 @@ Debug APKs are for testing and sideloading. A Play Store release needs a release
 
 ## Download the built APK
 
-**[Download MailOS for Android 1.0.13](https://github.com/14technologies/mailos/releases/latest)** (GitHub Releases) or [from this folder](releases/MailOS-Android-1.0.13.apk). SHA-256 checksums are in [releases/SHA256SUMS.txt](releases/SHA256SUMS.txt). This debug-signed APK installs by sideloading; it is not a Google Play release.
+**[Download MailOS for Android 1.0.15](https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk)**, part of the [MailOS apps release](https://github.com/14technologies/mailos/releases/tag/apps-v1.0.0) together with Windows, macOS, Linux and iPhone; checksums are in its `SHA256SUMS.txt`. Since 1.0.12 the APK is signed with the MailOS upload key (`CN=MailOS Upload Key, O=14 Technologies`); phones with an older debug-signed build must uninstall it first. It installs by sideloading; it is not a Google Play release. The files in `releases/` are old debug builds kept for reference.
 
 ## Google Play preparation
 

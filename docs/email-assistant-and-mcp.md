@@ -8,6 +8,32 @@ You can follow up on an assistant draft in chat. The assistant can revise its bo
 
 While the assistant is responding, you can enter more messages. They appear in a queue above the prompt and run in order after the current response. You can edit or remove a queued message, or choose **Steer** to stop the current response and send that queued message next. Switching chats or closing the assistant clears the local queue.
 
+## Connect Claude, ChatGPT or another AI app (no key)
+
+Copy the address from **Settings → API keys → Use MailOS from Claude, ChatGPT or another AI app** (it is `https://<your-mailos-origin>/mcp`) and add it to the AI app:
+
+- **Claude** (Free plan included, which allows one custom connector): Settings → Connectors → Add custom connector → paste the address → Connect.
+- **ChatGPT** (plans with developer mode): Settings → Apps → Advanced → turn on Developer mode → Create app → paste the address.
+- **Claude Desktop, Cursor, VS Code and other MCP apps**: add a remote MCP server with the address.
+
+The AI app opens MailOS's **Allow access** screen. Sign in, choose the permissions and mailboxes, and select **Allow**. MailOS signs the app in with OAuth 2.1 (PKCE, dynamic client registration and client metadata documents are supported), and the connection appears under **Settings → API keys** as "<app> (connected app)", where **Revoke** disconnects it.
+
+Permissions:
+
+| Permission | Tools |
+| --- | --- |
+| Read mail | list, search and read messages and threads, list mailboxes, see scheduled sends |
+| Manage drafts | write, edit and discard drafts; cancel a scheduled send |
+| Organize mail | mark read, move |
+| Request send review | `request_send`: you confirm each send in MailOS |
+| Read / manage calendar | events, free time, create, update and delete events |
+| **Send and schedule without asking** | `send_email`, `send_draft` (now or at a time), `reschedule_send` |
+| **Bulk campaigns** | `list_campaigns`, `get_campaign`, `create_campaign` (with `{{name}}` placeholders, daily limit, sending window), `send_campaign_test`, `control_campaign` (start, pause, resume, cancel) |
+
+The last two give the AI full control: it sends from your address without asking. They are offered on the Allow access screen but are not ticked unless you tick them. Sender checks, daily limits, sending windows and unsubscribe links apply exactly as in MailOS, and every tool call is logged.
+
+## Connect with a key
+
 To connect an external AI client, create a key in **Settings → API keys** and enable **Allow MCP access**. Choose the permitted mailboxes and mail tools. After creation, copy the key or the ready-made AI agent instructions; the key is shown only once. Connect the client to `https://<your-mailos-origin>/mcp` using Streamable HTTP and `Authorization: Bearer <key>`. Mail MCP access is limited to the selected mailboxes and the key owner's current permissions. An alias shares its parent mailbox, so selecting that mailbox also includes mail delivered to its aliases. The MCP `request_send` tool creates a review request; sending still requires confirmation in MailOS. MCP mail tools do not require an AI provider.
 
 MCP clients can use `update_draft` for the same draft fields and attachments, then `request_send` to create a human review for immediate or scheduled delivery. Attachment additions copy an existing file from an email in the key's permitted mailbox; local files are added through the composer.

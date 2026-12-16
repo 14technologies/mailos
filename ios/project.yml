@@ -1,0 +1,60 @@
+# Xcode project for MailOS on iPhone and iPad. Generate it with XcodeGen: `xcodegen generate`.
+name: MailOS
+options:
+  bundleIdPrefix: com.fourteen
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+targets:
+  MailOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: MailOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.fourteen.mailos
+        PRODUCT_NAME: MailOS
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: MailOS/Info.plist
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: MailOS/Info.plist
+      properties:
+        CFBundleDisplayName: MailOS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.fourteen.mailos.mailcheck]
+        NSCameraUsageDescription: MailOS uses the camera when you attach a photo to an email.
+        NSPhotoLibraryUsageDescription: MailOS opens your photos when you attach one to an email.
+        NSMicrophoneUsageDescription: MailOS uses the microphone when you record a video to attach.
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: compose
+            UIApplicationShortcutItemTitle: New email
+            UIApplicationShortcutItemIconType: UIApplicationShortcutIconTypeCompose
+          - UIApplicationShortcutItemType: calendar
+            UIApplicationShortcutItemTitle: Calendar
+            UIApplicationShortcutItemIconType: UIApplicationShortcutIconTypeDate
+          - UIApplicationShortcutItemType: server
+            UIApplicationShortcutItemTitle: Change server
+            UIApplicationShortcutItemIconType: UIApplicationShortcutIconTypeCloud
+schemes:
+  MailOS:
+    build:
+      targets:
+        MailOS: all
