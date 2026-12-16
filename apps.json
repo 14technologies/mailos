@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "page": "https://14technologies.github.io/mailos/#apps",
   "desktop": {
     "version": "1.0.0",
@@ -14,10 +14,10 @@
     }
   },
   "android": {
-    "version": "1.0.14",
-    "versionCode": 15,
+    "version": "1.0.15",
+    "versionCode": 16,
     "minimumVersionCode": 14,
-    "notes": "Updates now install from inside the app, and you stay signed in.",
+    "notes": "Reply, mark as read or delete right from the notification. Emails fit the screen, Back returns to your inbox, and the app opens faster.",
     "url": "https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-Android.apk"
   },
   "ios": {
