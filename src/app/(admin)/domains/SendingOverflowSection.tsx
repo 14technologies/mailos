@@ -8,23 +8,33 @@ import { Switch } from "@/components/ui/switch";
 import { ArrowDown, ArrowUp, Check, LoaderCircle } from "@/components/icons";
 import { requestJson } from "./api";
 
-type ProviderId = "mailjet" | "brevo";
+type ProviderId = "mailjet" | "brevo" | "smtp2go" | "mailtrap" | "mailgun" | "maileroo";
 type DomainStatus = { domain: string; ready: boolean; dnsManaged: boolean; records: { type: string; name: string; value: string }[]; error?: string };
-type ProviderView = { id: ProviderId; enabled: boolean; dailyLimit: number; configured: boolean; keyEnding: string | null; setup: { checkedAt: string; domains: DomainStatus[] } | null };
+type ProviderView = { id: ProviderId; enabled: boolean; dailyLimit: number; monthlyLimit: number; configured: boolean; keyEnding: string | null; setup: { checkedAt: string; domains: DomainStatus[] } | null };
 type OverflowView = {
 	enabled: boolean;
 	primaryDailyLimit: number;
 	primaryProviders: string[];
 	providers: ProviderView[];
-	usage: Record<string, { sent: number; exhausted: boolean }>;
+	usage: Record<string, { sent: number; exhausted: boolean; sentMonth?: number }>;
 };
 type Draft = ProviderView & { apiKey: string; secretKey: string; clearKeys: boolean; editing: boolean };
 
-const NAMES: Record<string, string> = { resend: "Resend", cloudflare: "Cloudflare", ses: "Amazon SES", mailjet: "Mailjet", brevo: "Brevo" };
+const NAMES: Record<string, string> = { resend: "Resend", cloudflare: "Cloudflare", ses: "Amazon SES", mailjet: "Mailjet", brevo: "Brevo", smtp2go: "SMTP2GO", mailtrap: "Mailtrap", mailgun: "Mailgun", maileroo: "Maileroo" };
 const LINKS: Record<ProviderId, { signUp: string; keys: string }> = {
 	mailjet: { signUp: "https://app.mailjet.com/signup", keys: "https://app.mailjet.com/account/apikeys" },
 	brevo: { signUp: "https://onboarding.brevo.com/account/register", keys: "https://app.brevo.com/settings/keys/api" },
+	smtp2go: { signUp: "https://www.smtp2go.com/pricing/", keys: "https://app.smtp2go.com/sending/apikeys/" },
+	mailtrap: { signUp: "https://mailtrap.io/register/signup", keys: "https://mailtrap.io/settings/api-tokens" },
+	mailgun: { signUp: "https://signup.mailgun.com/new/signup", keys: "https://app.mailgun.com/settings/api_security" },
+	maileroo: { signUp: "https://app.maileroo.com/account/sign-up", keys: "https://app.maileroo.com/" },
 };
+const HINTS = {
+	mailjet: "overflow.mailjetHint", brevo: "overflow.brevoHint", smtp2go: "overflow.smtp2goHint",
+	mailtrap: "overflow.mailtrapHint", mailgun: "overflow.mailgunHint", maileroo: "overflow.mailerooHint",
+} as const satisfies Record<ProviderId, string>;
+/** Maileroo's sending key belongs to a domain added in Maileroo, so MailOS has nothing to set up. */
+const NO_SETUP: ProviderId[] = ["maileroo"];
 
 /**
  * Overflow sending. The administrator only creates a free account and pastes its key: MailOS then
@@ -94,6 +104,7 @@ export default function SendingOverflowSection() {
 			id: d.id,
 			enabled: d.enabled,
 			dailyLimit: toNumber(d.dailyLimit),
+			monthlyLimit: toNumber(d.monthlyLimit),
 			...(d.apiKey.trim() ? { apiKey: d.apiKey.trim() } : {}),
 			...(d.id === "mailjet" && d.secretKey.trim() ? { secretKey: d.secretKey.trim() } : {}),
 			...(d.clearKeys ? { clearKeys: true } : {}),
@@ -123,7 +134,7 @@ export default function SendingOverflowSection() {
 			<ul className="space-y-2">
 				{drafts.map((draft) => {
 					const domains = draft.setup?.domains ?? [];
-					const allReady = draft.configured && domains.length > 0 && domains.every((d) => d.ready);
+					const allReady = draft.configured && (NO_SETUP.includes(draft.id) || (domains.length > 0 && domains.every((d) => d.ready)));
 					const showForm = draft.editing || draft.clearKeys;
 					const canConnect = !!draft.apiKey.trim() && (draft.id !== "mailjet" || !!draft.secretKey.trim());
 					return (
@@ -131,9 +142,9 @@ export default function SendingOverflowSection() {
 							<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
 								<span className="font-medium text-neutral-900">{NAMES[draft.id]}</span>
 								<StatusPill draft={draft} allReady={allReady} t={t} />
-								{draft.configured && <span className="text-xs text-neutral-500">{view.usage[draft.id]?.exhausted ? t("overflow.full") : t("overflow.sentToday", { count: sentFor(draft.id) })}</span>}
+								{draft.configured && <span className="text-xs text-neutral-500">{view.usage[draft.id]?.exhausted ? t("overflow.full") : t("overflow.sentToday", { count: sentFor(draft.id) })}{draft.monthlyLimit > 0 && ` · ${t("overflow.sentMonth", { count: view.usage[draft.id]?.sentMonth ?? 0, limit: draft.monthlyLimit })}`}</span>}
 							</div>
-							<p className="text-xs text-neutral-500">{t(draft.id === "mailjet" ? "overflow.mailjetHint" : "overflow.brevoHint")}</p>
+							<p className="text-xs text-neutral-500">{t(HINTS[draft.id])}</p>
 
 							{showForm ? (
 								<form className="space-y-2" onSubmit={(event) => { event.preventDefault(); if (canConnect) void save(`connect-${draft.id}`); }}>
@@ -210,6 +221,7 @@ export default function SendingOverflowSection() {
 							</span>
 							<span className="flex items-end gap-2">
 								<LimitField label={t("overflow.dailyLimit")} value={String(draft.dailyLimit)} onChange={(value) => update(draft.id, { dailyLimit: toNumber(value) })} />
+								<LimitField label={t("overflow.monthlyLimit")} value={String(draft.monthlyLimit)} onChange={(value) => update(draft.id, { monthlyLimit: toNumber(value) })} />
 								<Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={index === 0} aria-label={t("overflow.moveUp")} onClick={() => move(index, -1)}><ArrowUp className="h-4 w-4" /></Button>
 								<Button type="button" size="icon" variant="ghost" className="h-8 w-8" disabled={index === drafts.length - 1} aria-label={t("overflow.moveDown")} onClick={() => move(index, 1)}><ArrowDown className="h-4 w-4" /></Button>
 							</span>

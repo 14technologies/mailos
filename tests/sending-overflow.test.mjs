@@ -11,12 +11,12 @@ after(() => rmSync(directory, { recursive: true, force: true }));
 
 // An in-memory sending_provider_usage table and app_settings row behind a drizzle-shaped stub.
 const mocks = {
-	"drizzle-orm": "export const eq=(c,v)=>({col:c,val:v});export const sql=(strings,...values)=>({add:values[1]});",
+	"drizzle-orm": "export const eq=(c,v)=>({col:c,val:v});export const like=(c,v)=>({col:c,prefix:v.replace(/%$/,'')});export const ne=(c,v)=>({col:c,not:v});export const sql=(strings,...values)=>({add:values[1]});",
 	"@/db/schema": "export const appSettings={id:'id',sendingOverflow:'sendingOverflow'};export const sendingProviderUsage={id:'id',day:'day',provider:'provider',sent:'sent',exhaustedAt:'exhaustedAt'};",
 	"@/db": `
 		const store=()=>globalThis.__usage??=new Map();
 		export function getDb(){return {
-			select(){const q={from(t){q.t=t;return q;},where(c){q.c=c;return q;},limit(){return Promise.resolve(globalThis.__settings?[{value:globalThis.__settings}]:[]);},then(ok,fail){const rows=[...store().values()].filter(r=>r.day===q.c.val);return Promise.resolve(rows).then(ok,fail);}};return q;},
+			select(){const q={from(t){q.t=t;return q;},where(c){q.c=c;return q;},limit(){return Promise.resolve(globalThis.__settings?[{value:globalThis.__settings}]:[]);},then(ok,fail){const rows=[...store().values()].filter(r=>q.c.prefix!==undefined?r.day.startsWith(q.c.prefix):r.day===q.c.val);return Promise.resolve(rows).then(ok,fail);}};return q;},
 			insert(){return {values(v){return {onConflictDoNothing(){if(!store().has(v.id))store().set(v.id,{...v,exhaustedAt:null});return Promise.resolve();},onConflictDoUpdate(){globalThis.__settings=v.sendingOverflow;return Promise.resolve();}};}};},
 			update(){return {set(s){return {where(c){const row=store().get(c.val);if(s.sent)row.sent+=s.sent.add;if(s.exhaustedAt)row.exhaustedAt=s.exhaustedAt;return Promise.resolve();}};}};},
 		};}`,
@@ -58,14 +58,16 @@ beforeEach(() => {
 const env = {};
 const ok = (id) => async () => ({ messageId: `<${id}@test>` });
 
-test("settings keep both services, drop unknown ones and fall back to the free-plan limits", () => {
+test("settings keep every service, drop unknown ones and fall back to the free-plan limits", () => {
 	const settings = overflow.normalizeOverflow({
 		enabled: true,
 		primaryDailyLimit: -5,
 		providers: [{ id: "brevo", enabled: true, apiKey: " xkeysib-1 ", dailyLimit: "250" }, { id: "sendgrid", enabled: true }, { id: "brevo", enabled: false }],
 	});
 	assert.equal(settings.primaryDailyLimit, 100);
-	assert.deepEqual(settings.providers.map((p) => p.id), ["brevo", "mailjet"]);
+	assert.deepEqual(settings.providers.map((p) => p.id), ["brevo", "mailjet", "smtp2go", "mailtrap", "mailgun", "maileroo"]);
+	assert.equal(settings.providers.find((p) => p.id === "smtp2go").monthlyLimit, 1000);
+	assert.equal(settings.providers.find((p) => p.id === "maileroo").monthlyLimit, 3000);
 	assert.equal(settings.providers[0].apiKey, "xkeysib-1");
 	assert.equal(settings.providers[0].dailyLimit, 250);
 	assert.equal(settings.providers[1].dailyLimit, 200);
@@ -177,7 +179,7 @@ test("settings are saved without losing the order", async () => {
 	await overflow.saveOverflowSettings(env, overflow.normalizeOverflow({ enabled: true, providers: [{ id: "brevo", enabled: true, apiKey: "k", dailyLimit: 300 }] }));
 	const saved = await overflow.getOverflowSettings(env);
 	assert.equal(saved.enabled, true);
-	assert.deepEqual(saved.providers.map((p) => p.id), ["brevo", "mailjet"]);
+	assert.deepEqual(saved.providers.map((p) => p.id).slice(0, 2), ["brevo", "mailjet"]);
 });
 
 test("held mail waits until just after the next UTC midnight, spread over half an hour", () => {
@@ -194,7 +196,7 @@ test("held mail waits until just after the next UTC midnight, spread over half a
 
 const setupMocks = {
 	...mocks,
-	"drizzle-orm": "export const eq=(c,v)=>({col:c,val:v});export const ne=(c,v)=>({ne:v});export const sql=(s,...v)=>({add:v[1]});",
+	"drizzle-orm": "export const eq=(c,v)=>({col:c,val:v});export const like=(c,v)=>({col:c,prefix:v});export const ne=(c,v)=>({ne:v});export const sql=(s,...v)=>({add:v[1]});",
 	"@/db/schema": mocks["@/db/schema"] + "export const domains={id:'id',hostname:'hostname',zoneId:'zoneId',sendingProvider:'sendingProvider'};export const mailboxes={localPart:'localPart',displayName:'displayName',domainId:'domainId'};",
 	"@/db": `
 		export function getDb(){return {
@@ -320,4 +322,172 @@ test("a service still waiting on a domain is skipped for that domain only, and i
 	assert.equal(overflow.readyFor(brevo, "Acme.test"), false);
 	assert.equal(overflow.readyFor(brevo, "other.test"), true);
 	assert.equal(overflow.readyFor(brevo, "unchecked.test"), true);
+});
+
+// ---- More free services: SMTP2GO, Mailtrap, Mailgun, Maileroo ----
+
+const sample = {
+	from: "Support <support@example.com>",
+	to: ["Ann <ann@example.org>"],
+	cc: ["bob@example.org"],
+	subject: "Hello",
+	text: "Hi",
+	html: "<p>Hi <img src=\"cid:logo1\"></p>",
+	headers: { "In-Reply-To": "<a@b>", "Content-Type": "text/html", "X-Campaign": "c1" },
+	attachments: [
+		{ filename: "logo.png", type: "image/png", content: new Uint8Array([1, 2]).buffer, disposition: "inline", contentId: "<logo1>" },
+		{ filename: "a.pdf", type: "application/pdf", content: new Uint8Array([3]).buffer },
+	],
+};
+
+test("SMTP2GO gets the sender with its name, custom headers it accepts, and inline images named after their cid", () => {
+	const body = overflow.smtp2goPayload(sample);
+	assert.equal(body.sender, "Support <support@example.com>");
+	assert.deepEqual(body.custom_headers, [{ header: "In-Reply-To", value: "<a@b>" }, { header: "X-Campaign", value: "c1" }]);
+	assert.equal(body.inlines[0].filename, "logo1");
+	assert.equal(body.attachments[0].filename, "a.pdf");
+	assert.equal(body.html_body, sample.html);
+});
+
+test("Mailtrap and Maileroo get people as objects and keep inline images inline", () => {
+	const trap = overflow.mailtrapPayload(sample);
+	assert.deepEqual(trap.from, { email: "support@example.com", name: "Support" });
+	assert.deepEqual(trap.cc, [{ email: "bob@example.org" }]);
+	assert.equal(trap.headers["Content-Type"], undefined);
+	assert.deepEqual(trap.attachments.map((a) => [a.disposition, a.content_id]), [["inline", "logo1"], ["attachment", undefined]]);
+	const roo = overflow.mailerooPayload(sample);
+	assert.deepEqual(roo.from, { address: "support@example.com", display_name: "Support" });
+	assert.deepEqual(roo.attachments.map((a) => [a.file_name, a.inline]), [["logo1", true], ["a.pdf", false]]);
+});
+
+test("Mailgun gets form fields with h: headers and sends through the sender's domain in its region", async () => {
+	const form = overflow.mailgunForm(sample);
+	assert.deepEqual(form.getAll("to"), ["Ann <ann@example.org>"]);
+	assert.equal(form.get("h:In-Reply-To"), "<a@b>");
+	assert.equal(form.get("h:Content-Type"), null);
+	assert.equal(form.getAll("inline").length, 1);
+	const seen = [];
+	globalThis.fetch = async (url) => { seen.push(String(url)); return new Response(JSON.stringify({ id: "<x@mg>" }), { status: 200 }); };
+	await overflow.sendWithMailgun("key", "eu", sample, "<m@id>");
+	assert.deepEqual(seen, ["https://api.eu.mailgun.net/v3/example.com/messages"]);
+});
+
+test("SMTP2GO's 200 answer with a failed recipient is an error, and a quota answer moves the mail on", async () => {
+	globalThis.fetch = async () => new Response(JSON.stringify({ data: { succeeded: 0, failed: 1, failures: ["bad"] } }), { status: 200 });
+	await assert.rejects(overflow.sendWithSmtp2go("k", sample, "<m@id>"), (error) => !(error instanceof overflow.ProviderQuotaError));
+	globalThis.fetch = async () => new Response(JSON.stringify({ errors: ["You have reached your monthly sending limit"] }), { status: 403 });
+	await assert.rejects(overflow.sendWithMailtrap("k", sample, "<m@id>"), overflow.ProviderQuotaError);
+});
+
+test("a service with a monthly cap is skipped once this month's total would pass it", async () => {
+	await overflow.recordSent(env, "smtp2go", 990, "2026-12-01");
+	const usage = await overflow.getUsage(env, "2026-12-16");
+	assert.equal(usage.smtp2go.sentMonth, 990);
+	assert.equal(usage.smtp2go.sent, 0);
+	assert.equal(overflow.hasRoom(usage.smtp2go, 200, 5, 1000), true);
+	assert.equal(overflow.hasRoom(usage.smtp2go, 200, 20, 1000), false);
+	assert.equal(overflow.hasRoom(usage.smtp2go, 200, 20, 0), true);
+});
+
+test("key checks: a 401 means a wrong key; Maileroo's refusal of an empty email proves its key", async () => {
+	globalThis.fetch = async () => new Response("{}", { status: 401 });
+	assert.equal(await overflow.checkOverflowKey("smtp2go", { apiKey: "x" }), false);
+	globalThis.fetch = async () => new Response("{}", { status: 422 });
+	assert.equal(await overflow.checkOverflowKey("maileroo", { apiKey: "x" }), true);
+	globalThis.fetch = async () => new Response("[]", { status: 200 });
+	assert.equal(await overflow.checkOverflowKey("mailtrap", { apiKey: "x" }), true);
+	globalThis.fetch = async () => { throw new Error("offline"); };
+	assert.equal(await overflow.checkOverflowKey("mailgun", { apiKey: "x" }), null);
+});
+
+test("service records: TXT keys and CNAME targets are published, root SPF is merged, MX is never touched", () => {
+	const { records, spf } = setup.serviceRecords([
+		{ type: "TXT", name: "example.com", value: "v=spf1 include:mailgun.org ~all" },
+		{ type: "TXT", name: "pic._domainkey", value: "k=rsa; p=MIGf" },
+		{ type: "MX", name: "example.com", value: "mxa.mailgun.org" },
+		{ name: "em123", value: "return.smtp2go.net" },
+	], "example.com");
+	assert.deepEqual(spf, ["mailgun.org"]);
+	assert.deepEqual(records, [
+		{ type: "TXT", name: "pic._domainkey.example.com", value: "k=rsa; p=MIGf" },
+		{ type: "CNAME", name: "em123.example.com", value: "return.smtp2go.net" },
+	]);
+	assert.deepEqual(setup.smtp2goRecords({ dkim_selector: "s123", dkim_value: "dkim.smtp2go.net", rpath_selector: "em123", rpath_value: "return.smtp2go.net" }, "example.com"), [
+		{ type: "CNAME", name: "s123._domainkey.example.com", value: "dkim.smtp2go.net" },
+		{ type: "CNAME", name: "em123.example.com", value: "return.smtp2go.net" },
+	]);
+	// Mailgun's tracking CNAME stays out; only its SPF and DKIM are used.
+	const mg = setup.mailgunRecords({ sending_dns_records: [
+		{ record_type: "TXT", name: "example.com", value: "v=spf1 include:mailgun.org ~all" },
+		{ record_type: "TXT", name: "k1._domainkey.example.com", value: "k=rsa; p=AB" },
+		{ record_type: "CNAME", name: "email.example.com", value: "mailgun.org" },
+	] }, "example.com");
+	assert.deepEqual(mg.records.map((r) => r.name), ["k1._domainkey.example.com"]);
+	assert.deepEqual(mg.spf, ["mailgun.org"]);
+});
+
+test("a pasted SMTP2GO key adds the domain, publishes its DKIM and return-path records and asks SMTP2GO to verify", async () => {
+	globalThis.__domains = [{ id: "d1", hostname: "example.com", zoneId: "z1" }];
+	globalThis.__boxes = [];
+	globalThis.__dns = [];
+	const domainEntry = (verified) => ({ data: { domains: [{ domain: { fulldomain: "example.com", dkim_selector: "s9", dkim_value: "dkim.smtp2go.net", dkim_verified: verified, rpath_selector: "em9", rpath_value: "return.smtp2go.net", rpath_verified: verified } }] } });
+	const calls = fakeServices([
+		[/POST .*\/domain\/view/, () => [200, { data: { domains: [] } }]],
+		[/POST .*\/domain\/add/, () => [200, domainEntry(false)]],
+		[/POST .*\/domain\/verify/, () => [200, domainEntry(true)]],
+	]);
+	const [status] = await setup.setUpOverflowDomains(env, { id: "smtp2go", enabled: true, apiKey: "api-1", dailyLimit: 200, monthlyLimit: 1000 });
+	assert.equal(status.ready, true);
+	assert.deepEqual(globalThis.__dns.map((r) => `${r.type} ${r.name} ${r.content}`), ["CNAME s9._domainkey.example.com dkim.smtp2go.net", "CNAME em9.example.com return.smtp2go.net"]);
+	assert.ok(calls.some((c) => c.endsWith("/domain/verify")));
+});
+
+test("a pasted Mailgun key finds the domain in the EU region, publishes SPF and DKIM, and remembers the region", async () => {
+	globalThis.__domains = [{ id: "d1", hostname: "example.com", zoneId: "z1" }];
+	globalThis.__boxes = [];
+	globalThis.__dns = [{ id: "spf", type: "TXT", name: "example.com", content: "v=spf1 include:_spf.mx.cloudflare.net ~all" }];
+	const body = (state) => ({ domain: { name: "example.com", state }, sending_dns_records: [
+		{ record_type: "TXT", name: "example.com", value: "v=spf1 include:mailgun.org ~all" },
+		{ record_type: "TXT", name: "k1._domainkey.example.com", value: "k=rsa; p=AB" },
+	], receiving_dns_records: [{ record_type: "MX", value: "mxa.eu.mailgun.org" }] });
+	fakeServices([
+		[/GET https:\/\/api\.mailgun\.net\/v4\/domains\/example\.com$/, () => [404, { message: "Domain not found" }]],
+		[/GET https:\/\/api\.eu\.mailgun\.net\/v4\/domains\/example\.com$/, () => [200, body("unverified")]],
+		[/PUT https:\/\/api\.eu\.mailgun\.net\/v4\/domains\/example\.com\/verify/, () => [200, body("active")]],
+	]);
+	const provider = { id: "mailgun", enabled: true, apiKey: "key-1", dailyLimit: 100, monthlyLimit: 3000 };
+	const [status] = await setup.setUpOverflowDomains(env, provider);
+	assert.equal(status.ready, true);
+	assert.equal(provider.region, "eu");
+	assert.equal(globalThis.__dns.find((r) => r.id === "spf").content, "v=spf1 include:_spf.mx.cloudflare.net include:mailgun.org ~all");
+	assert.ok(globalThis.__dns.some((r) => r.name === "k1._domainkey.example.com"));
+	assert.ok(!globalThis.__dns.some((r) => r.type === "MX"));
+});
+
+test("a pasted Mailtrap token adds the sending domain to its account and publishes the records it lists", async () => {
+	globalThis.__domains = [{ id: "d1", hostname: "example.com", zoneId: "z1" }];
+	globalThis.__boxes = [];
+	globalThis.__dns = [];
+	const calls = fakeServices([
+		[/GET https:\/\/mailtrap\.io\/api\/accounts$/, () => [200, [{ id: 42, name: "Me" }]]],
+		[/GET .*\/accounts\/42\/sending_domains$/, () => [200, []]],
+		[/POST .*\/accounts\/42\/sending_domains$/, () => [200, { id: 7, domain_name: "example.com", dns_verified: false, dns_records: [
+			{ name: "mt07", type: "CNAME", value: "smtp.mailtrap.live" },
+			{ name: "rwmt1._domainkey", type: "CNAME", value: "rwmt1.dkim.smtp.mailtrap.live" },
+			{ name: "_dmarc", type: "TXT", value: "v=DMARC1; p=none" },
+		] }]],
+	]);
+	const [status] = await setup.setUpOverflowDomains(env, { id: "mailtrap", enabled: true, apiKey: "tok", dailyLimit: 150, monthlyLimit: 4000 });
+	assert.equal(status.ready, false);
+	assert.equal(status.dnsManaged, true);
+	assert.deepEqual(globalThis.__dns.map((r) => r.name), ["mt07.example.com", "rwmt1._domainkey.example.com", "_dmarc.example.com"]);
+	assert.ok(calls.includes("POST https://mailtrap.io/api/accounts/42/sending_domains"));
+});
+
+test("Maileroo needs no setup: its key belongs to a domain added in Maileroo", async () => {
+	globalThis.__domains = [{ id: "d1", hostname: "example.com", zoneId: "z1" }];
+	globalThis.__boxes = [];
+	const calls = fakeServices([]);
+	assert.deepEqual(await setup.setUpOverflowDomains(env, { id: "maileroo", enabled: true, apiKey: "k", dailyLimit: 150, monthlyLimit: 3000 }), []);
+	assert.deepEqual(calls, []);
 });

@@ -142,15 +142,23 @@ Free sending plans have a daily cap: Resend's free plan allows 100 emails a day.
 | 1 | Your domain's service (for example Resend) | 100 a day |
 | 2 | Mailjet | 200 a day, 6,000 a month |
 | 3 | Brevo | 300 a day; free emails carry a small "Sent with Brevo" note |
+| 4 | SMTP2GO | 1,000 a month, up to about 200 a day |
+| 5 | Mailtrap | 150 a day, 4,000 a month, one domain; Mailtrap reviews new accounts before they can send |
+| 6 | Mailgun | 100 a day for one domain; Mailgun may ask for a card to activate the account |
+| 7 | Maileroo | 3,000 a month |
+
+All seven together give roughly 1,200 free emails on a busy day, and about 950 a day averaged over a month (some plans cap the month, not the day).
 
 Setting it up takes two steps per service:
 
 1. **Create a free account** (the card links to each sign-up page).
-2. **Paste the API key and press Connect** (Mailjet shows an API key and a secret key; Brevo one API key). The card also links to the page where each service shows its keys.
+2. **Paste the API key and press Connect** (Mailjet shows an API key and a secret key; the others one key or token). The card also links to the page where each service shows its keys.
+
+Maileroo is the exception: its sending key belongs to one domain, so add your domain in Maileroo first (it shows the DNS records to add), then paste that domain's sending key.
 
 MailOS does the rest: it checks the key, adds every domain you send from to the service, publishes the DNS records the service asks for in your Cloudflare zone (adding the service to your SPF record without removing anything), asks the service to verify them and switches extra sending on. DNS changes can take a few minutes to an hour to be seen; MailOS checks again every 15 minutes and the card shows **Setting up** until each domain says **Ready to send**. Use **Check now** to check straight away. If a domain's DNS is not on Cloudflare, the card lists the records to add where your DNS is hosted.
 
-Every recipient counts as one email (one message to 3 people uses 3). The card shows how many each service sent today; counts reset at midnight UTC. **Limits and order** lets you change each service's daily number, switch one off or change the order. A service that reports its quota is used up is skipped for the rest of the day. If every service is full, campaign and scheduled emails wait and go out just after midnight UTC; an email you send right away fails with a message saying the daily limit is reached, so you can send it later. Replies to mail sent through Mailjet may not join the original conversation, because Mailjet sets its own message ID.
+Every recipient counts as one email (one message to 3 people uses 3). The card shows how many each service sent today (and this month, for plans with a monthly cap); counts reset at midnight UTC. **Limits and order** lets you change each service's daily and monthly numbers (0 means no limit), switch one off or change the order. A service that reports its quota is used up is skipped for the rest of the day. If every service is full, campaign and scheduled emails wait and go out just after midnight UTC; an email you send right away fails with a message saying the daily limit is reached, so you can send it later. Replies to mail sent through Mailjet and some other overflow services may not join the original conversation, because they set their own message ID. MailOS never changes your MX records, so incoming mail is not affected by any of these services.
 
 ## 10. Apps for phones and computers
 
