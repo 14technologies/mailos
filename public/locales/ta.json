@@ -563,6 +563,8 @@
 	"avatar.profile": "சுயவிவரம்",
 	"avatar.changeShort": "மாற்று",
 	"avatar.uploadShort": "பதிவேற்று",
+	"legal.privacy": "தனியுரிமைக் கொள்கை",
+	"legal.terms": "சேவை விதிமுறைகள்",
 	"oauth.title": "அணுகலை அனுமதி",
 	"oauth.heading": "{app} உங்கள் MailOS-ஐப் பயன்படுத்த அனுமதிக்கவா?",
 	"oauth.description": "{account} ஆக உள்நுழைந்துள்ளீர்கள். அது என்ன செய்யலாம் என்று தேர்ந்தெடுக்கவும்.",

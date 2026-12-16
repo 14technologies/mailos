@@ -563,6 +563,8 @@
 	"avatar.profile": "프로필",
 	"avatar.changeShort": "변경",
 	"avatar.uploadShort": "업로드",
+	"legal.privacy": "개인정보처리방침",
+	"legal.terms": "서비스 약관",
 	"oauth.title": "액세스 허용",
 	"oauth.heading": "{app}에서 MailOS를 사용하도록 허용할까요?",
 	"oauth.description": "{account}(으)로 로그인됨. 할 수 있는 일을 선택하세요.",

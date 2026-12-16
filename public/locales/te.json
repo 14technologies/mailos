@@ -561,6 +561,8 @@
 	"avatar.profile": "ప్రొఫైల్",
 	"avatar.changeShort": "మార్చండి",
 	"avatar.uploadShort": "అప్‌లోడ్ చేయండి",
+	"legal.privacy": "గోప్యతా విధానం",
+	"legal.terms": "సేవా నిబంధనలు",
 	"oauth.title": "యాక్సెస్‌ను అనుమతించండి",
 	"oauth.heading": "మీ MailOS ఉపయోగించడానికి {app}‌ను అనుమతించాలా?",
 	"oauth.description": "{account}గా సైన్ ఇన్ అయ్యారు. ఇది ఏమి చేయగలదో ఎంచుకోండి.",

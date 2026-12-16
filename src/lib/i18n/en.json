@@ -604,6 +604,8 @@
 	"avatar.profile": "Profile",
 	"avatar.changeShort": "Change",
 	"avatar.uploadShort": "Upload",
+	"legal.privacy": "Privacy policy",
+	"legal.terms": "Terms of service",
 	"oauth.title": "Allow access",
 	"oauth.heading": "Allow {app} to use your MailOS?",
 	"oauth.description": "Signed in as {account}. Choose what it may do.",

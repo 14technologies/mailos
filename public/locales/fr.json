@@ -567,6 +567,8 @@
 	"avatar.profile": "Profil",
 	"avatar.changeShort": "Modifier",
 	"avatar.uploadShort": "Importer",
+	"legal.privacy": "Politique de confidentialité",
+	"legal.terms": "Conditions d’utilisation",
 	"oauth.title": "Autoriser l’accès",
 	"oauth.heading": "Autoriser {app} à utiliser votre MailOS ?",
 	"oauth.description": "Connecté en tant que {account}. Choisissez ce qu’elle peut faire.",

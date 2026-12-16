@@ -561,6 +561,8 @@
 	"avatar.profile": "প্রোফাইল",
 	"avatar.changeShort": "পরিবর্তন",
 	"avatar.uploadShort": "আপলোড",
+	"legal.privacy": "গোপনীয়তা নীতি",
+	"legal.terms": "পরিষেবার শর্তাবলী",
 	"oauth.title": "অ্যাক্সেসের অনুমতি দিন",
 	"oauth.heading": "{app}-কে আপনার MailOS ব্যবহার করতে দেবেন?",
 	"oauth.description": "{account} হিসেবে সাইন ইন করা আছে। এটি কী করতে পারবে বেছে নিন।",

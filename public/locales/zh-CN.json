@@ -559,6 +559,8 @@
 	"avatar.profile": "个人资料",
 	"avatar.changeShort": "更换",
 	"avatar.uploadShort": "上传",
+	"legal.privacy": "隐私政策",
+	"legal.terms": "服务条款",
 	"oauth.title": "允许访问",
 	"oauth.heading": "允许 {app} 使用你的 MailOS 吗？",
 	"oauth.description": "已以 {account} 登录。选择它可以做什么。",

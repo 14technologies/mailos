@@ -561,6 +561,8 @@
 	"avatar.profile": "प्रोफाइल",
 	"avatar.changeShort": "बदला",
 	"avatar.uploadShort": "अपलोड करा",
+	"legal.privacy": "गोपनीयता धोरण",
+	"legal.terms": "सेवा अटी",
 	"oauth.title": "प्रवेशाला परवानगी द्या",
 	"oauth.heading": "{app} ला तुमचे MailOS वापरू द्यायचे?",
 	"oauth.description": "{account} म्हणून साइन इन केले आहे. ते काय करू शकते ते निवडा.",

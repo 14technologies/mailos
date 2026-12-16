@@ -563,6 +563,8 @@
 	"avatar.profile": "نمایه",
 	"avatar.changeShort": "تغییر",
 	"avatar.uploadShort": "بارگذاری",
+	"legal.privacy": "سیاست حریم خصوصی",
+	"legal.terms": "شرایط استفاده",
 	"oauth.title": "اجازهٔ دسترسی",
 	"oauth.heading": "اجازه می‌دهید {app} از MailOS شما استفاده کند؟",
 	"oauth.description": "با {account} وارد شده‌اید. انتخاب کنید چه کاری مجاز است.",

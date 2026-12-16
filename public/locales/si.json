@@ -563,6 +563,8 @@
 	"avatar.profile": "පැතිකඩ",
 	"avatar.changeShort": "වෙනස් කරන්න",
 	"avatar.uploadShort": "උඩුගත කරන්න",
+	"legal.privacy": "රහස්‍යතා ප්‍රතිපත්තිය",
+	"legal.terms": "සේවා නියම",
 	"oauth.title": "ප්‍රවේශයට ඉඩ දෙන්න",
 	"oauth.heading": "{app} හට ඔබේ MailOS භාවිත කිරීමට ඉඩ දෙනවාද?",
 	"oauth.description": "{account} ලෙස පුරනය වී ඇත. එයට කළ හැකි දේ තෝරන්න.",

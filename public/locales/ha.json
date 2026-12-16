@@ -563,6 +563,8 @@
 	"avatar.profile": "Bayanan mai amfani",
 	"avatar.changeShort": "Canza",
 	"avatar.uploadShort": "Ɗora",
+	"legal.privacy": "Manufar sirri",
+	"legal.terms": "Sharuɗɗan sabis",
 	"oauth.title": "Ba da izinin shiga",
 	"oauth.heading": "Ka bar {app} ya yi amfani da MailOS ɗinka?",
 	"oauth.description": "An shiga a matsayin {account}. Zaɓi abin da zai iya yi.",

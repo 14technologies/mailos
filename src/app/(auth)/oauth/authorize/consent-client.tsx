@@ -95,6 +95,7 @@ export function OAuthConsentClient(props: Props) {
 					<Button type="button" className="h-11 flex-1 rounded-full" disabled={!!busy || !scopes.length || (needsMailbox && !mailboxIds.length)} onClick={() => void answer("allow")}>{busy === "allow" ? t("oauth.allowing") : t("oauth.allow")}</Button>
 					<Button type="button" variant="outline" className="h-11 flex-1 rounded-full" disabled={!!busy} onClick={() => void answer("deny")}>{t("oauth.deny")}</Button>
 				</div>
+				<p className="text-center text-xs text-neutral-500"><a href="/privacy" target="_blank" rel="noreferrer" className="underline">{t("legal.privacy")}</a> · <a href="/terms" target="_blank" rel="noreferrer" className="underline">{t("legal.terms")}</a></p>
 			</div>
 		</AuthShell>
 	);

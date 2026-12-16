@@ -559,6 +559,8 @@
 	"avatar.profile": "Hồ sơ",
 	"avatar.changeShort": "Đổi",
 	"avatar.uploadShort": "Tải lên",
+	"legal.privacy": "Chính sách quyền riêng tư",
+	"legal.terms": "Điều khoản dịch vụ",
 	"oauth.title": "Cho phép truy cập",
 	"oauth.heading": "Cho phép {app} dùng MailOS của bạn?",
 	"oauth.description": "Đã đăng nhập bằng {account}. Chọn những việc ứng dụng được làm.",

@@ -559,6 +559,8 @@
 	"avatar.profile": "Profil",
 	"avatar.changeShort": "Ubah",
 	"avatar.uploadShort": "Unggah",
+	"legal.privacy": "Kebijakan privasi",
+	"legal.terms": "Ketentuan layanan",
 	"oauth.title": "Izinkan akses",
 	"oauth.heading": "Izinkan {app} memakai MailOS Anda?",
 	"oauth.description": "Masuk sebagai {account}. Pilih apa yang boleh dilakukannya.",

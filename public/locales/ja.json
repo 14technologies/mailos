@@ -559,6 +559,8 @@
 	"avatar.profile": "プロフィール",
 	"avatar.changeShort": "変更",
 	"avatar.uploadShort": "アップロード",
+	"legal.privacy": "プライバシーポリシー",
+	"legal.terms": "利用規約",
 	"oauth.title": "アクセスを許可",
 	"oauth.heading": "{app} に MailOS の利用を許可しますか？",
 	"oauth.description": "{account} でサインイン中。できることを選んでください。",

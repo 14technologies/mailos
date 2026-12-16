@@ -563,6 +563,8 @@
 	"avatar.profile": "Profil",
 	"avatar.changeShort": "Ändern",
 	"avatar.uploadShort": "Hochladen",
+	"legal.privacy": "Datenschutzerklärung",
+	"legal.terms": "Nutzungsbedingungen",
 	"oauth.title": "Zugriff erlauben",
 	"oauth.heading": "{app} Zugriff auf dein MailOS erlauben?",
 	"oauth.description": "Angemeldet als {account}. Wähle, was die App darf.",

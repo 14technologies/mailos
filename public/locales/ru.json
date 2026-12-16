@@ -571,6 +571,8 @@
 	"avatar.profile": "Профиль",
 	"avatar.changeShort": "Изменить",
 	"avatar.uploadShort": "Загрузить",
+	"legal.privacy": "Политика конфиденциальности",
+	"legal.terms": "Условия использования",
 	"oauth.title": "Разрешить доступ",
 	"oauth.heading": "Разрешить {app} пользоваться вашим MailOS?",
 	"oauth.description": "Вы вошли как {account}. Выберите, что можно делать.",

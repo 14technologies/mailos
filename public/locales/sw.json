@@ -563,6 +563,8 @@
 	"avatar.profile": "Wasifu",
 	"avatar.changeShort": "Badilisha",
 	"avatar.uploadShort": "Pakia",
+	"legal.privacy": "Sera ya faragha",
+	"legal.terms": "Masharti ya huduma",
 	"oauth.title": "Ruhusu ufikiaji",
 	"oauth.heading": "Ruhusu {app} kutumia MailOS yako?",
 	"oauth.description": "Umeingia kama {account}. Chagua kinachoruhusiwa.",

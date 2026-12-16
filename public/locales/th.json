@@ -563,6 +563,8 @@
 	"avatar.profile": "โปรไฟล์",
 	"avatar.changeShort": "เปลี่ยน",
 	"avatar.uploadShort": "อัปโหลด",
+	"legal.privacy": "นโยบายความเป็นส่วนตัว",
+	"legal.terms": "ข้อกำหนดการให้บริการ",
 	"oauth.title": "อนุญาตการเข้าถึง",
 	"oauth.heading": "อนุญาตให้ {app} ใช้ MailOS ของคุณไหม",
 	"oauth.description": "ลงชื่อเข้าใช้เป็น {account} เลือกสิ่งที่แอปทำได้",

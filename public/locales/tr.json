@@ -554,6 +554,8 @@
 	"avatar.profile": "Profil",
 	"avatar.changeShort": "Değiştir",
 	"avatar.uploadShort": "Yükle",
+	"legal.privacy": "Gizlilik politikası",
+	"legal.terms": "Hizmet şartları",
 	"oauth.title": "Erişime izin ver",
 	"oauth.heading": "{app} MailOS hesabını kullanabilsin mi?",
 	"oauth.description": "{account} olarak giriş yapıldı. Neler yapabileceğini seç.",
