@@ -1,12 +1,17 @@
 import type { SessionUser } from "./types";
 
+/** Thrown for a signed-in person without the right role; the router answers 403 (the digest of Next's `forbidden()`). */
+function forbiddenError(): Error & { digest: string } {
+	return Object.assign(new Error("Forbidden"), { digest: "NEXT_HTTP_ERROR_FALLBACK;403" });
+}
+
 export function isAdmin(user: Pick<SessionUser, "role">): boolean {
 	return user.role === "admin";
 }
 
 export function assertAdmin(user: Pick<SessionUser, "role">): void {
 	if (!isAdmin(user)) {
-		throw new Error("Forbidden");
+		throw forbiddenError();
 	}
 }
 
@@ -24,7 +29,7 @@ export function assertPrimaryAdmin(
 	user: Pick<SessionUser, "role" | "isPrimaryAdmin">,
 ): void {
 	if (!isPrimaryAdmin(user)) {
-		throw new Error("Forbidden");
+		throw forbiddenError();
 	}
 }
 

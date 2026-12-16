@@ -83,10 +83,17 @@ export default function CalendarPage() {
   const todayTime = startOfDay(now).getTime();
   const today = useMemo(() => new Date(todayTime), [todayTime]);
   const weekStart = useMemo(() => startOfWeek(visibleDate), [visibleDate]);
+  // A phone has no room for seven columns: its week view shows three days from the chosen day, so today is in view and nothing scrolls sideways.
+  const compactWeek = mobile && view === "week";
+  const weekStep = compactWeek ? 3 : 7;
   const days = useMemo(
-    () => view === "month" ? monthGridDates(visibleDate) : view === "day" ? [startOfDay(visibleDate)] : Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)),
-    [view, visibleDate, weekStart],
+    () => view === "month" ? monthGridDates(visibleDate)
+      : view === "day" ? [startOfDay(visibleDate)]
+      : compactWeek ? Array.from({ length: 3 }, (_, index) => addDays(startOfDay(visibleDate), index))
+      : Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)),
+    [view, visibleDate, weekStart, compactWeek],
   );
+  const gridScroller = useRef<HTMLDivElement | null>(null);
   const pickerDates = useMemo(() => monthGridDates(pickerMonth), [pickerMonth]);
   const previewEvent = useMemo(() => dragPreview && (draggedEvent || resizingEvent)
     ? {
@@ -128,8 +135,8 @@ export default function CalendarPage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    const visibleStart = view === "month" ? days[0] : view === "week" ? weekStart : startOfDay(visibleDate);
-    const visibleEnd = view === "month" ? addDays(days[days.length - 1], 1) : view === "week" ? addDays(weekStart, 7) : addDays(visibleDate, 1);
+    const visibleStart = days[0];
+    const visibleEnd = addDays(days[days.length - 1], 1);
     const start = new Date(Math.min(today.getTime(), visibleStart.getTime()));
     const end = new Date(Math.max(addDays(today, 90).getTime(), visibleEnd.getTime()));
     void authFetch(`/api/calendar/events?start=${start.toISOString()}&end=${end.toISOString()}`)
@@ -141,7 +148,16 @@ export default function CalendarPage() {
       .catch(() => { if (active) toast.error(t("calendar.loadFailed")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [today, visibleDate, weekStart, days, view, eventsVersion, t]);
+  }, [today, days, eventsVersion, t]);
+
+  // Open the day and week views at the working day (an hour before now when today is shown), not at midnight.
+  const showsToday = view !== "month" && days.some((day) => dateKey(day) === dateKey(today));
+  useEffect(() => {
+    const scroller = gridScroller.current;
+    if (!scroller || view === "month") return;
+    const hour = showsToday ? Math.max(0, new Date().getHours() - 1) : 8;
+    scroller.scrollTop = Math.max(0, (hour - CALENDAR_START_HOUR) * CALENDAR_HOUR_HEIGHT);
+  }, [view, showsToday, visibleDate]);
 
   useEffect(() => {
     if (!eventFromUrl) { openedEventFromUrl.current = null; return; }
@@ -446,8 +462,8 @@ export default function CalendarPage() {
           </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <button type="button" aria-label={t(view === "month" ? "calendar.previousMonth" : view === "week" ? "calendar.previousView.week" : "calendar.previousView.day")} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, -1) : addDays(visibleDate, view === "week" ? -7 : -1))} className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-white"><ChevronLeft className="h-6 w-6" /></button>
-            <button type="button" aria-label={t(view === "month" ? "calendar.nextMonth" : view === "week" ? "calendar.nextView.week" : "calendar.nextView.day")} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, 1) : addDays(visibleDate, view === "week" ? 7 : 1))} className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-white"><ChevronRight className="h-6 w-6" /></button>
+            <button type="button" aria-label={t(view === "month" ? "calendar.previousMonth" : view === "week" ? "calendar.previousView.week" : "calendar.previousView.day")} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, -1) : addDays(visibleDate, view === "week" ? -weekStep : -1))} className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-white"><ChevronLeft className="h-6 w-6" /></button>
+            <button type="button" aria-label={t(view === "month" ? "calendar.nextMonth" : view === "week" ? "calendar.nextView.week" : "calendar.nextView.day")} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, 1) : addDays(visibleDate, view === "week" ? weekStep : 1))} className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-white"><ChevronRight className="h-6 w-6" /></button>
             <button type="button" onClick={() => setVisibleDate(new Date())} className="h-10 rounded-full max-md:hidden bg-white px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50">{t("calendar.today")}</button>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
@@ -477,7 +493,7 @@ export default function CalendarPage() {
       <UpcomingSidebar events={events} onSelect={editEvent} />
 
       <section aria-busy={loading} className="min-h-0 min-w-0 flex-1 rounded-t-3xl bg-white flex flex-col overflow-hidden">
-        <div className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain">
+        <div ref={gridScroller} className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain">
           {view === "month" ? (
             <div className="flex min-h-full flex-col">
               <div className="grid grid-cols-7 border-b border-neutral-200 bg-white">
@@ -502,13 +518,13 @@ export default function CalendarPage() {
                 })}
               </div>
             </div>
-          ) : <div className={clsx("w-full", view === "week" ? "min-w-190" : "min-w-90")}>
-            <div className="sticky top-0 z-30 grid h-14 border-b border-neutral-200 bg-white" style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))` }}>
+          ) : <div className={clsx("w-full", view === "week" && !compactWeek ? "min-w-190" : "min-w-0")}>
+            <div className="sticky top-0 z-30 grid h-16 border-b border-neutral-200 bg-white" style={{ gridTemplateColumns: `64px repeat(${days.length}, minmax(0, 1fr))` }}>
               <div />
               {days.map((day) => (
-                <div key={dateKey(day)} className={`border-l border-neutral-100 px-3 py-2 text-xs ${dateKey(day) === dateKey(today) ? "text-blue-700" : "text-neutral-700"}`}>
+                <div key={dateKey(day)} className={`border-l border-neutral-100 px-3 py-1.5 text-xs ${dateKey(day) === dateKey(today) ? "text-blue-700" : "text-neutral-700"}`}>
                   {formatUserDate(day, { weekday: "short" })}
-                  <span className="text-2xl block font-medium">
+                  <span className={clsx("mt-0.5 flex h-8 w-8 items-center justify-center rounded-full text-2xl font-medium", dateKey(day) === dateKey(today) && "-ml-1.5 bg-blue-600 text-xl text-white")}>
                     {formatUserDate(day, { day: "numeric" })}
                   </span>
                 </div>
