@@ -8,7 +8,7 @@ import type {
 	AuthSessionResponse,
 } from "./client-types";
 
-const SESSION_STORAGE_KEY = "mailflare-session-token";
+const SESSION_STORAGE_KEY = "mailos-session-token";
 export const AUTH_SESSION_CHANGED_EVENT = "mailos:auth-session-changed";
 
 function dispatchAuthSessionChanged(authenticated: boolean): void {

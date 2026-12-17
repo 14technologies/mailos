@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-const STORAGE_KEY = "mailflare-latest-messages-first";
+const STORAGE_KEY = "mailos-latest-messages-first";
 const CHANGE_EVENT = "mailos:latest-messages-first-changed";
 
 function readStored(): boolean {

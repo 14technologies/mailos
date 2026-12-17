@@ -68,3 +68,34 @@ test("only known MCP scopes are read from a scope request", () => {
 	assert.deepEqual(oauth.parseScopeParam("mcp:read mcp:send admin:all mcp:read"), ["mcp:read", "mcp:send"]);
 	assert.deepEqual(oauth.parseScopeParam(null), []);
 });
+
+test("a client metadata document is read, including through an https redirect", async () => {
+	const id = "https://claude.ai/oauth/mcp-oauth-client-metadata";
+	const doc = { client_id: id, client_name: "Claude", redirect_uris: ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"] };
+	const real = globalThis.fetch;
+	try {
+		globalThis.fetch = async (url) => String(url) === id
+			? new Response(null, { status: 301, headers: { Location: "https://claude.com/oauth/mcp-oauth-client-metadata" } })
+			: new Response(JSON.stringify(doc), { status: 200 });
+		const client = await oauth.resolveClient(id);
+		assert.equal(client.name, "Claude");
+		assert.equal(client.redirectUris.length, 2);
+		const other = "https://app.example.net/oauth/client.json";
+		globalThis.fetch = async () => new Response(JSON.stringify({ ...doc, client_id: "https://evil.example/x" }), { status: 200 });
+		assert.equal(await oauth.resolveClient(other), null);
+		globalThis.fetch = async () => new Response(null, { status: 302, headers: { Location: "http://app.example.net/insecure" } });
+		assert.equal(await oauth.resolveClient(other), null);
+	} finally { globalThis.fetch = real; }
+});
+
+test("a well-known app is still recognised when its document cannot be read, with fixed return addresses", async () => {
+	const id = "https://claude.ai/oauth/mcp-oauth-client-metadata";
+	const real = globalThis.fetch;
+	try {
+		globalThis.fetch = async () => new Response("blocked", { status: 403 });
+		const client = await oauth.resolveClient(id);
+		assert.equal(client.name, "Claude");
+		assert.deepEqual(client.redirectUris, ["https://claude.ai/api/mcp/auth_callback"]);
+		assert.equal(await oauth.resolveClient("https://evil.example/oauth/client"), null);
+	} finally { globalThis.fetch = real; }
+});

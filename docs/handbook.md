@@ -2,7 +2,7 @@
 
 A step-by-step guide for businesses running MailOS on their own Cloudflare account. By the end, your team signs in at **`https://mail.yourcompany.com`**, sends and receives mail at **`name@yourcompany.com`**, and has the app on their phones.
 
-Time needed: about 30 minutes. You need a Cloudflare account that manages your domain's DNS.
+Time needed: about 20 to 30 minutes. You need a domain, a free Cloudflare account that manages its DNS, and a free Resend account for sending. Don't have a domain? Buy one in Cloudflare. Bought it elsewhere? Add it to Cloudflare, then paste the two nameserver addresses Cloudflare shows into the place you bought it; your website and existing email keep working.
 
 ---
 
@@ -132,6 +132,14 @@ Every campaign email appears in **Sent** like any other mail, and replies arrive
 - Keep the gap at 2–5 minutes or more, and send during working hours.
 - Make sure your domain's SPF, DKIM and DMARC show green under **Admin → Domains**.
 - Leave **Track opens** off unless you need it: the tracking image can lower delivery.
+
+### Why sending stops at 100 a day, and how to raise it
+
+Receiving has no limit; only sending does. Out of the box MailOS sends through your domain's own service (Resend's free plan: 100 a day), so campaigns stop there too. Each campaign also has its own **Emails per day** (up to 2,000), but the sending service's limit is reached first.
+
+- **Up to about 1,200 a day, free:** connect the extra services below.
+- **More than that:** use a paid sending plan (Resend Pro, Amazon SES, or Cloudflare Email Sending on Workers Paid), then raise the **Emails a day** number on line 1 under **Admin → Domains → Extra free sending → Limits and order**. It is preset to 100, so MailOS stops at 100 until you change it.
+- When every service is full, campaign and scheduled emails wait and go out just after midnight UTC.
 
 ### More free emails a day (overflow sending)
 

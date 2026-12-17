@@ -1,5 +1,7 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
+	// These resource names are the live production ones. Cloudflare cannot rename a Worker, queue or bucket, so
+	// they keep the pre-rename "mailflare" names; new installs use "mailos" (see wrangler.jsonc.example).
 	"name": "mailflare",
 	"main": "./worker.ts",
 	"compatibility_date": "2026-05-20",

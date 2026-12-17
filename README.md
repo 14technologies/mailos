@@ -31,7 +31,7 @@ MailOS is free to install and use. No trial, no card, no per-user fee.
 | Spam filter, rules, search | Included |
 | Your data | Stays on your own Cloudflare account |
 
-Sending and receiving cost nothing too: Cloudflare Email Routing receives mail free, and Resend's free tier sends 3,000 emails a month.
+Sending and receiving cost nothing too: Cloudflare Email Routing receives mail free with no daily limit, and Resend's free tier sends up to 100 emails a day (3,000 a month). See [Sending limits](#sending-limits) to send more.
 
 ## Apps
 
@@ -49,9 +49,23 @@ MailOS has free apps for **Windows, Mac, Linux, Android and iPhone**. Each one o
 
 The desktop apps stay near the clock when you close the window, so new mail still arrives as a notification, and show your unread count. They are not code-signed yet: on Windows choose **More info → Run anyway**, on a Mac right-click → **Open** the first time. Source: [`desktop/`](desktop/README.md), [`ios/`](ios/README.md), [`android/`](android/README.md).
 
+## Sending limits
+
+Receiving mail has no limit. Sending is limited by the service that sends your mail, not by MailOS. A recipient counts as one email, so one message to 3 people uses 3.
+
+| Setup | Emails you can send |
+|---|---|
+| Resend free plan (the default) | 100 a day, 3,000 a month |
+| Plus the free extra services (Mailjet, Brevo, SMTP2GO, Mailtrap, Mailgun, Maileroo) | up to about 1,200 a day, about 950 a day averaged over a month |
+| A paid sending plan (Resend Pro, Amazon SES, Cloudflare Email Sending) | whatever the plan allows |
+
+**Campaigns share this total with everyday mail.** When every service is full, campaign and scheduled emails wait and continue just after midnight UTC; an email you send right away fails with a message that the limit is reached. A single campaign sends at most 2,000 a day.
+
+**To raise the limit:** add free keys under **Admin → Domains → Extra free sending**, or move to a paid sending plan and raise the **Emails a day** number for your domain's own service under **Limits and order** (it is preset to 100). Details in the [handbook](docs/handbook.md#more-free-emails-a-day-overflow-sending).
+
 ## Install free
 
-You need a domain (for example `yourcompany.com`) on a free Cloudflare account.
+You need a **domain** (for example `yourcompany.com`) and a **free Cloudflare account**. Don't have a domain? Buy one in Cloudflare. Bought it elsewhere? Add it to Cloudflare, then paste the two nameserver addresses Cloudflare shows into the place you bought it; your website and existing email keep working. You also need a free [Resend](https://resend.com) account for sending. Most people finish in about 20 minutes; new DNS settings can take up to an hour to work everywhere.
 
 1. **Deploy.** Click **Deploy to Cloudflare** above. Keep the Worker name `mailos` (an internal name; changing it breaks mail routing).
 2. **Connect Cloudflare.** Open the app. The setup screen links to Cloudflare with MailOS’s permissions already filled in; create the token there and paste it back. MailOS checks it and saves it, so there is no server setting to edit.
@@ -116,7 +130,15 @@ The optional [MailOS bridge](bridge/) adds POP3 and SMTP so desktop and phone ma
 
 ## Optional upgrade
 
-Most small teams never need one. If you grow past 10 mailboxes, **MailOS Pro** and **MailOS Team** add more mailboxes and logins, extra domains, more Drive space, the AI assistant, your own branding and priority help. A licence key unlocks them in **Admin → Upgrade**; nothing is reinstalled. Details at [14technologies.com/products/mailos](https://14technologies.com/products/mailos/).
+Most small teams never need one. If you grow past 10 mailboxes, **MailOS Pro** and **MailOS Team** add more mailboxes and logins, extra domains, more Drive space, the AI assistant, your own branding and priority help. A licence key unlocks them in **Admin → Licenses**; nothing is reinstalled.
+
+| Plan | Price |
+|---|---|
+| Pro, yearly | Rs 10,999 a year: [buy](https://14technologies.com/checkout/?product=mailos-pro&plan=yearly) |
+| Pro, lifetime | Rs 79,999 once: [buy](https://14technologies.com/checkout/?product=mailos-pro&plan=lifetime) |
+| Team, yearly | Rs 26,999 a year: [buy](https://14technologies.com/checkout/?product=mailos-team&plan=yearly) |
+
+**After you buy:** the licence key arrives by email once payment is confirmed (also under **My Account** on 14technologies.com). Open your MailOS address, sign in as admin, go to **Admin → Licenses**, choose the plan, paste the key and press **Activate**. Details at [14technologies.com/products/mailos](https://14technologies.com/products/mailos/).
 
 ## Support
 

@@ -1,9 +1,17 @@
-const SIDEBAR_MINIMAL_STORAGE_KEY = "mailflare-sidebar-minimal";
+const SIDEBAR_MINIMAL_STORAGE_KEY = "mailos-sidebar-minimal";
 
 export const sidebarBootstrapScript = `(() => {
 	try {
-		const minimalKey = "mailflare-sidebar-minimal";
-		const widthKey = "mailflare-column-width:sidebar";
+		// Settings and the sign-in token saved before the rename (mailflare-*) move to mailos-* once.
+		for (const old of Object.keys(localStorage).filter((key) => key.startsWith("mailflare-"))) {
+			const next = "mailos-" + old.slice("mailflare-".length);
+			if (localStorage.getItem(next) === null) localStorage.setItem(next, localStorage.getItem(old));
+			localStorage.removeItem(old);
+		}
+	} catch {}
+	try {
+		const minimalKey = "mailos-sidebar-minimal";
+		const widthKey = "mailos-column-width:sidebar";
 		let minimal = localStorage.getItem(minimalKey);
 		let width = localStorage.getItem(widthKey);
 		if (minimal === null) {

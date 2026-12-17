@@ -10,6 +10,10 @@
  * `sharedSecret.hkdfDerivedSymmetricKey(using: SHA256, salt:, sharedInfo:, outputByteCount: 32)`).
  */
 
+/**
+ * Protocol constant shared with the iPhone app's notification extension, so it keeps its original value:
+ * changing it would stop installed apps from decrypting previews. It is not a product name.
+ */
 export const PUSH_HKDF_INFO = "mailflare-push-v1";
 
 export type EncryptedPreview = {

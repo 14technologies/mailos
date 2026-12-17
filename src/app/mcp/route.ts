@@ -4,14 +4,39 @@ import { createMailOSMcpHandler } from "@/lib/mcp/server";
 import { allowAgentRequest } from "@/lib/agent/rate-limit";
 import { oauthIssuer } from "@/lib/mcp/oauth";
 
+/**
+ * Browser-based MCP clients (the MCP Inspector, web chat apps) call this endpoint from another origin, so it
+ * answers CORS preflights and exposes the headers they need. This is safe because only a Bearer key
+ * authenticates /mcp: cookies never do, so a page on another origin cannot ride on a signed-in session.
+ */
+const CORS_HEADERS: Record<string, string> = {
+	"Access-Control-Allow-Origin": "*",
+	"Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+	"Access-Control-Allow-Headers": "Content-Type, Authorization, Accept, MCP-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
+	"Access-Control-Expose-Headers": "WWW-Authenticate, Mcp-Session-Id, MCP-Protocol-Version",
+	"Access-Control-Max-Age": "86400",
+};
+
+function withCors(response: Response): Response {
+	const headers = new Headers(response.headers);
+	for (const [name, value] of Object.entries(CORS_HEADERS)) headers.set(name, value);
+	return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+export function OPTIONS() {
+	return new Response(null, { status: 204, headers: CORS_HEADERS });
+}
+
 async function handle(request: Request) {
+	return withCors(await handleMcp(request));
+}
+
+async function handleMcp(request: Request) {
 	const url = new URL(request.url);
-	const origin = request.headers.get("Origin");
-	if (origin && origin !== url.origin) return new Response("Invalid origin", { status: 403 });
 	const env = getEnv();
 	const appUrl = env.APP_URL ? new URL(env.APP_URL) : null;
 	const forwardedHost = (request.headers.get("x-forwarded-host")?.split(",")[0] ?? request.headers.get("Host") ?? "").trim();
-	if (appUrl && forwardedHost !== appUrl.host && url.host !== appUrl.host) return new Response("Invalid host", { status: 403 });
+	if (appUrl && forwardedHost !== appUrl.host && url.host !== appUrl.host) return new Response(`Invalid host. Connect to ${appUrl.origin}/mcp.`, { status: 403 });
 	const effectiveOrigin = appUrl && forwardedHost === appUrl.host ? appUrl.origin : url.origin;
 	const principal = await authenticateMcpRequest(env, request);
 	// AI apps that connect by URL read this header to find the MailOS sign-in (RFC 9728).

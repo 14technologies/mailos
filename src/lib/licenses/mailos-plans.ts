@@ -45,9 +45,9 @@ export const MAILOS_PLANS = {
 
 export type MailosPlan = keyof typeof MAILOS_PLANS;
 
-/** The MailOS page on 14technologies.com; Pro and Team are priced together under #pricing. */
+/** The MailOS page on 14technologies.com; Pro and Team are priced together under "Optional upgrades". */
 export function checkoutUrlFor(_plan: MailosPlan): string {
-	return `${FOURTEEN_STORE_URL}/products/mailos/#pricing`;
+	return `${FOURTEEN_STORE_URL}/products/mailos/`;
 }
 
 export function planForProduct(product: unknown): MailosPlan | null {

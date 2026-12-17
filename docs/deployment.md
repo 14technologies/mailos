@@ -161,7 +161,7 @@ MailOS exports its D1 records as JSON and stores the backup files in the configu
 
 Deploy the complete Worker with `npm run deploy` whenever the cron trigger is added or changed.
 
-After upgrading an existing installation and confirming the cron trigger is active, the old Workflow can be removed with `npx wrangler workflows delete mailflare-database-backup`. Deleting it also removes its historical Workflow instances; backup files in storage and rows in MailOS's backup history are unaffected.
+After upgrading an existing installation and confirming the cron trigger is active, the old Workflow (created under the product's former name, Mailflare) can be removed with `npx wrangler workflows delete mailflare-database-backup`. Deleting it also removes its historical Workflow instances; backup files in storage and rows in MailOS's backup history are unaffected.
 
 ## Email assistant and MCP
 
@@ -214,3 +214,12 @@ When adding a schema change, create a new uniquely named SQL file in `drizzle/mi
 ## Branding license
 
 Activate a purchased Pro or Team key from **Admin → Licenses**. MailOS checks the key with the 14 Technologies store (`https://14technologies.com/wp-json/fourteen/v1/license/…`) and stores only a one-way hash and the activation state. Replies are Ed25519-signed; the store's public key is built into MailOS (`FOURTEEN_STORE_PUBLIC_KEY` in `src/lib/licenses/mailos-plans.ts`), so no variables are needed. A self-run store can override it with `FOURTEEN_LICENSE_PUBLIC_KEY` and `FOURTEEN_LICENSE_SERVER`. Apply all D1 migrations before activating a license.
+
+## Installations from before the rename (Mailflare)
+
+The product used to be called Mailflare, and `wrangler.jsonc` named the Worker, database, storage bucket and queues `mailflare`, `mailflare-raw`, `mailflare-inbound`, `mailflare-outbound` and `mailflare-agent`. New installations use `mailos`, `mailos-raw`, `mailos-inbound`, `mailos-outbound` and `mailos-agent`, as in `wrangler.jsonc.example`. The `wrangler.jsonc` in this repository is the live 14 Technologies deployment, which keeps the old names.
+
+Settings, saved drafts, the language cookie, backups and the migration ledger written under the old names keep working: they are read and converted automatically. Cloudflare resources are different: **Cloudflare cannot rename a Worker, queue or bucket**, and a Worker deployed under a new name is a new Worker. If your installation still runs on the old names, either:
+
+- keep them: set the old names back in your own `wrangler.jsonc` (the Worker `name`, `CF_EMAIL_WORKER_NAME`, the `WORKER_SELF_REFERENCE` service, the D1 `database_name`, the bucket and the queues). Nothing else changes; or
+- move to the new names: create the `mailos-*` queues and bucket, copy the stored mail from the old bucket, deploy the Worker as `mailos`, set its secrets again, point the custom domain, Email Routing rules and any Worker that calls it through a service binding at `mailos`, and keep the old Worker until the new one is confirmed. Do this at a quiet time; queued mail in the old queues is not carried over.

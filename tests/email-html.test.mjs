@@ -138,14 +138,21 @@ test("editor preview blocks resources, preserves them for send and is stable on 
 	assert.doesNotMatch(template.content.querySelector("p").getAttribute("style"), /remote\.example/);
 	const outgoing = prepareEmailHtml(preview, { forOutgoing: true }).html;
 	for (const path of ["image", "large", "bg"]) assert.ok(outgoing.includes(`https://remote.example/${path}`));
-	assert.doesNotMatch(outgoing, /data-mailflare-(?:src|style)/);
+	assert.doesNotMatch(outgoing, /data-mailos-(?:src|style)/);
 	assert.equal(sanitizeEditorHtml(outgoing), preview);
 });
 
+test("drafts saved before the rename keep their markers (data-mailflare-* is read as data-mailos-*)", () => {
+	const result = sanitizeEditorHtml('<div data-mailflare-signature="1">signature</div><div class="mailflare-quote" data-mailflare-quote="1">quoted</div>');
+	assert.match(result, /data-mailos-signature="1"/);
+	assert.match(result, /data-mailos-quote="1"/);
+	assert.doesNotMatch(result, /mailflare/);
+});
+
 test("editor preview never includes stylesheets or loses signature markers", () => {
-	const result = sanitizeEditorHtml('<style>body{display:none}</style><div data-mailflare-signature="1">signature</div>');
+	const result = sanitizeEditorHtml('<style>body{display:none}</style><div data-mailos-signature="1">signature</div>');
 	assert.doesNotMatch(result, /<style/);
-	assert.match(result, /data-mailflare-signature="1"/);
+	assert.match(result, /data-mailos-signature="1"/);
 });
 
 test("ordinary outgoing fragments do not acquire wrappers on each edit", () => {
@@ -187,7 +194,7 @@ test("styled signatures are deterministic and editor copies are inert but export
 	assert.equal(prepareEmailHtml(source, { forOutgoing: true }).html, outgoing);
 	const preview = sanitizeEditorHtml(outgoing);
 	assert.doesNotMatch(preview, /<style/);
-	assert.match(preview, /data-mailflare-sheet/);
+	assert.match(preview, /data-mailos-sheet/);
 	assert.match(prepareEmailHtml(preview, { forOutgoing: true }).html, /\.signature\{color:red;background:url\(https:\/\/remote.example\/bg\)/);
 	assert.equal(sanitizeEditorHtml(prepareEmailHtml(preview, { forOutgoing: true }).html), preview);
 });

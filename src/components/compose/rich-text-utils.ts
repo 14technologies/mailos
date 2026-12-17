@@ -6,9 +6,11 @@
 
 import { sanitizeEmailHtml } from "@/app/(dashboard)/inbox/[messageId]/email-html-sanitizer";
 
-export const QUOTE_ATTRIBUTE = "data-mailflare-quote";
-const QUOTE_OPEN = `<div class="mailflare-quote" ${QUOTE_ATTRIBUTE}="1">`;
-const SIGNATURE_ATTRIBUTE = "data-mailflare-signature";
+export const QUOTE_ATTRIBUTE = "data-mailos-quote";
+const QUOTE_OPEN = `<div class="mailos-quote" ${QUOTE_ATTRIBUTE}="1">`;
+/** The wrapper written before the rename: drafts and sent mail that have it still fold. */
+const LEGACY_QUOTE_OPEN = '<div class="mailflare-quote" data-mailflare-quote="1">';
+const SIGNATURE_ATTRIBUTE = "data-mailos-signature";
 
 export function escapeHtml(value: string): string {
 	return value
@@ -33,9 +35,12 @@ export function wrapQuotedHtml(inner: string): string {
 /** Split a stored HTML body into the editable part and the folded quote, if any. */
 export function splitQuotedHtml(html: string | null | undefined): { body: string; quoted: string | null } {
 	const value = html ?? "";
-	const index = value.indexOf(QUOTE_OPEN);
+	const current = value.indexOf(QUOTE_OPEN);
+	const legacy = value.indexOf(LEGACY_QUOTE_OPEN);
+	const useLegacy = legacy >= 0 && (current < 0 || legacy < current);
+	const index = useLegacy ? legacy : current;
 	if (index < 0) return { body: value, quoted: null };
-	const inner = value.slice(index + QUOTE_OPEN.length).replace(/<\/div>\s*$/, "");
+	const inner = value.slice(index + (useLegacy ? LEGACY_QUOTE_OPEN : QUOTE_OPEN).length).replace(/<\/div>\s*$/, "");
 	return { body: value.slice(0, index), quoted: inner };
 }
 

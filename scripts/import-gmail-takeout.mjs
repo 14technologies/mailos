@@ -16,7 +16,7 @@
  * interrupted run can simply be started again.
  *
  * Sign-in: set MAILOS_TOKEN to a session token (DevTools → Application → Local Storage →
- * mailflare-session-token), or pass --email and enter the password (and a 2FA code) when asked.
+ * mailos-session-token), or pass --email and enter the password (and a 2FA code) when asked.
  * MAILOS_PASSWORD skips the prompt.
  *
  * Options:

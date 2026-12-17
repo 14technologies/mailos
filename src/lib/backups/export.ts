@@ -31,6 +31,7 @@ const matchesPattern = (name: string, pattern: string) => name.startsWith(patter
 export const INTERNAL_TABLES = [
 	"d1_migrations",
 	// The migration ledger of PostgreSQL and MySQL databases.
+	"mailos_migrations",
 	"mailflare_migrations",
 	// JMAP state counters, also derived: the jmap_messages_* triggers on
 	// `messages` insert and bump a row per mailbox as messages are restored.
@@ -106,7 +107,7 @@ export async function exportDatabaseRecords(db: D1Database, excludedGroups: Back
 		// Backups hold SQLite-style values whichever database wrote them, so they restore anywhere.
 		tables[table] = dialect === "sqlite" ? result.results : result.results.map(toPortableRecord);
 	}
-	const document: DatabaseBackupDocument = { format: "mailflare-database-backup", version: 2, createdAt: new Date().toISOString(), includedTables, tables };
+	const document: DatabaseBackupDocument = { format: "mailos-database-backup", version: 2, createdAt: new Date().toISOString(), includedTables, tables };
 	return new TextEncoder().encode(JSON.stringify(document));
 }
 
@@ -175,7 +176,7 @@ function parseDatabaseBackup(content: ArrayBuffer): DatabaseBackupDocument {
 function isDatabaseBackupDocument(value: unknown): value is DatabaseBackupDocument {
 	if (!value || typeof value !== "object") return false;
 	const document = value as Partial<DatabaseBackupDocument>;
-	if (document.format !== "mailflare-database-backup" || typeof document.version !== "number" || ![1, 2].includes(document.version) || !document.tables) return false;
+	if ((document.format !== "mailos-database-backup" && document.format !== "mailflare-database-backup") || typeof document.version !== "number" || ![1, 2].includes(document.version) || !document.tables) return false;
 	if (document.includedTables) {
 		if (!Array.isArray(document.includedTables) || !document.includedTables.length || new Set(document.includedTables).size !== document.includedTables.length) return false;
 		if (!document.includedTables.every((table) => BACKUP_TABLES.includes(table) && Array.isArray(document.tables?.[table]))) return false;
