@@ -148,11 +148,25 @@ export async function resolveClient(clientId: string): Promise<OAuthClient | nul
 			return null;
 		}
 	}
-	if (/^https:\/\/[^/]+\/.+/.test(clientId)) return fetchClientMetadataDocument(clientId);
+	if (/^https:\/\/[^/]+\/.+/.test(clientId)) {
+		const fetched = await fetchClientMetadataDocument(clientId);
+		if (fetched) return fetched;
+		const known = KNOWN_CLIENTS[clientId];
+		return known ? { clientId, name: known.name, redirectUris: known.redirectUris, clientUri: known.clientUri } : null;
+	}
 	return null;
 }
 
 const METADATA_MAX_REDIRECTS = 3;
+
+/**
+ * Well-known AI apps whose metadata document address is fixed and published. If MailOS cannot read the
+ * document (a Worker's request to another Cloudflare site can be blocked or slow), the app is still
+ * recognised, but only ever with these return addresses, so nothing a network failure returns can widen them.
+ */
+const KNOWN_CLIENTS: Record<string, { name: string; redirectUris: string[]; clientUri: string }> = {
+	"https://claude.ai/oauth/mcp-oauth-client-metadata": { name: "Claude", redirectUris: ["https://claude.ai/api/mcp/auth_callback"], clientUri: "https://claude.ai" },
+};
 
 /**
  * Fetches a client metadata document. AI apps such as Claude publish theirs at an https address that can
@@ -167,7 +181,7 @@ async function fetchClientMetadataDocument(clientId: string): Promise<OAuthClien
 		if (url.protocol !== "https:" || url.username || url.password || url.hash) return refuse("address not allowed");
 		let response: Response | null = null;
 		for (let hop = 0; hop <= METADATA_MAX_REDIRECTS; hop++) {
-			response = await fetch(url.toString(), { headers: { Accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(5000) });
+			response = await fetch(url.toString(), { headers: { Accept: "application/json", "User-Agent": "MailOS-OAuth/1.0 (client metadata)" }, redirect: "manual", signal: AbortSignal.timeout(5000) });
 			if (response.status < 300 || response.status >= 400) break;
 			const location = response.headers.get("Location");
 			if (!location) return refuse("redirect without a location");

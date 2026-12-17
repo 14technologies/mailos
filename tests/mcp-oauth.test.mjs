@@ -86,3 +86,15 @@ test("a client metadata document is read, including through an https redirect", 
 		assert.equal(await oauth.resolveClient(id), null);
 	} finally { globalThis.fetch = real; }
 });
+
+test("a well-known app is still recognised when its document cannot be read, with fixed return addresses", async () => {
+	const id = "https://claude.ai/oauth/mcp-oauth-client-metadata";
+	const real = globalThis.fetch;
+	try {
+		globalThis.fetch = async () => new Response("blocked", { status: 403 });
+		const client = await oauth.resolveClient(id);
+		assert.equal(client.name, "Claude");
+		assert.deepEqual(client.redirectUris, ["https://claude.ai/api/mcp/auth_callback"]);
+		assert.equal(await oauth.resolveClient("https://evil.example/oauth/client"), null);
+	} finally { globalThis.fetch = real; }
+});
