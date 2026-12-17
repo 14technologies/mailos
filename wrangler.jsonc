@@ -1,13 +1,15 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "mailos",
+	// These resource names are the live production ones. Cloudflare cannot rename a Worker, queue or bucket, so
+	// they keep the pre-rename "mailflare" names; new installs use "mailos" (see wrangler.jsonc.example).
+	"name": "mailflare",
 	"main": "./worker.ts",
 	"compatibility_date": "2026-05-20",
 	// Run the Worker close to the D1 database: pages make several queries each.
 	"placement": { "mode": "smart" },
 	"keep_vars": true,
 	"vars": {
-		"CF_EMAIL_WORKER_NAME": "mailos",
+		"CF_EMAIL_WORKER_NAME": "mailflare",
 	},
 	"compatibility_flags": [
 		"nodejs_compat",
@@ -23,7 +25,7 @@
 	"services": [
 		{
 			"binding": "WORKER_SELF_REFERENCE",
-			"service": "mailos",
+			"service": "mailflare",
 		},
 	],
 	"durable_objects": {
@@ -80,7 +82,7 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "mailos",
+			"database_name": "mailflare",
 			"database_id": "3c5501bc-ed5f-4065-87e6-30688af0979b",
 			"migrations_dir": "drizzle/migrations",
 		},
@@ -88,39 +90,39 @@
 	"r2_buckets": [
 		{
 			"binding": "BUCKET",
-			"bucket_name": "mailos-raw",
+			"bucket_name": "mailflare-raw",
 		},
 	],
 	"queues": {
 		"producers": [
 			{
 				"binding": "INBOUND_QUEUE",
-				"queue": "mailos-inbound",
+				"queue": "mailflare-inbound",
 			},
 			{
 				"binding": "OUTBOUND_QUEUE",
-				"queue": "mailos-outbound",
+				"queue": "mailflare-outbound",
 			},
 			{
 				"binding": "AGENT_QUEUE",
-				"queue": "mailos-agent",
+				"queue": "mailflare-agent",
 			},
 		],
 		"consumers": [
 			{
-			"queue": "mailos-inbound",
+			"queue": "mailflare-inbound",
 				"max_batch_size": 5,
 				"max_retries": 3,
 			},
 			{
-			"queue": "mailos-outbound",
+			"queue": "mailflare-outbound",
 				"max_batch_size": 5,
 				// Sends wait out the undo window already; do not also wait for a batch to fill.
 				"max_batch_timeout": 1,
 				"max_retries": 3,
 			},
 			{
-			"queue": "mailos-agent",
+			"queue": "mailflare-agent",
 				"max_batch_size": 1,
 				"max_retries": 3,
 			},
