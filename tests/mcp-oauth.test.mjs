@@ -80,10 +80,11 @@ test("a client metadata document is read, including through an https redirect", 
 		const client = await oauth.resolveClient(id);
 		assert.equal(client.name, "Claude");
 		assert.equal(client.redirectUris.length, 2);
+		const other = "https://app.example.net/oauth/client.json";
 		globalThis.fetch = async () => new Response(JSON.stringify({ ...doc, client_id: "https://evil.example/x" }), { status: 200 });
-		assert.equal(await oauth.resolveClient(id), null);
-		globalThis.fetch = async () => new Response(null, { status: 302, headers: { Location: "http://claude.ai/insecure" } });
-		assert.equal(await oauth.resolveClient(id), null);
+		assert.equal(await oauth.resolveClient(other), null);
+		globalThis.fetch = async () => new Response(null, { status: 302, headers: { Location: "http://app.example.net/insecure" } });
+		assert.equal(await oauth.resolveClient(other), null);
 	} finally { globalThis.fetch = real; }
 });
 
