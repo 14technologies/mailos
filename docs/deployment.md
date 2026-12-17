@@ -217,7 +217,7 @@ Activate a purchased Pro or Team key from **Admin → Licenses**. MailOS checks 
 
 ## Installations from before the rename (Mailflare)
 
-The product used to be called Mailflare, and `wrangler.jsonc` named the Worker, database, storage bucket and queues `mailflare`, `mailflare-raw`, `mailflare-inbound`, `mailflare-outbound` and `mailflare-agent`. They are now `mailos`, `mailos-raw`, `mailos-inbound`, `mailos-outbound` and `mailos-agent`, as in `wrangler.jsonc.example`.
+The product used to be called Mailflare, and `wrangler.jsonc` named the Worker, database, storage bucket and queues `mailflare`, `mailflare-raw`, `mailflare-inbound`, `mailflare-outbound` and `mailflare-agent`. New installations use `mailos`, `mailos-raw`, `mailos-inbound`, `mailos-outbound` and `mailos-agent`, as in `wrangler.jsonc.example`. The `wrangler.jsonc` in this repository is the live 14 Technologies deployment, which keeps the old names.
 
 Settings, saved drafts, the language cookie, backups and the migration ledger written under the old names keep working: they are read and converted automatically. Cloudflare resources are different: **Cloudflare cannot rename a Worker, queue or bucket**, and a Worker deployed under a new name is a new Worker. If your installation still runs on the old names, either:
 
