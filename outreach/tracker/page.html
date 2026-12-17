@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>14 Technologies: Outreach leads</title>
+<meta name="claude:search" content="A live table of sales leads for 14 Technologies outreach, with company, contact, source, offer and status. Filter by status or search by name. Also called a lead tracker or CRM list.">
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0f1a1d;color:#e8f1f0}
+header{padding:20px 16px;border-bottom:3px solid #0ea597}h1{margin:0;font-size:20px}h1 span{color:#0ea597}
+.sub{color:#9bb3b0;font-size:13px;margin-top:4px}
+.bar{display:flex;gap:8px;padding:12px 16px;flex-wrap:wrap}
+input,select{background:#16272b;color:#e8f1f0;border:1px solid #2a4348;border-radius:8px;padding:8px 10px;font-size:14px}
+.stats{display:flex;gap:10px;padding:0 16px 8px;flex-wrap:wrap}.st{background:#16272b;border-radius:10px;padding:8px 14px}.st b{display:block;font-size:20px;color:#8fe3d8}
+.wrap{overflow-x:auto;padding:0 16px 24px}table{border-collapse:collapse;width:100%;min-width:900px;font-size:13px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #223a3f;vertical-align:top}th{color:#9bb3b0}
+a{color:#5fd6c9}.tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;background:#223a3f}
+.hot{background:#0ea597;color:#fff}.rep{background:#c98a1b;color:#fff}
+</style></head><body>
+<header><h1>14 <span>Technologies</span> · Outreach leads</h1><div class="sub">Sources are each company's own public site. Updated: <span id="up"></span></div></header>
+<div class="stats" id="stats"></div>
+<div class="bar"><input id="q" placeholder="Search company or contact"><select id="f"><option value="">All statuses</option></select></div>
+<div class="wrap"><table><thead><tr><th>Company</th><th>Country</th><th>Segment</th><th>Contact</th><th>Email</th><th>Offer</th><th>Status</th><th>Notes</th><th>Source</th></tr></thead><tbody id="b"></tbody></table></div>
+<script>
+const LEADS=[{"company": "b:web design agency", "country": "UK", "city": "Plymouth / Surrey", "segment": "Agency", "contact": "Zoe Ashby (CEO), Chris Ashby (Director)", "email": "info@bwebsites.co.uk", "source": "https://bwebsites.co.uk/our-team", "offer": "MailOS", "status": "Scheduled 18 Dec 09:30 UTC", "touches": 0, "notes": "Family-run, since 2004"}, {"company": "Hello Wired", "country": "UK", "city": "Bristol", "segment": "Agency", "contact": "Not published", "email": "info@hellowired.co.uk", "source": "https://www.hellowired.co.uk/about-us", "offer": "MailOS", "status": "Scheduled 18 Dec 10:10 UTC", "touches": 0, "notes": "Ask for the right person"}, {"company": "Webfactory", "country": "UK", "city": "UK", "segment": "Agency", "contact": "Not published", "email": "hello@webfactory.co.uk", "source": "https://www.webfactory.co.uk/about", "offer": "MailOS", "status": "Scheduled 18 Dec 10:50 UTC", "touches": 0, "notes": "SME websites since 2006"}];const UPDATED="17 Dec 2026";
+document.getElementById('up').textContent=UPDATED;
+const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const stat=[...new Set(LEADS.map(l=>l.status.split(' ')[0]))];
+const f=document.getElementById('f');stat.forEach(s=>f.insertAdjacentHTML('beforeend',`<option>${e(s)}</option>`));
+function r(){const q=document.getElementById('q').value.toLowerCase(),sf=f.value;
+const rows=LEADS.filter(l=>(!sf||l.status.startsWith(sf))&&(l.company+l.contact+l.email).toLowerCase().includes(q));
+document.getElementById('b').innerHTML=rows.map(l=>`<tr><td><b>${e(l.company)}</b><br>${e(l.city)}</td><td>${e(l.country)}</td><td>${e(l.segment)}</td><td>${e(l.contact)}</td><td>${e(l.email)}</td><td>${e(l.offer)}</td><td><span class="tag ${/Hot|Interested/.test(l.status)?'hot':/Replied/.test(l.status)?'rep':''}">${e(l.status)}</span></td><td>${e(l.notes)}</td><td><a href="${e(l.source)}" target="_blank" rel="noopener">source</a></td></tr>`).join('');
+document.getElementById('stats').innerHTML=[['Leads',LEADS.length],['Scheduled/sent',LEADS.filter(l=>/Scheduled|Sent|Follow/.test(l.status)).length],['Replied',LEADS.filter(l=>/Replied/.test(l.status)).length],['Hot',LEADS.filter(l=>/Hot|Interested/.test(l.status)).length]].map(x=>`<div class="st"><b>${x[1]}</b>${x[0]}</div>`).join('')}
+document.getElementById('q').oninput=r;f.onchange=r;r();
+</script></body></html>
