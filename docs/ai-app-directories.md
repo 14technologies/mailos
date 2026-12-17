@@ -95,3 +95,22 @@ Run these as the reviewer account:
 4. **"What's on my calendar this week, and when am I free on Thursday afternoon?"** Lists events and free slots.
 5. **"Archive the oldest email in my inbox."** Asks for confirmation (a destructive tool), then moves it to Archive.
 6. **"Send that draft."** Without the sending permission it explains that sending needs the person's approval and offers to request a send review. With the permission, it confirms first and then sends.
+
+## Free directories (no review, do these first)
+
+These list MailOS within minutes and also help the Claude and ChatGPT reviews, because reviewers look for an existing public presence.
+
+| Directory | How |
+|---|---|
+| **Official MCP Registry** | The file `server.json` in the repo root is ready. Install `mcp-publisher`, run `mcp-publisher login github` (sign in as a member of the 14technologies organisation), then `mcp-publisher publish`. The name `io.github.14technologies/mailos` is proven by that GitHub login. |
+| **Smithery** | smithery.ai, "Add server", paste `https://mail.14technologies.com/mcp`. |
+| **Glama** | glama.ai/mcp/servers, "Add server", link the GitHub repo. |
+| **PulseMCP** | pulsemcp.com/submit, paste the repo and server address. |
+| **GitHub** | Add the topics `mcp-server`, `mcp`, `email` and `cloudflare-workers` on the repository page. |
+
+## Order to follow
+
+1. Make the reviewer account and take the screenshots (the section "Before submitting").
+2. Publish to the free directories above.
+3. Submit to Claude (claude.ai/directory/manage).
+4. Submit to ChatGPT (OpenAI Platform, after identity verification).

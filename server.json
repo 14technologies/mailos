@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.14technologies/mailos",
+  "title": "MailOS",
+  "description": "Read, search, draft and organise your MailOS business email and calendar. Sending is opt-in.",
+  "websiteUrl": "https://14technologies.com/products/mailos/",
+  "repository": { "url": "https://github.com/14technologies/mailos", "source": "github" },
+  "version": "1.0.0",
+  "remotes": [
+    { "type": "streamable-http", "url": "https://mail.14technologies.com/mcp" }
+  ]
+}
