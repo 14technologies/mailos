@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 	const { appName } = await getHomeBranding();
 	return {
 		title: appName === "MailOS" ? "MailOS by 14 Technologies" : appName,
-		description: "MailOS — business email by 14 Technologies",
+		description: "MailOS: business email, calendar and Drive on your own domain, by 14 Technologies. Works with Claude and ChatGPT through MCP.",
 		icons: { icon: "/api/branding/icon", apple: "/apple-touch-icon.png" },
 		appleWebApp: {
 			capable: true,

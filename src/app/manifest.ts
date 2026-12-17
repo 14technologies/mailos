@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
 	return {
 		name: "MailOS by 14 Technologies",
 		short_name: "MailOS",
-		description: "Private business email, calendar and drive on your own domain.",
+		description: "Private business email, calendar and drive on your own domain. Works with Claude and ChatGPT through MCP.",
 		id: "/",
 		scope: "/",
 		start_url: "/inbox",
