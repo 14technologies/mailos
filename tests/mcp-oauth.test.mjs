@@ -68,3 +68,21 @@ test("only known MCP scopes are read from a scope request", () => {
 	assert.deepEqual(oauth.parseScopeParam("mcp:read mcp:send admin:all mcp:read"), ["mcp:read", "mcp:send"]);
 	assert.deepEqual(oauth.parseScopeParam(null), []);
 });
+
+test("a client metadata document is read, including through an https redirect", async () => {
+	const id = "https://claude.ai/oauth/mcp-oauth-client-metadata";
+	const doc = { client_id: id, client_name: "Claude", redirect_uris: ["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"] };
+	const real = globalThis.fetch;
+	try {
+		globalThis.fetch = async (url) => String(url) === id
+			? new Response(null, { status: 301, headers: { Location: "https://claude.com/oauth/mcp-oauth-client-metadata" } })
+			: new Response(JSON.stringify(doc), { status: 200 });
+		const client = await oauth.resolveClient(id);
+		assert.equal(client.name, "Claude");
+		assert.equal(client.redirectUris.length, 2);
+		globalThis.fetch = async () => new Response(JSON.stringify({ ...doc, client_id: "https://evil.example/x" }), { status: 200 });
+		assert.equal(await oauth.resolveClient(id), null);
+		globalThis.fetch = async () => new Response(null, { status: 302, headers: { Location: "http://claude.ai/insecure" } });
+		assert.equal(await oauth.resolveClient(id), null);
+	} finally { globalThis.fetch = real; }
+});

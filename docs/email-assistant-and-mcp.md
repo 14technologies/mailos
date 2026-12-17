@@ -8,6 +8,35 @@ You can follow up on an assistant draft in chat. The assistant can revise its bo
 
 While the assistant is responding, you can enter more messages. They appear in a queue above the prompt and run in order after the current response. You can edit or remove a queued message, or choose **Steer** to stop the current response and send that queued message next. Switching chats or closing the assistant clears the local queue.
 
+## MCP reference
+
+| | |
+|---|---|
+| **Endpoint** | `https://<your-mailos-origin>/mcp` (for example `https://mail.yourcompany.com/mcp`). Streamable HTTP; `POST`, `GET` and `DELETE`. |
+| **Sign-in** | OAuth 2.1 with PKCE (S256), or a Bearer key. Without a valid credential the endpoint answers `401` with a `WWW-Authenticate` header that points to `/.well-known/oauth-protected-resource`. |
+| **OAuth discovery** | `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server` |
+| **OAuth endpoints** | authorize `/oauth/authorize`, token `/api/oauth/token`, dynamic client registration `/api/oauth/register`; client metadata documents are also accepted. Authorization codes last 10 minutes and are single use. |
+| **Bearer key** | `Authorization: Bearer ep_…`, created in **Settings → API keys** with **Allow MCP access** |
+| **Scopes** | `mcp:read`, `mcp:draft`, `mcp:organize`, `mcp:request-send`, `mcp:calendar-read`, `mcp:calendar-write`, `mcp:send`, `mcp:campaigns` |
+
+The OAuth sign-in returns a normal MCP key named "<app> (connected app)", limited to the mailboxes and scopes chosen on the Allow access screen.
+
+### Tools by scope
+
+| Scope | Tools |
+| --- | --- |
+| `mcp:read` | `list_mailboxes`, `list_emails`, `get_email`, `get_thread`, `search_emails`, `get_scheduled_send` |
+| `mcp:draft` | `draft_email`, `draft_reply`, `update_draft`, `discard_draft`, `cancel_scheduled_send` |
+| `mcp:organize` | `mark_email_read`, `move_email`, `move_emails` |
+| `mcp:request-send` | `request_send`, `get_send_request` |
+| `mcp:calendar-read` | `get_calendars`, `get_schedule`, `search_events`, `get_event`, `find_free_time` |
+| `mcp:calendar-write` | `create_event`, `update_events`, `delete_events` |
+| `mcp:send` | `send_email`, `send_draft`, `reschedule_send` |
+| `mcp:campaigns` | `list_campaigns`, `get_campaign`, `create_campaign`, `send_campaign_test`, `control_campaign` |
+| Admin keys (Admin → API keys) | `manage_domains`, `manage_accounts`, `manage_mailboxes`, `manage_storage` |
+
+Calendar tools appear only for users who have the calendar turned on. Mail tools take a `mailboxId` from `list_mailboxes`.
+
 ## Connect Claude, ChatGPT or another AI app (no key)
 
 Copy the address from **Settings → API keys → Use MailOS from Claude, ChatGPT or another AI app** (it is `https://<your-mailos-origin>/mcp`) and add it to the AI app:

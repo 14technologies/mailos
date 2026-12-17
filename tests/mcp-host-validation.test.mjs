@@ -18,7 +18,7 @@ await build({ entryPoints: [join(project, "src/app/mcp/route.ts")], outfile: joi
 	builder.onResolve({ filter: /^@\/lib\/(cloudflare|mcp\/auth|mcp\/server|agent\/rate-limit)$/ }, args => ({ path: args.path, namespace: "mock" }));
 	builder.onLoad({ filter: /.*/, namespace: "mock" }, args => ({ contents: mocks[args.path], loader: "js" }));
 } }] });
-const { POST } = await import(pathToFileURL(join(temporary, "route.mjs")).href);
+const { POST, OPTIONS } = await import(pathToFileURL(join(temporary, "route.mjs")).href);
 
 const request = (url, headers = {}) => new Request(url, { method: "POST", headers });
 const setup = (env) => {
@@ -62,4 +62,24 @@ test("APP_URL unset: any host is accepted and the reconstructed origin is used",
 	const response = await POST(request("http://127.0.0.1:3000/mcp", { Host: "anything.example" }));
 	assert.equal(response.status, 200);
 	assert.equal(globalThis.mcpCalls[0].origin, "http://127.0.0.1:3000");
+});
+
+test("browser-based MCP clients: preflight is answered and a cross-origin call is not refused", async () => {
+	setup({});
+	const preflight = OPTIONS();
+	assert.equal(preflight.status, 204);
+	assert.match(preflight.headers.get("Access-Control-Allow-Headers"), /Authorization/);
+	const response = await POST(request("https://mail.example.com/mcp", { Origin: "https://app.example.net" }));
+	assert.equal(response.status, 200);
+	assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+	assert.match(response.headers.get("Access-Control-Expose-Headers"), /WWW-Authenticate/);
+});
+
+test("an unsigned-in call gets 401 with the sign-in pointer exposed to browsers", async () => {
+	setup({});
+	globalThis.mcpPrincipal = null;
+	const response = await POST(request("https://mail.example.com/mcp"));
+	assert.equal(response.status, 401);
+	assert.match(response.headers.get("WWW-Authenticate"), /oauth-protected-resource/);
+	assert.match(response.headers.get("Access-Control-Expose-Headers"), /WWW-Authenticate/);
 });
