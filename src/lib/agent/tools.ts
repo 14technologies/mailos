@@ -22,11 +22,11 @@ import { toolEmailSchema } from "./schema-utils";
 import type { AgentDraftEditInput } from "./types";
 
 const id = z.string().min(1).max(160);
-const body = z.string().trim().min(1).max(40_000).describe("The recipient-facing email body as ordinary prose. Do not use Markdown or HTML formatting.");
+const body = z.string().trim().min(1).max(40_000).describe("The recipient-facing email body as plain prose. Markdown and HTML are not rendered.");
 const limit = z.number().int().min(1).max(50).default(20);
 
 export const emailToolSchemas = {
-	list_emails: z.object({ folder: z.enum(["inbox", "sent", "scheduled", "draft", "archived", "trash", "spam"]).default("inbox"), limit, cursor: id.nullish().describe("Omit or set to null for the first page. For subsequent pages, use only the exact nextCursor returned by list_emails for this mailbox and folder. Stop when nextCursor is null. Never invent a cursor or use a page number or offset such as '0'.") }),
+	list_emails: z.object({ folder: z.enum(["inbox", "sent", "scheduled", "draft", "archived", "trash", "spam"]).default("inbox"), limit, cursor: id.nullish().describe("Opaque page cursor. Missing or null returns the first page; a nextCursor from an earlier page of the same mailbox and folder returns the page after it.") }),
 	get_email: z.object({ emailId: id }),
 	get_thread: z.object({ emailId: id }),
 	search_emails: z.object({ query: z.string().trim().min(1).max(300), folder: z.enum(["inbox", "sent", "scheduled", "draft", "archived", "trash", "spam"]).optional(), limit }),
@@ -49,17 +49,17 @@ export const emailToolSchemas = {
 } as const;
 
 export const emailToolDescriptions: Record<EmailToolName, string> = {
-	list_emails: "List email metadata in a mailbox folder with pagination. Omit cursor or set it to null for the first page; use the returned nextCursor for subsequent pages.",
+	list_emails: "List email metadata in a mailbox folder, one page at a time. Each page includes nextCursor, which is null on the last page.",
 	get_email: "Read one email and its attachment metadata without marking it read.",
-	get_thread: "Read the recent conversation containing an email before drafting a reply.",
+	get_thread: "Read the recent conversation that contains an email.",
 	search_emails: "Search email subject and body in this mailbox.",
 	draft_email: "Save a new email draft. This never sends.",
 	draft_reply: "Save a reply draft with recipients and threading derived from the source email. This never sends.",
-	edit_draft: "Update a draft created by the assistant in the selected mailbox. First read it with get_email to get its current revision and attachment IDs. Can change sender, recipients, subject, body, requested schedule, and copy or remove attachments from accessible emails. Use an ISO 8601 send time with timezone offset; null clears it. This never sends or schedules delivery by itself.",
-	review_draft_send: "Create a review link for the current assistant draft revision. The user must explicitly confirm before the email is sent or scheduled. This tool never sends or queues an email.",
+	edit_draft: "Update a draft created by the assistant in the selected mailbox: sender, recipients, subject, body, requested send time, and attachments copied from accessible emails or removed. expectedRevision must equal the draft's current revision. The send time is ISO 8601 with a time-zone offset; null clears it. This never sends or schedules delivery.",
+	review_draft_send: "Create a review link for the current assistant draft revision. The email is sent or scheduled only after the person confirms it in MailOS; this tool never sends or queues an email.",
 	mark_email_read: "Mark an email as read or unread.",
 	move_email: "Move an email to inbox, archive, trash, or spam.",
-	move_emails: "Move up to 20 emails to inbox, archive, trash, or spam after user approval in chat.",
+	move_emails: "Move up to 20 emails to inbox, archive, trash, or spam.",
 	discard_draft: "Discard an unedited agent draft by ID and revision.",
 };
 

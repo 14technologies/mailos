@@ -4,12 +4,14 @@
 
 <p align="center"><b>Free business email on your own domain.</b><br>
 Mailboxes, calendar, booking page and file Drive for your whole team, running on your own Cloudflare account.<br>
+Connect Claude, ChatGPT or any MCP app to read, search, sort and draft your mail, with only the permissions you allow.<br>
 Free and open source, by <a href="https://14technologies.com">14 Technologies</a>.</p>
 
 <p align="center">
 <a href="https://14technologies.github.io/mailos/"><b>Try the live demo</b></a> ·
 <a href="#install-free">Install free</a> ·
 <a href="https://14technologies.com/wp-content/themes/14technologies-theme/assets/docs/mailos-setup-guide.pdf">Setup guide (PDF)</a> ·
+<a href="docs/email-assistant-and-mcp.md">Connect Claude or ChatGPT (MCP)</a> ·
 <a href="#support">Support</a>
 </p>
 
