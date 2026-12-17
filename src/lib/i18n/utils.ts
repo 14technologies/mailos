@@ -3,7 +3,9 @@ import { DEFAULT_LOCALE, locales } from "./locales";
 import type { Locale, Messages, PluralKey, TranslationKey } from "./types";
 
 export { DEFAULT_LOCALE } from "./locales";
-export const LOCALE_COOKIE = "mailflare-locale";
+export const LOCALE_COOKIE = "mailos-locale";
+/** The cookie name before the rename: still read, so nobody loses their language. */
+export const LEGACY_LOCALE_COOKIE = "mailflare-locale";
 export const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 export function resolveLocale(value: unknown): Locale {

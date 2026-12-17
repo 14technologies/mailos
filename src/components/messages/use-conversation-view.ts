@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-const STORAGE_KEY = "mailflare-conversation-view";
+const STORAGE_KEY = "mailos-conversation-view";
 const CHANGE_EVENT = "mailos:conversation-view-changed";
 
 function readStored(): boolean {

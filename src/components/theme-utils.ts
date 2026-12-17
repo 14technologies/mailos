@@ -1,6 +1,6 @@
 export type ThemePreference = "light" | "dark" | "system";
 
-export const THEME_STORAGE_KEY = "mailflare-theme";
+export const THEME_STORAGE_KEY = "mailos-theme";
 export const THEME_CHANGED_EVENT = "mailos:theme-changed";
 
 /** Accent colours each person can pick (Settings → Inbox → Accent colour). The CSS lives at the end
@@ -82,7 +82,7 @@ export function applySavedAccent(): void {
 // sidebar width). Keep it in sync with resolveTheme/applyTheme below.
 export const themeBootstrapScript = `(() => {
 	try {
-		const saved = localStorage.getItem("mailflare-theme");
+		const saved = localStorage.getItem("mailos-theme");
 		const preference = saved === "light" || saved === "dark" || saved === "system" ? saved : "dark";
 		const dark = preference === "dark" || (preference === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
 		document.documentElement.classList.toggle("dark", dark);

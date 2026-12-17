@@ -12,21 +12,32 @@ const BUNDLES: Record<DatabaseDialect, BundledMigration[]> = {
 };
 
 /** D1 keeps the table name Wrangler uses, so `wrangler d1 migrations apply` and the in-app runner agree. */
-const MIGRATION_TABLES: Record<DatabaseDialect, { table: string; create: string; exists: string }> = {
+const MIGRATION_TABLES: Record<DatabaseDialect, { table: string; create: string; exists: string; legacy?: { table: string; exists: string; rename: string } }> = {
 	sqlite: {
 		table: "d1_migrations",
 		create: "CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)",
 		exists: "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'd1_migrations'",
 	},
 	postgres: {
-		table: "mailflare_migrations",
-		create: "CREATE TABLE IF NOT EXISTS mailflare_migrations (id BIGSERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL UNIQUE, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-		exists: "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'mailflare_migrations'",
+		table: "mailos_migrations",
+		create: "CREATE TABLE IF NOT EXISTS mailos_migrations (id BIGSERIAL PRIMARY KEY, name VARCHAR(255) NOT NULL UNIQUE, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+		exists: "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'mailos_migrations'",
+		// The ledger was called mailflare_migrations before the rename; it is renamed in place, never recreated.
+		legacy: {
+			table: "mailflare_migrations",
+			exists: "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'mailflare_migrations'",
+			rename: "ALTER TABLE mailflare_migrations RENAME TO mailos_migrations",
+		},
 	},
 	mysql: {
-		table: "mailflare_migrations",
-		create: "CREATE TABLE IF NOT EXISTS mailflare_migrations (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(191) NOT NULL UNIQUE, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-		exists: "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = database() AND table_name = 'mailflare_migrations'",
+		table: "mailos_migrations",
+		create: "CREATE TABLE IF NOT EXISTS mailos_migrations (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(191) NOT NULL UNIQUE, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+		exists: "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = database() AND table_name = 'mailos_migrations'",
+		legacy: {
+			table: "mailflare_migrations",
+			exists: "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = database() AND table_name = 'mailflare_migrations'",
+			rename: "RENAME TABLE mailflare_migrations TO mailos_migrations",
+		},
 	},
 };
 
@@ -35,9 +46,13 @@ export function migrationDialect(db: D1Database): DatabaseDialect {
 }
 
 async function getAppliedMigrationNames(db: D1Database): Promise<string[]> {
-	const { table, exists } = MIGRATION_TABLES[migrationDialect(db)];
-	const found = await db.prepare(exists).first<MigrationNameRow>();
-	if (!found) return [];
+	const { table: currentTable, exists, legacy } = MIGRATION_TABLES[migrationDialect(db)];
+	let table = currentTable;
+	if (!await db.prepare(exists).first<MigrationNameRow>()) {
+		// Not renamed yet (it happens when migrations are next applied): the old ledger still tells what ran.
+		if (!legacy || !await db.prepare(legacy.exists).first<MigrationNameRow>()) return [];
+		table = legacy.table;
+	}
 
 	const result = await db.prepare(`SELECT name FROM ${table}`).all<MigrationNameRow>();
 	return result.results.map((row) => row.name);
@@ -56,12 +71,13 @@ export async function getMigrationStatus(db: D1Database): Promise<MigrationStatu
 export async function applyPendingMigrations(db: D1Database): Promise<MigrationResult> {
 	const dialect = migrationDialect(db);
 	const migrations = BUNDLES[dialect];
-	const { table, create } = MIGRATION_TABLES[dialect];
+	const { table, create, exists, legacy } = MIGRATION_TABLES[dialect];
 	const initial = await getMigrationStatus(db);
 	if (initial.unknown.length > 0) {
 		throw new Error("The database contains migrations that are not part of this MailOS release.");
 	}
 
+	if (legacy && !await db.prepare(exists).first<MigrationNameRow>() && await db.prepare(legacy.exists).first<MigrationNameRow>()) await db.prepare(legacy.rename).run();
 	await db.prepare(create).run();
 	const applied: string[] = [];
 

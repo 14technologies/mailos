@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 
-const STORAGE_KEY = "mailflare-two-column-reading";
+const STORAGE_KEY = "mailos-two-column-reading";
 const CHANGE_EVENT = "mailos:two-column-reading-changed";
 
 function readStored() {

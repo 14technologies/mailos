@@ -561,6 +561,13 @@
       "when": 1797400000000,
       "tag": "0088_oauth_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "6",
+      "when": 1797480000000,
+      "tag": "0089_rename_to_mailos",
+      "breakpoints": true
     }
   ]
 }

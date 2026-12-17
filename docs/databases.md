@@ -52,8 +52,10 @@ Migrations are plain SQL, one directory per dialect, applied by the same code ev
 | Dialect | Directory | Ledger table |
 | --- | --- | --- |
 | SQLite | `drizzle/migrations` | `d1_migrations` |
-| PostgreSQL | `drizzle/migrations-pg` | `mailflare_migrations` |
-| MySQL | `drizzle/migrations-mysql` | `mailflare_migrations` |
+| PostgreSQL | `drizzle/migrations-pg` | `mailos_migrations` |
+| MySQL | `drizzle/migrations-mysql` | `mailos_migrations` |
+
+On PostgreSQL and MySQL the ledger was called `mailflare_migrations` before the product was renamed. MailOS renames that table in place the next time migrations are applied (and reads it under the old name until then), so no migration history is lost.
 
 PostgreSQL and MySQL start from a single baseline generated from the current schema (`0000_baseline.sql`), followed by `0001_triggers_and_seeds.sql` for what drizzle-kit cannot generate (seed rows and triggers). SQLite keeps its full history.
 
