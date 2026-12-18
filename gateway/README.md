@@ -11,9 +11,9 @@ One address (`https://mcp.14technologies.com/mcp`) for connecting Claude, ChatGP
 
 Nothing about mail or calendar content is stored or logged. KV holds: short-lived sign-in state (15 min), one-time codes (5 min), encrypted keys keyed by a hash of the `gw_` token (180 days), and per-minute rate-limit counters.
 
-## License check
+## License check (off for mcp.14technologies.com)
 
-`REQUIRE_LICENSE=true` (the default in `wrangler.jsonc`): a MailOS must show a valid, unexpired, signed MailOS Pro or Team license reply for its own host at `GET /api/license/proof`. The reply is verified with the 14technologies.com license server's public key (`LICENSE_PUBLIC_KEY` overrides the built-in one). Licenses are re-checked every 24 hours. Set `REQUIRE_LICENSE` to `false` to let any MailOS connect.
+mcp.14technologies.com runs with `REQUIRE_LICENSE=false`: any MailOS server can connect, licensed or not. With `REQUIRE_LICENSE=true` a MailOS must show a valid, unexpired, signed MailOS Pro or Team license reply for its own host at `GET /api/license/proof`. The reply is verified with the 14technologies.com license server's public key (`LICENSE_PUBLIC_KEY` overrides the built-in one). Licenses are re-checked every 24 hours. 
 
 ## Deploy (Cloudflare account that owns the 14technologies.com zone)
 

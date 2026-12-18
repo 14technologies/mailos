@@ -71,9 +71,9 @@ Calendar access uses separate **Read calendar** and **Manage calendar** MCP perm
 
 For management tools, create a separate MCP key in **Admin → API keys**. Its selected domain, account, and mailbox management permissions do not grant access to mail content. This page also provides copyable AI agent instructions after key creation.
 
-## Connect through mcp.14technologies.com (MailOS Pro and Team)
+## Connect through mcp.14technologies.com
 
-Instead of pasting your own server address, customers with an active MailOS Pro or Team license can add one address to Claude, ChatGPT or another AI app:
+Instead of pasting your own server address, anyone running MailOS (no license needed) can add one address to Claude, ChatGPT or another AI app:
 
 ```
 https://mcp.14technologies.com/mcp
@@ -88,7 +88,7 @@ How it works and what it keeps:
 - The gateway passes the AI app's requests to your MailOS with the access key you granted there. The key is stored encrypted; mail and calendar content is not stored or logged.
 - The connection shows under **Settings → API keys** as "MailOS AI connector (14 Technologies) (connected app)". **Revoke** there disconnects it at once.
 - It only talks to a MailOS that serves its own sign-in and MCP endpoints from the same HTTPS address, and only to ports 443 on public names.
-- Your MailOS proves its license by showing the 14technologies.com license server's signed reply at `/api/license/proof`; the gateway checks the signature, that it is for that exact site, and that it has not expired. A license that lapses stops working through the gateway within a day, but your own address (`https://<your-mailos-origin>/mcp`) always keeps working.
-- **After updating MailOS:** open **Admin → Licenses** and validate the license key once, so your MailOS saves the signed reply. Servers without it are told to connect with their own address.
+- No license is needed. The gateway can be set to require an active MailOS Pro or Team license (`REQUIRE_LICENSE=true`, see [gateway/README.md](../gateway/README.md)); 14 Technologies runs it open.
+- Your own address (`https://<your-mailos-origin>/mcp`) always keeps working, with or without the gateway.
 
 Running your own gateway: see [gateway/README.md](../gateway/README.md).

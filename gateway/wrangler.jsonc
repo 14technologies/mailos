@@ -14,8 +14,8 @@
 	"kv_namespaces": [{ "binding": "GATEWAY_KV", "id": "71bd48e48d9d49ad8ba92a3cd593b330" }],
 	"vars": {
 		"PUBLIC_URL": "https://mcp.14technologies.com",
-		// "false" lets any MailOS server use the gateway; otherwise it needs an active MailOS Pro or Team license.
-		"REQUIRE_LICENSE": "true"
+		// "false" (14 Technologies runs it this way) lets any MailOS server use the gateway; "true" requires an active MailOS Pro or Team license.
+		"REQUIRE_LICENSE": "false"
 	},
 	"observability": { "enabled": false }
 }

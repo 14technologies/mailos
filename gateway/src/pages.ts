@@ -37,5 +37,5 @@ export function messagePage(title: string, message: string): string {
 export function homePage(issuer: string): string {
 	return shell("MailOS AI connector", `<h1>MailOS AI connector</h1>
 <p>This is the connection address for using MailOS from Claude, ChatGPT and other AI apps. Add <strong>${escapeHtml(issuer)}/mcp</strong> as a connector, then enter your own MailOS address when asked.</p>
-<p>It is for MailOS Pro and Team customers of <a href="https://14technologies.com">14 Technologies</a>. <a href="https://github.com/14technologies/mailos/blob/main/docs/email-assistant-and-mcp.md">How it works</a></p>`);
+<p>It works with any MailOS server, with or without a license. Made by <a href="https://14technologies.com">14 Technologies</a>. <a href="https://github.com/14technologies/mailos/blob/main/docs/email-assistant-and-mcp.md">How it works</a></p>`);
 }
