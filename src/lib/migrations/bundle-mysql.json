@@ -353,6 +353,12 @@
         "UPDATE app_settings SET app_name = 'MailOS' WHERE app_name = 'Mailflare';",
         "ALTER TABLE app_settings ALTER COLUMN app_name SET DEFAULT ('MailOS');"
       ]
+    },
+    {
+      "name": "0014_license_proof.sql",
+      "statements": [
+        "ALTER TABLE `license_settings` ADD `license_proof` longtext;"
+      ]
     }
   ]
 }

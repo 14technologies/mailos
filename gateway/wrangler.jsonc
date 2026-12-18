@@ -1,0 +1,21 @@
+{
+	// The MailOS AI connector gateway: one address (mcp.14technologies.com) for Claude, ChatGPT and other AI apps.
+	// Deploy:  cd gateway && npx wrangler deploy
+	// Before the first deploy:
+	//   1. npx wrangler kv namespace create GATEWAY_KV   -> put the id below
+	//   2. node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" | npx wrangler secret put GATEWAY_ENC_KEY
+	// The route needs the 14technologies.com zone on the same Cloudflare account.
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	"name": "mailos-gateway",
+	"main": "./src/index.ts",
+	"compatibility_date": "2026-05-20",
+	"compatibility_flags": ["global_fetch_strictly_public"],
+	"routes": [{ "pattern": "mcp.14technologies.com", "custom_domain": true }],
+	"kv_namespaces": [{ "binding": "GATEWAY_KV", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }],
+	"vars": {
+		"PUBLIC_URL": "https://mcp.14technologies.com",
+		// "false" lets any MailOS server use the gateway; otherwise it needs an active MailOS Pro or Team license.
+		"REQUIRE_LICENSE": "true"
+	},
+	"observability": { "enabled": false }
+}

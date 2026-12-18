@@ -12,6 +12,8 @@ export type PaymugLicenseResponse = {
 	plan?: string;
 	features?: string[];
 	seatLimit?: number | null;
+	/** The license server's signed reply as JSON ({token, signature}); lets other services verify this install's license. */
+	proof?: string;
 };
 
 export type LicenseStatus = {

@@ -33,6 +33,7 @@ export default function PrivacyPage() {
 				<li>Sending and bulk campaigns are separate permissions that are off unless you turn them on. Without them, the app can only write drafts for you to review.</li>
 				<li>That AI app&apos;s own privacy policy covers what it does with the data it receives.</li>
 				<li>You can see and remove connected apps at any time in Settings. Removing one stops its access at once.</li>
+				<li><strong>The 14 Technologies connector (mcp.14technologies.com).</strong> If you connect an AI app through this single address instead of your own MailOS address, its requests pass through a 14 Technologies service on Cloudflare on their way to your MailOS. That service keeps an encrypted copy of the access key you granted and the address of your MailOS so the connection keeps working. It does not store or log the content of your mail or calendar. The copy is deleted when your MailOS refuses it, for example after you remove the connected app, and in any case after 180 days.</li>
 			</ul>
 
 			<h2>How long we keep it</h2>
