@@ -68,6 +68,18 @@ export async function getLicenseEntitlements(env: CloudflareEnv): Promise<Licens
 	}
 }
 
+/** The license server's signed reply for an active license, or null. Anyone may read it; only the server can sign one. */
+export async function getLicenseProof(env: CloudflareEnv): Promise<{ token: string; signature: string } | null> {
+	const settings = await getOrCreateLicenseSettings(env);
+	if (settings.state !== "active" || !settings.licenseProof) return null;
+	try {
+		const proof = JSON.parse(settings.licenseProof) as { token?: unknown; signature?: unknown };
+		return typeof proof.token === "string" && typeof proof.signature === "string" ? { token: proof.token, signature: proof.signature } : null;
+	} catch {
+		return null;
+	}
+}
+
 async function updateLicenseFromStore(
 	env: CloudflareEnv,
 	action: PaymugLicenseAction,
@@ -112,6 +124,7 @@ async function updateLicenseFromStore(
 				state: "deactivated",
 				features: "[]",
 				seatLimit: 1,
+				licenseProof: null,
 				validatedAt: now,
 				updatedAt: now,
 			})
@@ -143,6 +156,7 @@ async function updateLicenseFromStore(
 			state: "active",
 			features: JSON.stringify(result.features ?? []),
 			seatLimit: result.seatLimit === undefined ? settings.seatLimit : result.seatLimit,
+			licenseProof: result.proof ?? settings.licenseProof,
 			activatedAt: action === "activate" ? now : settings.activatedAt,
 			validatedAt: now,
 			updatedAt: now,

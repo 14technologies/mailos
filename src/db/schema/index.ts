@@ -1065,6 +1065,9 @@ export const licenseSettings = sqliteTable("license_settings", {
 	features: text("features").notNull().default("[]"),
 	// Account seats from Paymug's seatLimit; null is unlimited. Rows predating seats keep one.
 	seatLimit: integer("seat_limit").default(1),
+	// The license server's signed reply from the last successful activate/validate, as {token, signature} JSON.
+	// Public by design (see /api/license/proof): it only lets others verify, never create, a license.
+	licenseProof: text("license_proof"),
 	activatedAt: timestamp("activated_at"),
 	validatedAt: timestamp("validated_at"),
 	updatedAt: timestamp("updated_at")

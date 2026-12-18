@@ -70,3 +70,25 @@ MCP clients can use `update_draft` for the same draft fields and attachments, th
 Calendar access uses separate **Read calendar** and **Manage calendar** MCP permissions. The personal calendar exposes `get_calendars`, `get_schedule`, `search_events`, `get_event`, `find_free_time`, `create_event`, `update_events`, and `delete_events`. Calendar-only keys need no mailbox selection. Calendar writes save immediately. Event updates and deletes use series IDs and affect the entire recurring series; these tools record attendees but do not send invitations or cancellations. Supply absolute ISO 8601 times with offsets. Schedule and availability ranges are limited to 90 days.
 
 For management tools, create a separate MCP key in **Admin → API keys**. Its selected domain, account, and mailbox management permissions do not grant access to mail content. This page also provides copyable AI agent instructions after key creation.
+
+## Connect through mcp.14technologies.com (MailOS Pro and Team)
+
+Instead of pasting your own server address, customers with an active MailOS Pro or Team license can add one address to Claude, ChatGPT or another AI app:
+
+```
+https://mcp.14technologies.com/mcp
+```
+
+1. Add it as a custom connector (the same steps as above, with this address).
+2. The AI app opens a 14 Technologies page. Enter your own MailOS address (for example `mail.yourcompany.com`) or your work email.
+3. You are sent to **your** MailOS to sign in and choose the permissions on the Allow access screen, then back to the AI app.
+
+How it works and what it keeps:
+
+- The gateway passes the AI app's requests to your MailOS with the access key you granted there. The key is stored encrypted; mail and calendar content is not stored or logged.
+- The connection shows under **Settings → API keys** as "MailOS AI connector (14 Technologies) (connected app)". **Revoke** there disconnects it at once.
+- It only talks to a MailOS that serves its own sign-in and MCP endpoints from the same HTTPS address, and only to ports 443 on public names.
+- Your MailOS proves its license by showing the 14technologies.com license server's signed reply at `/api/license/proof`; the gateway checks the signature, that it is for that exact site, and that it has not expired. A license that lapses stops working through the gateway within a day, but your own address (`https://<your-mailos-origin>/mcp`) always keeps working.
+- **After updating MailOS:** open **Admin → Licenses** and validate the license key once, so your MailOS saves the signed reply. Servers without it are told to connect with their own address.
+
+Running your own gateway: see [gateway/README.md](../gateway/README.md).

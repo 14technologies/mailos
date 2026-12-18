@@ -392,6 +392,12 @@
         "CREATE OR REPLACE FUNCTION mailos_mailboxes_changed() RETURNS trigger AS $$\nBEGIN\n\tPERFORM mailos_bump_revision(NEW.id);\n\tINSERT INTO jmap_changes (mailbox_id, object_type, object_id, change) VALUES (NEW.id, 'mailbox', NEW.id, 'updated');\n\tRETURN NULL;\nEND;\n$$ LANGUAGE plpgsql;",
         "CREATE OR REPLACE FUNCTION mailos_aliases_changed() RETURNS trigger AS $$\nBEGIN\n\tIF TG_OP IN ('INSERT', 'UPDATE') THEN\n\t\tPERFORM mailos_bump_revision(NEW.mailbox_id);\n\tEND IF;\n\tIF TG_OP = 'DELETE' OR (TG_OP = 'UPDATE' AND OLD.mailbox_id IS DISTINCT FROM NEW.mailbox_id) THEN\n\t\tPERFORM mailos_bump_revision(OLD.mailbox_id);\n\tEND IF;\n\tRETURN NULL;\nEND;\n$$ LANGUAGE plpgsql;"
       ]
+    },
+    {
+      "name": "0014_license_proof.sql",
+      "statements": [
+        "ALTER TABLE \"license_settings\" ADD COLUMN \"license_proof\" text;"
+      ]
     }
   ]
 }

@@ -135,5 +135,6 @@ export async function callFourteenLicenseApi(
 	} catch {
 		throw new Error("14technologies.com returned an invalid license reply.");
 	}
-	return evaluateToken(token, { plan: input.plan, site, instance: input.instanceId, nonce });
+	const result = evaluateToken(token, { plan: input.plan, site, instance: input.instanceId, nonce });
+	return result.valid ? { ...result, proof: JSON.stringify({ token: reply.token, signature: reply.signature }) } : result;
 }
