@@ -16,7 +16,7 @@ export const PAGE_HEADERS = {
 };
 
 function shell(title: string, body: string): string {
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><main><img src="https://mail.14technologies.com/icon-96.png" alt="MailOS" width="44" height="44">${body}</main></body></html>`;
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><link rel="icon" href="/icon-512.png" type="image/png"><style>${STYLE}</style></head><body><main><img src="https://mail.14technologies.com/icon-96.png" alt="MailOS" width="44" height="44">${body}</main></body></html>`;
 }
 
 export function connectPage(input: { pending: string; clientName: string; returnTo: string; error?: string; value?: string }): string {
