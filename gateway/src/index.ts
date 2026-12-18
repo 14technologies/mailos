@@ -4,6 +4,7 @@
 // address, is sent to that MailOS to sign in and choose what to allow, and comes back. After that the gateway
 // passes the app's MCP requests on to that MailOS with the person's own MailOS access token. The token is
 // stored encrypted; no email or calendar content is stored or logged here.
+import { iconResponse } from "./icon.ts";
 import { discoverInstall, type FetchFn } from "./discovery.ts";
 import { mailosHostCandidates } from "./hosts.ts";
 import { DEFAULT_LICENSE_PUBLIC_KEY, verifyLicenseProof } from "./license.ts";
@@ -322,6 +323,7 @@ export async function handle(request: Request, env: Env, fetchFn: FetchFn = fetc
 	if (path === "/token" && method === "POST") return tokenEndpoint(env, request);
 	if (path === "/mcp" && ["POST", "GET", "DELETE"].includes(method)) return proxyMcp(env, request, fetchFn);
 	if (path === "/health") return json({ ok: true });
+	if (path === "/favicon.ico" || path === "/icon-512.png" || path === "/icon.png") return iconResponse();
 	if (path === "/" && method === "GET") return html(homePage(issuer));
 	return html(messagePage("Not found", `There is nothing at ${escapeHtml(path)}.`), 404);
 }

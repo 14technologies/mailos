@@ -16,7 +16,7 @@ export const PAGE_HEADERS = {
 };
 
 function shell(title: string, body: string): string {
-	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><main><img src="https://mail.14technologies.com/icon-96.png" alt="MailOS" width="44" height="44">${body}</main></body></html>`;
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><link rel="icon" href="/icon-512.png" type="image/png"><style>${STYLE}</style></head><body><main><img src="https://mail.14technologies.com/icon-96.png" alt="MailOS" width="44" height="44">${body}</main></body></html>`;
 }
 
 export function connectPage(input: { pending: string; clientName: string; returnTo: string; error?: string; value?: string }): string {
@@ -37,5 +37,5 @@ export function messagePage(title: string, message: string): string {
 export function homePage(issuer: string): string {
 	return shell("MailOS AI connector", `<h1>MailOS AI connector</h1>
 <p>This is the connection address for using MailOS from Claude, ChatGPT and other AI apps. Add <strong>${escapeHtml(issuer)}/mcp</strong> as a connector, then enter your own MailOS address when asked.</p>
-<p>It is for MailOS Pro and Team customers of <a href="https://14technologies.com">14 Technologies</a>. <a href="https://github.com/14technologies/mailos/blob/main/docs/email-assistant-and-mcp.md">How it works</a></p>`);
+<p>It works with any MailOS server, with or without a license. Made by <a href="https://14technologies.com">14 Technologies</a>. <a href="https://github.com/14technologies/mailos/blob/main/docs/email-assistant-and-mcp.md">How it works</a></p>`);
 }
