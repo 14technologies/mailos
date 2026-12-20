@@ -18,7 +18,7 @@ import { MessageDetailsPanel } from "./message-details-panel";
 import { SenderCheckBadge, SenderCheckNotice } from "./sender-check-notice";
 import { MessageOpenStatus } from "./message-open-status";
 import { MessageFollowUpStatus } from "@/components/follow-ups/message-follow-up-status";
-import { MessageRecipientsToggle } from "./message-recipients-toggle";
+import { MessageRecipientsToggle, RecipientsText } from "./message-recipients-toggle";
 import { formatMessageListTimestamp } from "./utils";
 import {
 	getConversationSender,
@@ -126,7 +126,6 @@ export function ConversationMessageCard({
 	ownAddress,
 	ownAddresses,
 	defaultExpanded = false,
-	showFullRecipientAddresses = false,
 }: ConversationMessageCardProps) {
 	const { t } = useLanguage();
 	const [locallyExpanded, setLocallyExpanded] = useState(defaultExpanded);
@@ -195,6 +194,10 @@ export function ConversationMessageCard({
 									</span>
 								)}
 							</div>
+							{/* A closed reply still says who it went to, so the thread reads without opening each one. */}
+							{!expanded && outbound && (
+								<RecipientsText toAddr={message.toAddr} ccAddr={message.ccAddr} bccAddr={message.bccAddr} ownAddresses={ownAddresses ?? []} className="mailos-chat-meta block text-xs text-neutral-500" />
+							)}
 							{!expanded && (
 								<span className={clsx(!locallyRead ? "font-semibold" : "text-neutral-500", "block truncate text-[13px] max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:text-sm")}>{message.snippet || t("thread.noPreview")}</span>
 							)}
@@ -214,15 +217,15 @@ export function ConversationMessageCard({
 							starOnly={!expanded}
 						/>
 					</span>
-					{expanded && !chatStyle && (
-						<div className="w-full pl-12 max-sm:pl-11">
+					{expanded && (
+						<div className={chatStyle ? "w-full" : "w-full pl-12 max-sm:pl-11"}>
 							<MessageRecipientsToggle
 								toAddr={message.toAddr}
 								ccAddr={message.ccAddr}
+								bccAddr={outbound ? message.bccAddr : null}
 								ownAddresses={ownAddresses ?? []}
 								open={detailsOpen}
 								onToggle={() => setDetailsOpen((open) => !open)}
-								fullAddresses={showFullRecipientAddresses}
 							/>
 						</div>
 					)}
