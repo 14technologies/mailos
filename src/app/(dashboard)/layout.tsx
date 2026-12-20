@@ -2,6 +2,8 @@
 
 import { SkipToContent } from "@/components/skip-to-content";
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { isMessageReadingPath } from "@/components/messages/reading-path";
 import {  Sparkles } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { AuthGuard } from "@/components/auth/auth-guard";
@@ -37,6 +39,8 @@ export default function DashboardLayout({
   const { assistantOpen, setAssistantOpen, assistantFullSize, setAssistantFullSize } = useDashboardState();
   const assistantEnabled = useAssistantAvailability();
   const assistantVisible = assistantEnabled === true && assistantOpen;
+  // Phones read an open message full screen, like Gmail: the message's own bar replaces the search bar.
+  const reading = isMessageReadingPath(usePathname() ?? "");
   useAppBadge();
 
   useEffect(() => {
@@ -64,7 +68,7 @@ export default function DashboardLayout({
                   </SidebarAside>
                   <div className="flex min-h-0 min-w-0 flex-col">
                     {/* Phones: one Gmail-style bar — menu, "Search in mail", inbox avatar. */}
-                    <header className="flex h-16 w-full shrink-0 items-center gap-3 pr-4 text-sm max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:pl-1 max-md:pr-1 mailos-mobile-searchbar">
+                    <header className={clsx(reading && "max-md:hidden", "flex h-16 w-full shrink-0 items-center gap-3 pr-4 text-sm max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:pl-1 max-md:pr-1 mailos-mobile-searchbar")}>
                       <MobileMenuButton />
                       <MailSearchInput mobileBar />
                       {/* <Link

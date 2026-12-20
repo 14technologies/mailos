@@ -29,9 +29,13 @@ function sanitizeEmailTemplateHtml(source: string): string {
 	return sanitizeHtmlFragment(source, { allowTemplatePlaceholders: true });
 }
 
-/** Whitespace-insensitive check for the stock MailOS layout (14 Technologies logo, "Sent by" footer). */
-function isStockTemplate(templateHtml: string): boolean {
-	const normalize = (value: string) => value.replace(/\s+/g, "");
+/**
+ * Whitespace-insensitive check for the stock MailOS layout (14 Technologies logo, "Sent by" footer).
+ * Saved templates have been through the sanitizer, which drops the <html>/<body> wrapper, so both
+ * sides are compared in their sanitized form.
+ */
+export function isStockTemplate(templateHtml: string): boolean {
+	const normalize = (value: string) => sanitizeEmailTemplateHtml(value).replace(/\s+/g, "");
 	return normalize(templateHtml) === normalize(DEFAULT_EMAIL_TEMPLATE_HTML);
 }
 
@@ -56,6 +60,21 @@ function parseConfig(value: string | null | undefined): EmailBrandingConfig {
 		};
 	} catch {
 		return { ...DEFAULT_CONFIG };
+	}
+}
+
+/** True when the organisation has its own outbound layout that a sender can choose to wrap a message in. */
+export async function hasOutboundEmailLayout(env: CloudflareEnv): Promise<boolean> {
+	try {
+		const [settings] = await getDb(env)
+			.select({ emailBranding: appSettings.emailBranding })
+			.from(appSettings)
+			.where(eq(appSettings.id, APP_SETTINGS_ID))
+			.limit(1);
+		const config = parseConfig(settings?.emailBranding);
+		return config.applyToOutbound && !isStockTemplate(config.templateHtml);
+	} catch {
+		return false;
 	}
 }
 

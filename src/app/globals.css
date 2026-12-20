@@ -510,6 +510,22 @@ button {
 	.dark .mailos-mobile-searchbar { background-color: #383a3e; }
 	.mailos-mobile-searchbar form[role="search"] { background-color: transparent !important; }
 }
+/* Gmail-style reader on phones: each message is a soft card, replies are tonal pills at the bottom. */
+:root {
+	--mailos-thread-card: #ffffff;
+	--mailos-thread-card-border: #e3e7ec;
+	--mailos-reply-pill: #dde6f3;
+	--mailos-reply-pill-text: #142033;
+}
+.dark {
+	--mailos-thread-card: #1e2327;
+	--mailos-thread-card-border: transparent;
+	--mailos-reply-pill: #c7d4e6;
+	--mailos-reply-pill-text: #0f1a28;
+}
+@media (max-width: 639px) {
+	.mailos-thread-card { background-color: var(--mailos-thread-card); border: 1px solid var(--mailos-thread-card-border); border-radius: 1.25rem; margin: 0 0.5rem 0.375rem; }
+}
 /* Soft shadows turn dark */
 .dark .shadow-neutral-200, .dark .shadow-neutral-300 { --tw-shadow-color: rgb(0 0 0 / 0.6); }
 /* HTML emails assume a white background: keep them on light "paper" inside the dark theme */
@@ -896,6 +912,16 @@ html.dark[data-accent="custom"] {
 	from { opacity: 0; transform: translateX(-20px); }
 	to { opacity: 1; transform: none; }
 }
+/* Phones, like iPhone: the message pushes in across the whole screen; back brings the list in
+   from a little to the left. */
+@keyframes mailos-push-in-full {
+	from { transform: translateX(100%); box-shadow: -12px 0 24px rgb(0 0 0 / 0.18); }
+	to { transform: none; box-shadow: -12px 0 24px rgb(0 0 0 / 0); }
+}
+@keyframes mailos-pop-back-full {
+	from { opacity: 0.6; transform: translateX(-30%); }
+	to { opacity: 1; transform: none; }
+}
 @keyframes mailos-fade-up {
 	from { opacity: 0; transform: translateY(6px); }
 	to { opacity: 1; transform: none; }
@@ -944,6 +970,14 @@ html.dark[data-accent="custom"] {
 		}
 		.mailos-pop-back {
 			animation: mailos-pop-back 160ms var(--motion-ease-emphasized) backwards;
+		}
+	}
+	@media (max-width: 767px) {
+		.mailos-reader-enter {
+			animation: mailos-push-in-full 340ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+		}
+		.mailos-pop-back {
+			animation: mailos-pop-back-full 320ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
 		}
 	}
 	@media (min-width: 1024px) {

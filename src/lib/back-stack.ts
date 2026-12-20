@@ -76,6 +76,22 @@ export function noteVisit(path: string) {
 	if (visited.length > 100) visited.splice(0, visited.length - 100);
 }
 
+/**
+ * Leaves the current screen for `path` the way Back would: when `path` is the screen before this
+ * one, step back in history (so the phone's Back doesn't reopen what was just closed); otherwise
+ * open `path` in place of the current entry.
+ */
+export function returnTo(path: string, navigate: (path: string) => void, replace: (path: string) => void = navigate) {
+	const current = window.location.pathname;
+	if (visited.length >= 2 && visited[visited.length - 1] === current && visited[visited.length - 2] === path) {
+		poppedByBrowser = true;
+		window.history.back();
+		return;
+	}
+	replaceNext = true;
+	replace(path);
+}
+
 export function setBackNavigator(navigate: ((path: string) => void) | null) {
 	navigateUp = navigate;
 }

@@ -79,6 +79,11 @@ export const Input = React.forwardRef(function Input({size,variant,containerClas
 export function Label({children,...props}){return React.createElement("label",props,children);}
 export function Select({children,containerClassName,...props}){return React.createElement("select",props,children);}
 export function Tooltip({children}){return children;}
+export function Dialog({open,children}){return open ? children : null;}
+export function DialogContent({children,closeLabel,overlayClassName,closeClassName,showCloseButton,onCloseAutoFocus,...props}){return React.createElement("div",props,children);}
+export function DialogHeader({children,...props}){return React.createElement("div",props,children);}
+export function DialogTitle({children,...props}){return React.createElement("h2",props,children);}
+export function DialogDescription({children,...props}){return React.createElement("p",props,children);}
 `;
 
 await build({

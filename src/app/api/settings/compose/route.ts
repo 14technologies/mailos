@@ -4,12 +4,15 @@ import { getEnv } from "@/lib/cloudflare";
 import { parseUndoSendSeconds } from "@/lib/compose/compose-utils";
 import { ComposePreferencesUnavailableError, getComposePreferences, updateComposePreferences } from "@/lib/compose/preferences";
 import type { ComposePreferences } from "@/lib/compose/types";
+import { hasOutboundEmailLayout } from "@/lib/branding/email";
 
 export async function GET(request: Request) {
 	const env = getEnv();
 	const auth = await requireSessionUser(env, request);
 	if (auth.error) return auth.error;
-	return NextResponse.json(await getComposePreferences(env, auth.user.id));
+	const [preferences, companyLayout] = await Promise.all([getComposePreferences(env, auth.user.id), hasOutboundEmailLayout(env)]);
+	// companyLayout: the composer's HTML mode may offer to wrap a message in the organisation's own layout.
+	return NextResponse.json({ ...preferences, companyLayout });
 }
 
 export async function PATCH(request: Request) {

@@ -1,25 +1,18 @@
 "use client";
 
 import { createElement, useEffect, useState } from "react";
-import { Ban, FileCode2, Forward, Info, Mail, MailOpen, MoreVertical, Reply, ReplyAll, Star } from "@/components/icons";
-import { useCompose } from "@/components/compose/compose-context";
+import { Ban, FileCode2, Forward, Mail, MailOpen, MoreVertical, Reply, ReplyAll, Star } from "@/components/icons";
 import { MessageSourceDialog } from "@/components/messages/message-source-dialog";
 import { MessageActionMenu, MessageActionMenuItem, MessageActionMenuSeparator } from "@/components/message-actions/action-menu";
-import { getOwnAddressForMessage } from "@/app/(dashboard)/inbox/[messageId]/utils";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import {
 	blockMessageContact,
-	createForwardDraft,
-	createReplyDraft,
 	getMoveMessageActions,
-	getReplyRecipients,
-	getReplyThreading,
-	hasAdditionalRecipients,
 	runSingleMessageAction,
 } from "@/components/message-actions/utils";
+import { useMessageReply } from "./use-message-reply";
 import { toggleMessageStar } from "./message-list-row-actions-utils";
 import type { ThreadMessageActionsProps } from "./thread-message-actions-types";
 import type { ReplyMode } from "@/components/message-actions/types";
@@ -30,20 +23,13 @@ export function ThreadMessageActions({
 	ownAddress,
 	ownAddresses = [],
 	starOnly = false,
-	detailsOpen = false,
-	onToggleDetails,
+	starInMenu = false,
 }: ThreadMessageActionsProps) {
 	const { t } = useLanguage();
-	const { openDraftComposer } = useCompose();
 	const [starred, setStarred] = useState(message.starred);
 	const [sourceOpen, setSourceOpen] = useState(false);
-	const [pending, setPending] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const canReplyAll = hasAdditionalRecipients(message, ownAddresses);
+	const { reply, forward, canReplyAll, pending, setPending, error, setError } = useMessageReply(message, mailboxId, ownAddress, ownAddresses);
 	const moveActions = getMoveMessageActions(message.status, message.direction);
-	const replyFromAddress = ownAddresses.length > 0
-		? getOwnAddressForMessage(message, ownAddresses)
-		: ownAddress;
 
 	useEffect(() => setStarred(message.starred), [message.starred]);
 
@@ -59,47 +45,8 @@ export function ThreadMessageActions({
 		}
 	}
 
-	async function onReply(mode: ReplyMode) {
-		setPending(true);
-		setError(null);
-		try {
-			const draftId = await createReplyDraft({
-				mailboxId,
-				senderAddress: message.fromAddr,
-				ownAddress: replyFromAddress,
-				subject: message.subject,
-				bodyText: message.textBody,
-				bodyHtml: message.htmlBody,
-				sentAt: message.createdAt,
-				recipients: getReplyRecipients(message, ownAddresses, mode),
-				threading: getReplyThreading(message),
-			});
-			openDraftComposer(draftId);
-		} catch (nextError) {
-			setError(nextError instanceof Error ? nextError.message : t("message.error.reply"));
-		} finally {
-			setPending(false);
-		}
-	}
-
-	async function onForward() {
-		setPending(true);
-		setError(null);
-		try {
-			const draftId = await createForwardDraft({
-				mailboxId,
-				ownAddress: replyFromAddress,
-				message,
-				bodyText: message.textBody,
-				bodyHtml: message.htmlBody,
-			});
-			openDraftComposer(draftId);
-		} catch (nextError) {
-			setError(nextError instanceof Error ? nextError.message : t("message.error.forward"));
-		} finally {
-			setPending(false);
-		}
-	}
+	const onReply = (mode: ReplyMode) => void reply(mode);
+	const onForward = () => void forward();
 
 	async function onMessageAction(action: Parameters<typeof runSingleMessageAction>[1]) {
 		setPending(true);
@@ -130,22 +77,7 @@ export function ThreadMessageActions({
 	return (
 		<div className="flex items-center gap-0.5">
 			{error && <span role="alert" className="mr-1 max-w-32 truncate text-xs text-red-600" title={error}>{error}</span>}
-			{onToggleDetails && (
-				<Tooltip label={t("message.details")}>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						className={cn("h-8 w-8 px-0", detailsOpen && "bg-neutral-100 text-neutral-900")}
-						aria-label={t("message.details")}
-						aria-expanded={detailsOpen}
-						onClick={onToggleDetails}
-					>
-						<Info className="h-4 w-4" />
-					</Button>
-				</Tooltip>
-			)}
-			<Tooltip label={starred ? t("message.removeStar") : t("message.star")}>
+			{!starInMenu && <Tooltip label={starred ? t("message.removeStar") : t("message.star")}>
 				<Button
 					type="button"
 					variant="ghost"
@@ -158,7 +90,7 @@ export function ThreadMessageActions({
 				>
 					<Star className={starred ? "h-4 w-4 fill-amber-400 text-amber-400" : "h-4 w-4"} />
 				</Button>
-			</Tooltip>
+			</Tooltip>}
 			{!starOnly && (
 				<>
 					<Tooltip label={t("message.reply")}>
@@ -169,7 +101,7 @@ export function ThreadMessageActions({
 							className="h-8 w-8 px-0"
 							aria-label={t("message.reply")}
 							disabled={pending}
-							onClick={() => void onReply("reply")}
+							onClick={() => onReply("reply")}
 						>
 							<Reply className="h-4 w-4" />
 						</Button>
@@ -189,17 +121,22 @@ export function ThreadMessageActions({
 							</Button>
 						}
 					>
-						<MessageActionMenuItem icon={<Reply className="h-4 w-4" />} onSelect={() => void onReply("reply")}>
+						<MessageActionMenuItem icon={<Reply className="h-4 w-4" />} onSelect={() => onReply("reply")}>
 							{t("message.reply")}
 						</MessageActionMenuItem>
 						{canReplyAll && (
-							<MessageActionMenuItem icon={<ReplyAll className="h-4 w-4" />} onSelect={() => void onReply("replyAll")}>
+							<MessageActionMenuItem icon={<ReplyAll className="h-4 w-4" />} onSelect={() => onReply("replyAll")}>
 								{t("message.replyAll")}
 							</MessageActionMenuItem>
 						)}
-						<MessageActionMenuItem icon={<Forward className="h-4 w-4" />} onSelect={() => void onForward()}>
+						<MessageActionMenuItem icon={<Forward className="h-4 w-4" />} onSelect={() => onForward()}>
 							{t("message.forward")}
 						</MessageActionMenuItem>
+						{starInMenu && (
+							<MessageActionMenuItem icon={<Star className={starred ? "h-4 w-4 fill-amber-400 text-amber-400" : "h-4 w-4"} />} onSelect={() => void onToggleStar()}>
+								{starred ? t("message.removeStar") : t("message.star")}
+							</MessageActionMenuItem>
+						)}
 						<MessageActionMenuItem icon={<FileCode2 className="h-4 w-4" />} onSelect={() => setSourceOpen(true)}>
 							{t("message.showOriginal")}
 						</MessageActionMenuItem>
