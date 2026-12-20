@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { FileText, Inbox, Menu, Pencil, Send } from "@/components/icons";
+import { FileText, Inbox, Megaphone, Pencil, Send } from "@/components/icons";
 import type { LucideIcon } from "@/components/icons";
 import { useCompose } from "@/components/compose/compose-context";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
@@ -82,14 +82,15 @@ function ComposeFab({ label, onOpen }: { label: string; onOpen: () => void }) {
 }
 
 /**
- * Phone navigation: Inbox, Drafts, Sent and Menu at the bottom where thumbs reach,
- * with the Compose button floating above it on mail lists. Menu opens the section's full menu
- * (folders, settings…). Hidden from tablet width up.
+ * Phone navigation: Inbox, Drafts, Sent and Campaigns at the bottom where thumbs reach,
+ * with the Compose button floating above it on mail lists. The full menu (folders, Calendar,
+ * Drive, settings…) is the menu button in the top bar, so it isn't repeated here.
+ * Hidden from tablet width up.
  */
 export function MobileBottomNav() {
 	const { t } = useLanguage();
 	const pathname = usePathname() ?? "";
-	const { toggle, mobileOpen } = useSidebar();
+	const { mobileOpen } = useSidebar();
 	const { openComposer, open: composing } = useCompose();
 	// Same count as the menu's Inbox: the selected mailbox.
 	const { selectedMailbox, isLoading } = useSelectedMailbox();
@@ -132,11 +133,12 @@ export function MobileBottomNav() {
 	// the bar comes back when either ends.
 	if (hidden) return null;
 
-	// The three mail places people open most; Calendar, Drive and everything else are in Menu.
+	// The mail places people open most, and Campaigns; everything else is in the top bar's menu.
 	const tabs = [
 		<Tab key="inbox" href="/inbox" label={t("navigation.inbox")} icon={Inbox} active={isAt("/inbox")} badge={unread} />,
 		<Tab key="drafts" href="/drafts" label={t("navigation.drafts")} icon={FileText} active={isAt("/drafts")} />,
 		<Tab key="sent" href="/sent" label={t("navigation.sent")} icon={Send} active={isAt("/sent")} />,
+		<Tab key="campaigns" href="/campaigns" label={t("navigation.campaigns")} icon={Megaphone} active={isAt("/campaigns")} />,
 	];
 
 	return (
@@ -147,17 +149,8 @@ export function MobileBottomNav() {
 				className="shrink-0 border-t border-neutral-200 bg-white md:hidden"
 				style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
 			>
-				<div className="grid h-16 items-center" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
+				<div className="grid h-16 items-center" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
 					{tabs}
-					<button
-						type="button"
-						onClick={toggle}
-						aria-expanded={mobileOpen}
-						className={clsx("flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-medium", mobileOpen ? "text-neutral-900" : "text-neutral-600")}
-					>
-						<span className={clsx("flex h-8 w-16 items-center justify-center rounded-full", mobileOpen && "bg-blue-100 text-blue-900")}><Menu size={22} /></span>
-						{t("bottomNav.menu")}
-					</button>
 				</div>
 			</nav>
 		</>

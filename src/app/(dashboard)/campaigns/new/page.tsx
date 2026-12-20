@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { AlertTriangle, ArrowLeft, Download, FileSpreadsheet, Loader2, Send, Upload } from "@/components/icons";
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, Download, FileSpreadsheet, Loader2, Send, Sparkles, Upload } from "@/components/icons";
+import { CampaignAiWriter } from "@/components/campaigns/campaign-ai-writer";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { Button } from "@/components/ui/button";
@@ -18,12 +19,42 @@ import { cleanEmail, isValidRecipientEmail, missingFields, renderMessage } from 
 import { DEFAULT_SCHEDULE, SCHEDULE_LIMITS, planNextSend, type CampaignSchedule } from "@/lib/campaigns/schedule";
 import { TEMPLATE_GRID, gridToCsv, gridToXlsx, readSpreadsheet, type SheetData } from "@/lib/campaigns/spreadsheet";
 import type { CampaignSummary, CreateCampaignInput } from "@/lib/campaigns/types";
+import type { CampaignAssistResult } from "@/lib/campaigns/assist";
+import { campaignMessageTips, greetingLine, type CampaignTip } from "@/lib/campaigns/tips";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
 
 const DAY_KEYS: TranslationKey[] = ["campaigns.day.sun", "campaigns.day.mon", "campaigns.day.tue", "campaigns.day.wed", "campaigns.day.thu", "campaigns.day.fri", "campaigns.day.sat"];
 /** Monday first, the international (ISO) order. */
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+/** Ready-made sending speeds, so nobody has to think in seconds; Custom shows the numbers. */
+type Pace = "gentle" | "balanced" | "fast";
+const PACES: Record<Pace, Pick<CampaignSchedule, "dailyLimit" | "minGapSeconds" | "maxGapSeconds">> = {
+	gentle: { dailyLimit: 50, minGapSeconds: 120, maxGapSeconds: 300 },
+	balanced: { dailyLimit: 150, minGapSeconds: 60, maxGapSeconds: 180 },
+	fast: { dailyLimit: 400, minGapSeconds: 20, maxGapSeconds: 60 },
+};
+const PACE_ORDER: (Pace | "custom")[] = ["gentle", "balanced", "fast", "custom"];
+const PACE_LABELS: Record<Pace | "custom", TranslationKey> = { gentle: "campaigns.pace.gentle", balanced: "campaigns.pace.balanced", fast: "campaigns.pace.fast", custom: "campaigns.pace.custom" };
+const PACE_HINTS: Record<Pace | "custom", TranslationKey> = { gentle: "campaigns.pace.gentleHint", balanced: "campaigns.pace.balancedHint", fast: "campaigns.pace.fastHint", custom: "campaigns.pace.customHint" };
+
+function paceOf(schedule: CampaignSchedule): Pace | null {
+	return (Object.keys(PACES) as Pace[]).find((pace) => {
+		const preset = PACES[pace];
+		return preset.dailyLimit === schedule.dailyLimit && preset.minGapSeconds === schedule.minGapSeconds && preset.maxGapSeconds === schedule.maxGapSeconds;
+	}) ?? null;
+}
+
+function tipText(tip: CampaignTip, t: ReturnType<typeof useLanguage>["t"]): string {
+	switch (tip.kind) {
+		case "personal": return t("campaigns.tip.personal");
+		case "subjectLong": return t("campaigns.tip.subjectLong");
+		case "shouting": return t("campaigns.tip.shouting");
+		case "spammy": return t("campaigns.tip.spammy", { phrase: tip.phrase });
+		case "links": return t("campaigns.tip.links");
+	}
+}
 
 function guessColumn(data: SheetData, test: RegExp, exclude: string[] = []): string | null {
 	return data.columns.find((c) => !exclude.includes(c) && test.test(c.trim())) ?? null;
@@ -131,6 +162,10 @@ export default function NewCampaignPage() {
 	const [unsubscribeLink, setUnsubscribeLink] = useState(true);
 	const [stopAfterFailures, setStopAfterFailures] = useState(5);
 	const [saving, setSaving] = useState<"draft" | "start" | "test" | null>(null);
+	const [showColumns, setShowColumns] = useState(false);
+	const [customPace, setCustomPace] = useState(false);
+	/** What the form held before the AI wrote it, for Undo. */
+	const [beforeAi, setBeforeAi] = useState<{ name: string; subject: string; body: string; design: CampaignDesign } | null>(null);
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
 	const senderOptions = useMemo(() => mailboxes.flatMap((mailbox) => {
@@ -140,6 +175,29 @@ export default function NewCampaignPage() {
 	// The first address is preselected until the user picks one.
 	const sender = chosenSender || senderOptions[0]?.value || "";
 	const zones = useMemo(() => timeZones(schedule.timeZone), [schedule.timeZone]);
+
+	function applyAi(result: CampaignAssistResult) {
+		setBeforeAi((current) => current ?? { name, subject, body, design });
+		if (result.name && (!name || name === fileName.replace(/\.[^.]+$/, ""))) setName(result.name);
+		setSubject(result.subject);
+		setBody(result.body);
+		setDesign((current) => ({
+			...current,
+			heading: result.heading || current.heading,
+			preheader: result.preheader || current.preheader,
+			buttonText: result.buttonText || current.buttonText,
+			buttonUrl: result.buttonUrl || current.buttonUrl,
+		}));
+	}
+
+	function undoAi() {
+		if (!beforeAi) return;
+		setName(beforeAi.name);
+		setSubject(beforeAi.subject);
+		setBody(beforeAi.body);
+		setDesign(beforeAi.design);
+		setBeforeAi(null);
+	}
 
 	async function loadFile(file: File) {
 		setReading(true);
@@ -220,6 +278,8 @@ export default function NewCampaignPage() {
 	}) : null;
 	const designTexts = designed ? `\n${design.heading}\n${design.preheader}\n${design.buttonText}\n${design.buttonUrl}\n${design.footer}` : "";
 	const unknownFields = sheet ? missingFields(`${subject}\n${body}${designTexts}`, [...sheet.columns, "email", "name"]) : [];
+	// Tips only for what is typed here; a subject or message taken from a column is the sender's own per row.
+	const tips = sheet ? campaignMessageTips(subjectColumn ? "" : subject, bodyColumn ? "" : body, nameColumn || null) : [];
 	const days = estimateDays(checked.valid, schedule);
 	const previewStatus = checked.status[previewIndex] ?? "ok";
 	// When the first email would go out, so a campaign started after hours doesn't look stuck.
@@ -242,6 +302,9 @@ export default function NewCampaignPage() {
 	if (designed && design.buttonText.trim() && (!design.buttonUrl.trim() || (!design.buttonUrl.trim().startsWith("{{") && !safeButtonUrl(design.buttonUrl.replace(/\{\{[^{}]*\}\}/g, "x"))))) {
 		problems.push(t("campaigns.problem.buttonUrl"));
 	}
+
+	const pace = paceOf(schedule);
+	const showPaceFields = customPace || !pace;
 
 	function updateSchedule(patch: Partial<CampaignSchedule>) {
 		setSchedule((current) => ({ ...current, ...patch }));
@@ -346,6 +409,17 @@ export default function NewCampaignPage() {
 				</Section>
 
 				<Section step={2} title={t("campaigns.step.columns")} description={t("campaigns.step.columnsHint")}>
+					{/* Found on their own: show what was picked, and the choices only when asked or when none works. */}
+					{sheet && checked.valid > 0 && !showColumns ? (
+						<div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-neutral-50 px-4 py-3 text-sm text-neutral-800">
+							<Check className="h-4 w-4 shrink-0 text-teal-700" />
+							<span className="min-w-0 flex-1">
+								{t("campaigns.columns.detected", { email: emailColumn })}
+								{nameColumn && <> · {t("campaigns.columns.detectedName", { name: nameColumn })}</>}
+							</span>
+							<button type="button" onClick={() => setShowColumns(true)} className="font-medium text-teal-700 hover:underline">{t("campaigns.columns.change")}</button>
+						</div>
+					) : (
 					<div className="grid gap-4 sm:grid-cols-2">
 						{([
 							["campaigns.column.email", emailColumn, setEmailColumn, false],
@@ -362,6 +436,7 @@ export default function NewCampaignPage() {
 							</div>
 						))}
 					</div>
+					)}
 					{sheet && (
 						<p className="mt-4 text-sm text-neutral-700">
 							{t("campaigns.check.valid", { count: checked.valid })}
@@ -372,6 +447,15 @@ export default function NewCampaignPage() {
 				</Section>
 
 				<Section step={3} title={t("campaigns.step.message")} description={t("campaigns.step.messageHint")}>
+					<CampaignAiWriter
+						columns={sheet?.columns ?? []}
+						sample={sheet?.rows.find((_row, index) => checked.status[index] === "ok")}
+						senderName={senderOptions.find((o) => o.value === sender)?.displayName ?? ""}
+						designed={designed}
+						onWritten={applyAi}
+						canUndo={!!beforeAi}
+						onUndo={undoAi}
+					/>
 					<div className="grid gap-4 sm:grid-cols-2">
 						<div className="space-y-1.5">
 							<Label htmlFor="campaign-name">{t("campaigns.field.name")}</Label>
@@ -406,6 +490,19 @@ export default function NewCampaignPage() {
 					)}
 					{unknownFields.length > 0 && (
 						<p className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{t("campaigns.field.unknown", { fields: unknownFields.join(", ") })}</p>
+					)}
+					{tips.length > 0 && (
+						<ul aria-label={t("campaigns.tip.title")} className="mt-3 space-y-1.5 rounded-xl bg-neutral-50 px-3 py-2.5 text-sm text-neutral-700">
+							{tips.map((tip) => (
+								<li key={tip.kind} className="flex items-start gap-2">
+									<Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
+									<span className="flex-1">{tipText(tip, t)}</span>
+									{tip.kind === "personal" && (
+										<button type="button" onClick={() => setBody((current) => `${greetingLine(tip.column, t("campaigns.tip.greetingWord"), t("campaigns.tip.greetingFallback"))}\n\n${current.trimStart()}`)} className="shrink-0 font-medium text-teal-700 hover:underline">{t("campaigns.tip.addGreeting")}</button>
+									)}
+								</li>
+							))}
+						</ul>
 					)}
 					<fieldset className="mt-5">
 						<legend className="mb-2 text-sm font-medium text-neutral-800">{t("campaigns.design.title")}</legend>
@@ -516,27 +613,66 @@ export default function NewCampaignPage() {
 								<Input id="campaign-start-at" type="datetime-local" value={startLocal} onChange={(event) => setStartLocal(event.target.value)} />
 							</div>
 						)}
-						<div className="space-y-1.5">
-							<Label htmlFor="campaign-tz">{t("campaigns.send.timeZone")}</Label>
-							<Select id="campaign-tz" containerClassName="flex h-10 w-full" value={schedule.timeZone} onChange={(event) => updateSchedule({ timeZone: event.target.value })}>
-								{zones.map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, " ")}</option>)}
-							</Select>
+					</div>
+					<fieldset className="mt-5">
+						<legend className="mb-2 text-sm font-medium text-neutral-800">{t("campaigns.pace.title")}</legend>
+						<div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+							{PACE_ORDER.map((option) => {
+								const selected = option === "custom" ? showPaceFields : !customPace && pace === option;
+								return (
+									<button
+										key={option}
+										type="button"
+										role="radio"
+										aria-checked={selected}
+										onClick={() => {
+											if (option === "custom") { setCustomPace(true); return; }
+											setCustomPace(false);
+											updateSchedule(PACES[option]);
+										}}
+										className={cn("rounded-xl border px-4 py-3 text-left transition-colors", selected ? "border-teal-700 bg-teal-50 ring-1 ring-teal-700" : "border-neutral-300 hover:border-neutral-500")}
+									>
+										<span className="block text-sm font-medium text-neutral-900">{t(PACE_LABELS[option])}</span>
+										<span className="mt-0.5 block text-xs text-neutral-600">{t(PACE_HINTS[option])}</span>
+									</button>
+								);
+							})}
 						</div>
-						<div className="space-y-1.5">
-							<Label htmlFor="campaign-daily">{t("campaigns.send.dailyLimit")}</Label>
-							<Input id="campaign-daily" type="number" min={1} max={SCHEDULE_LIMITS.maxDailyLimit} value={schedule.dailyLimit} onChange={(event) => updateSchedule({ dailyLimit: Math.max(1, Math.min(SCHEDULE_LIMITS.maxDailyLimit, Number(event.target.value) || 1)) })} />
-							<p className="text-xs text-neutral-500">{t("campaigns.send.dailyLimitHint")}</p>
-						</div>
-						<div className="space-y-1.5">
-							<Label>{t("campaigns.send.gap")}</Label>
-							<div className="flex items-center gap-2">
-								<Input aria-label={t("campaigns.send.gapMin")} type="number" min={SCHEDULE_LIMITS.minGapSeconds} value={schedule.minGapSeconds} onChange={(event) => updateSchedule({ minGapSeconds: Math.max(SCHEDULE_LIMITS.minGapSeconds, Number(event.target.value) || SCHEDULE_LIMITS.minGapSeconds) })} />
-								<span className="text-sm text-neutral-600">–</span>
-								<Input aria-label={t("campaigns.send.gapMax")} type="number" min={schedule.minGapSeconds} value={schedule.maxGapSeconds} onChange={(event) => updateSchedule({ maxGapSeconds: Math.max(schedule.minGapSeconds, Number(event.target.value) || schedule.minGapSeconds) })} />
-								<span className="shrink-0 text-sm text-neutral-600">{t("campaigns.send.seconds")}</span>
+					</fieldset>
+					{showPaceFields && (
+						<div className="mt-4 grid gap-4 sm:grid-cols-2">
+							<div className="space-y-1.5">
+								<Label htmlFor="campaign-daily">{t("campaigns.send.dailyLimit")}</Label>
+								<Input id="campaign-daily" type="number" min={1} max={SCHEDULE_LIMITS.maxDailyLimit} value={schedule.dailyLimit} onChange={(event) => updateSchedule({ dailyLimit: Math.max(1, Math.min(SCHEDULE_LIMITS.maxDailyLimit, Number(event.target.value) || 1)) })} />
+								<p className="text-xs text-neutral-500">{t("campaigns.send.dailyLimitHint")}</p>
 							</div>
-							<p className="text-xs text-neutral-500">{t("campaigns.send.gapHint")}</p>
+							<div className="space-y-1.5">
+								<Label>{t("campaigns.send.gap")}</Label>
+								<div className="flex items-center gap-2">
+									<Input aria-label={t("campaigns.send.gapMin")} type="number" min={SCHEDULE_LIMITS.minGapSeconds} value={schedule.minGapSeconds} onChange={(event) => updateSchedule({ minGapSeconds: Math.max(SCHEDULE_LIMITS.minGapSeconds, Number(event.target.value) || SCHEDULE_LIMITS.minGapSeconds) })} />
+									<span className="text-sm text-neutral-600">–</span>
+									<Input aria-label={t("campaigns.send.gapMax")} type="number" min={schedule.minGapSeconds} value={schedule.maxGapSeconds} onChange={(event) => updateSchedule({ maxGapSeconds: Math.max(schedule.minGapSeconds, Number(event.target.value) || schedule.minGapSeconds) })} />
+									<span className="shrink-0 text-sm text-neutral-600">{t("campaigns.send.seconds")}</span>
+								</div>
+								<p className="text-xs text-neutral-500">{t("campaigns.send.gapHint")}</p>
+							</div>
 						</div>
+					)}
+					<div className="mt-5 grid gap-4 sm:grid-cols-2">
+						<fieldset>
+							<legend className="mb-2 text-sm font-medium text-neutral-800">{t("campaigns.send.days")}</legend>
+							<div className="flex flex-wrap gap-1.5">
+								{DAY_ORDER.map((day) => {
+									const on = schedule.days.includes(day);
+									return (
+										<button key={day} type="button" aria-pressed={on} onClick={() => updateSchedule({ days: on ? schedule.days.filter((d) => d !== day) : [...schedule.days, day].sort() })}
+											className={cn("min-w-12 rounded-full border px-3 py-1.5 text-sm", on ? "border-teal-700 bg-teal-700 text-white" : "border-neutral-300 text-neutral-700 hover:bg-neutral-50")}>
+											{t(DAY_KEYS[day])}
+										</button>
+									);
+								})}
+							</div>
+						</fieldset>
 						<div className="space-y-1.5">
 							<Label>{t("campaigns.send.hours")}</Label>
 							<div className="flex items-center gap-2">
@@ -546,35 +682,34 @@ export default function NewCampaignPage() {
 							</div>
 						</div>
 					</div>
-					<fieldset className="mt-4">
-						<legend className="mb-2 text-sm font-medium text-neutral-800">{t("campaigns.send.days")}</legend>
-						<div className="flex flex-wrap gap-1.5">
-							{DAY_ORDER.map((day) => {
-								const on = schedule.days.includes(day);
-								return (
-									<button key={day} type="button" aria-pressed={on} onClick={() => updateSchedule({ days: on ? schedule.days.filter((d) => d !== day) : [...schedule.days, day].sort() })}
-										className={cn("min-w-12 rounded-full border px-3 py-1.5 text-sm", on ? "border-teal-700 bg-teal-700 text-white" : "border-neutral-300 text-neutral-700 hover:bg-neutral-50")}>
-										{t(DAY_KEYS[day])}
-									</button>
-								);
-							})}
-						</div>
-					</fieldset>
-					<div className="mt-5 space-y-4">
-						{([
-							[unsubscribeLink, setUnsubscribeLink, "campaigns.send.unsubscribe", "campaigns.send.unsubscribeHint"],
-							[trackOpens, setTrackOpens, "campaigns.send.trackOpens", "campaigns.send.trackOpensHint"],
-						] as [boolean, (v: boolean) => void, TranslationKey, TranslationKey][]).map(([value, setValue, label, hint]) => (
-							<div key={label} className="flex items-start justify-between gap-4">
-								<div><p className="text-sm font-medium text-neutral-800">{t(label)}</p><p className="text-xs text-neutral-500">{t(hint)}</p></div>
-								<Switch checked={value} onCheckedChange={setValue} aria-label={t(label)} />
+					{/* Sensible defaults the sender rarely changes: their time zone, an unsubscribe link, no tracking. */}
+					<details className="group mt-5 rounded-xl border border-neutral-200">
+						<summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium text-neutral-800 [&::-webkit-details-marker]:hidden">
+							{t("campaigns.more")}
+							<ChevronDown className="h-4 w-4 text-neutral-500 transition-transform group-open:rotate-180" />
+						</summary>
+						<div className="space-y-4 border-t border-neutral-200 px-4 py-4">
+							<div className="space-y-1.5">
+								<Label htmlFor="campaign-tz">{t("campaigns.send.timeZone")}</Label>
+								<Select id="campaign-tz" containerClassName="flex h-10 w-full" value={schedule.timeZone} onChange={(event) => updateSchedule({ timeZone: event.target.value })}>
+									{zones.map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, " ")}</option>)}
+								</Select>
 							</div>
-						))}
-						<div className="flex items-start justify-between gap-4">
-							<div><Label htmlFor="campaign-stop" className="text-sm font-medium text-neutral-800">{t("campaigns.send.stopAfter")}</Label><p className="text-xs text-neutral-500">{t("campaigns.send.stopAfterHint")}</p></div>
-							<Input id="campaign-stop" type="number" min={0} max={100} className="w-20" value={stopAfterFailures} onChange={(event) => setStopAfterFailures(Math.max(0, Math.min(100, Number(event.target.value) || 0)))} />
+							{([
+								[unsubscribeLink, setUnsubscribeLink, "campaigns.send.unsubscribe", "campaigns.send.unsubscribeHint"],
+								[trackOpens, setTrackOpens, "campaigns.send.trackOpens", "campaigns.send.trackOpensHint"],
+							] as [boolean, (v: boolean) => void, TranslationKey, TranslationKey][]).map(([value, setValue, label, hint]) => (
+								<div key={label} className="flex items-start justify-between gap-4">
+									<div><p className="text-sm font-medium text-neutral-800">{t(label)}</p><p className="text-xs text-neutral-500">{t(hint)}</p></div>
+									<Switch checked={value} onCheckedChange={setValue} aria-label={t(label)} />
+								</div>
+							))}
+							<div className="flex items-start justify-between gap-4">
+								<div><Label htmlFor="campaign-stop" className="text-sm font-medium text-neutral-800">{t("campaigns.send.stopAfter")}</Label><p className="text-xs text-neutral-500">{t("campaigns.send.stopAfterHint")}</p></div>
+								<Input id="campaign-stop" type="number" min={0} max={100} className="w-20" value={stopAfterFailures} onChange={(event) => setStopAfterFailures(Math.max(0, Math.min(100, Number(event.target.value) || 0)))} />
+							</div>
 						</div>
-					</div>
+					</details>
 					{!unsubscribeLink && <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{t("campaigns.send.unsubscribeWarning")}</p>}
 				</Section>
 
