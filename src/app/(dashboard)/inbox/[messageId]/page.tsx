@@ -350,10 +350,10 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
                 <MessageRecipientsToggle
                   toAddr={message.toAddr}
                   ccAddr={message.ccAddr}
+                  bccAddr={message.direction === "outbound" ? message.bccAddr : null}
                   ownAddresses={ownAddresses}
                   open={detailsOpen}
                   onToggle={() => setDetailsOpen((open) => !open)}
-                  fullAddresses={showFullRecipientAddresses}
                 />
               </div>
             </div>

@@ -26,10 +26,10 @@ const { summarizeRecipients } = await load("src/components/messages/recipient-su
 const { isMessageReadingPath } = await load("src/components/messages/reading-path.ts", "reading-path");
 
 test("recipient line reads like Gmail: me first, then names", () => {
-	assert.equal(summarizeRecipients("Careers <careers@codeesk.com>, Me <Mohsin@Example.com>", null, ["mohsin@example.com"], "me"), "me, Careers");
-	assert.equal(summarizeRecipients("sales@example.com", "Ann <ann@example.com>", [], "me"), "sales, Ann");
-	assert.equal(summarizeRecipients("a@x.com, a@x.com", null, [], "me"), "a");
-	assert.equal(summarizeRecipients("a@x.com, b@x.com, c@x.com, d@x.com, e@x.com", null, [], "me"), "a, b, c, +2");
+	assert.equal(summarizeRecipients("Careers <careers@codeesk.com>, Me <Mohsin@Example.com>", null, ["mohsin@example.com"], "me"), "me <Mohsin@Example.com>, Careers <careers@codeesk.com>");
+	assert.equal(summarizeRecipients("sales@example.com", "Ann <ann@example.com>", [], "me"), "sales@example.com, Ann <ann@example.com>");
+	assert.equal(summarizeRecipients("a@x.com, A@X.com", null, [], "me"), "a@x.com");
+	assert.equal(summarizeRecipients("a@x.com, b@x.com, c@x.com, d@x.com, e@x.com", null, [], "me"), "a@x.com, b@x.com, c@x.com, +2");
 	assert.equal(summarizeRecipients(null, null, ["me@x.com"], "me"), "");
 });
 
@@ -42,6 +42,8 @@ test("phones read open messages full screen, not lists or other pages", () => {
 	}
 });
 
-test("full recipient addresses setting shows name and address", () => {
-	assert.equal(summarizeRecipients("Ann <ann@example.com>, me@x.com", null, ["me@x.com"], "me", 3, true), "me, Ann <ann@example.com>");
+test("every recipient shows its address after the name", () => {
+	assert.equal(summarizeRecipients("Ann <ann@example.com>, me@x.com", null, ["me@x.com"], "me"), "me <me@x.com>, Ann <ann@example.com>");
+	// A "name" that is just the address again is not repeated.
+	assert.equal(summarizeRecipients("\"bob@x.com\" <bob@x.com>", null, [], "me"), "bob@x.com");
 });
