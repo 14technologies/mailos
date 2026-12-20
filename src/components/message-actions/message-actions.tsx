@@ -368,7 +368,10 @@ export function MessageActions({
 		const row = element;
 		const groups = actionGroups ? actionGroups.split(",") : [];
 		function update() {
-			const next = getVisibleActionCount({ availableWidth: row.clientWidth, groups });
+			const fit = getVisibleActionCount({ availableWidth: row.clientWidth, groups });
+			// Phones keep Gmail's short bar: archive, delete and read/unread, the rest in the menu.
+			const phone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 639px)").matches;
+			const next = phone ? Math.min(fit, groups.filter((group) => group === "primary").length) : fit;
 			setVisibleCount((current) => (current === next ? current : next));
 		}
 		update();
@@ -382,21 +385,22 @@ export function MessageActions({
 		<div className="flex min-w-0 flex-1 items-center gap-2 text-neutral-600">
 			{error && <span role="alert" className="text-xs text-red-600">{error}</span>}
 
-			{/* Reply is the primary action for an open message: a solid labelled button that never moves into the overflow menu. */}
+			{/* Reply stays first and never moves into the menu, as a plain icon like the rest of the row; phones use the Reply bar at the bottom. */}
 			<Tooltip label={shortcutsEnabled ? t("actions.replyHint") : t("message.reply")}>
 				<Button
 					type="button"
-					size="sm"
-					className="h-8 shrink-0 gap-1.5 rounded-full px-3.5 text-sm font-medium"
+					variant="ghost"
+					size="roundedSM"
+					className="h-8 w-8 shrink-0 p-0 max-sm:hidden"
+					aria-label={t("message.reply")}
 					disabled={disabled}
 					onClick={() => void handleReply("reply")}
 				>
 					<Reply size={iconSize} />
-					<span>{t("message.reply")}</span>
 				</Button>
 			</Tooltip>
 
-			<div ref={actionsRef} className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+			<div ref={actionsRef} className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden max-sm:justify-end max-sm:gap-1 max-sm:[&_button]:h-10 max-sm:[&_button]:w-10 max-sm:[&_svg]:size-[22px]">
 				{inlineActions.slice(0, visibleCount).map((action, index) => {
 					const tooltip = action.hint && shortcutsEnabled ? action.hint : action.label;
 					return (

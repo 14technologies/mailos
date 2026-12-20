@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { useSidebar } from "@/components/sidebar-state";
 import { useAssistantOpen } from "@/components/agent/assistant-open-state";
@@ -18,6 +18,8 @@ import { MessageListVisibilityContext } from "./message-list-visibility";
 import { readInitialMessageListVisible, saveMessageListVisible } from "./message-list-visibility-utils";
 import { useConversationView } from "./use-conversation-view";
 import { useTwoColumnReading } from "./use-two-column-reading";
+import { useEdgeSwipeBack } from "./use-edge-swipe-back";
+import { returnTo } from "@/lib/back-stack";
 import type { MessageListStateControl, MessageSplitLayoutProps, SelectedMessage } from "./types";
 
 export function MessageSplitLayout({
@@ -110,10 +112,27 @@ export function MessageSplitLayout({
 
 	useEffect(() => () => setForcedMinimal(false), [setForcedMinimal]);
 
+	// iPhone-style navigation on phones: the message slides in from the right, a swipe from the
+	// left edge takes it away, and the list slides back in from the left.
+	const router = useRouter();
+	const readerRef = useRef<HTMLDivElement>(null);
+	const backHref = config.hrefPrefix;
+	const goBack = useCallback(() => returnTo(backHref, (path) => router.push(path), (path) => router.replace(path)), [router, backHref]);
+	useEdgeSwipeBack(readerRef, goBack, !!selectedMessageId, selectedMessageId);
+	const previousSelected = useRef(selectedMessageId);
+	const [poppedBack, setPoppedBack] = useState(false);
+	useLayoutEffect(() => {
+		if (previousSelected.current && !selectedMessageId) setPoppedBack(true);
+		previousSelected.current = selectedMessageId;
+	}, [selectedMessageId]);
+
 	if (!selectedMessageId) {
 		return (
 			<MessageListStateContext.Provider value={listState}>
-				{children}
+				{/* Always the same wrapper, so ending the slide only drops a class and never remounts the list. */}
+				<div className={poppedBack ? "mailos-pop-back h-full min-h-0" : "h-full min-h-0"} onAnimationEnd={(event) => { if (event.target === event.currentTarget) setPoppedBack(false); }}>
+					{children}
+				</div>
 			</MessageListStateContext.Provider>
 		);
 	}
@@ -155,6 +174,7 @@ export function MessageSplitLayout({
 					)}
 					<div
 						key={selectedMessageId ?? "list"}
+						ref={readerRef}
 						className={`flex min-h-0 flex-1 flex-col ${selectedMessageId ? "mailos-reader-enter" : "mailos-pop-back"}`}
 					>
 						{children}

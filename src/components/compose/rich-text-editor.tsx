@@ -8,6 +8,7 @@ import {
 	Link2,
 	List,
 	ListOrdered,
+	MousePointerClick,
 	Quote,
 	RemoveFormatting,
 	Strikethrough,
@@ -19,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { EmailHtmlRenderer } from "@/components/messages/email-html-renderer";
 import { sanitizeEmailHtml, sanitizeEditorHtml } from "@/lib/email/html";
 import type { RichTextEditorProps, ToolbarCommand } from "./rich-text-editor-types";
+import { ButtonBuilderDialog } from "./button-builder-dialog";
 
 const COMMANDS: ToolbarCommand[] = [
 	{ command: "bold", labelKey: "editor.bold", icon: Bold },
@@ -53,6 +55,7 @@ export function RichTextEditor({
 	const [linkOpen, setLinkOpen] = useState(false);
 	const [linkUrl, setLinkUrl] = useState("");
 	const [showQuoted, setShowQuoted] = useState(false);
+	const [buttonOpen, setButtonOpen] = useState(false);
 	const savedRange = useRef<Range | null>(null);
 
 	// Keep the DOM in step with the value without resetting the caret on every keystroke.
@@ -126,6 +129,46 @@ export function RichTextEditor({
 		emit();
 	}
 
+	function openButton() {
+		const selection = window.getSelection();
+		const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+		savedRange.current = range && editorRef.current?.contains(range.commonAncestorContainer) ? range.cloneRange() : null;
+		setButtonOpen(true);
+	}
+
+	/**
+	 * Puts the button where the caret was (or at the end), with an empty line after it to keep typing.
+	 * Inserted through the DOM, not execCommand("insertHTML"): Chrome rewrites inline styles on that path
+	 * (it drops border styles and text alignment). The markup is already in the editor's own sanitized
+	 * form, so the value round-trip leaves the DOM, and the caret, where they are.
+	 */
+	function insertButton(buttonHtml: string) {
+		const element = editorRef.current;
+		if (!element) return;
+		element.focus();
+		let range = savedRange.current && element.contains(savedRange.current.commonAncestorContainer) ? savedRange.current : null;
+		if (!range) {
+			range = document.createRange();
+			range.selectNodeContents(element);
+			range.collapse(false);
+		}
+		range.deleteContents();
+		const template = document.createElement("template");
+		// The same two passes the value goes through (send-safe, then editor), so nothing differs afterwards.
+		template.innerHTML = `${sanitizeEditorHtml(sanitizeEmailHtml(buttonHtml, { forOutgoing: true }) ?? "")}<div><br></div>`;
+		const nextLine = template.content.lastChild;
+		range.insertNode(template.content);
+		const selection = window.getSelection();
+		if (nextLine && selection) {
+			const caret = document.createRange();
+			caret.setStart(nextLine, 0);
+			caret.collapse(true);
+			selection.removeAllRanges();
+			selection.addRange(caret);
+		}
+		emit();
+	}
+
 	function onPaste(event: ClipboardEvent<HTMLDivElement>) {
 		event.preventDefault();
 		const text = event.clipboardData.getData("text/plain");
@@ -169,6 +212,18 @@ export function RichTextEditor({
 				className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
 			>
 				<Link2 className="h-4 w-4" />
+			</button>
+		</Tooltip>
+		<Tooltip label={t("editor.insertButton")}>
+			<button
+				type="button"
+				aria-label={t("editor.insertButton")}
+				disabled={disabled}
+				onMouseDown={(event) => event.preventDefault()}
+				onClick={openButton}
+				className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+			>
+				<MousePointerClick className="h-4 w-4" />
 			</button>
 		</Tooltip>
 		<Tooltip label={t("editor.clearFormatting")}>
@@ -232,6 +287,7 @@ export function RichTextEditor({
 				{toolbarStart}
 				<div className="contents max-md:hidden">{formatButtons}</div>
 				{toolbarEnd}
+				<ButtonBuilderDialog open={buttonOpen} onOpenChange={setButtonOpen} onInsert={insertButton} />
 				{linkOpen && (
 					<div
 						className="absolute bottom-full left-2 z-10 mb-1 flex items-center gap-2 rounded-lg border border-neutral-200 bg-white p-2 shadow-lg"

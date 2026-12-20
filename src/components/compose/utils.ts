@@ -30,6 +30,8 @@ export function buildSendFormData(input: {
 	undoSend?: boolean;
 	/** Add a read-receipt pixel to the sent message. */
 	trackOpens?: boolean;
+	/** HTML mode only: wrap the message in the organisation's own email layout. */
+	brandLayout?: boolean;
 	/** Remind the sender after this many days without a reply. */
 	followUpDays?: number | null;
 }): FormData {
@@ -49,6 +51,7 @@ export function buildSendFormData(input: {
 	if (input.scheduledAt) form.set("scheduledAt", input.scheduledAt.toISOString());
 	else if (input.undoSend) form.set("undoSend", "true");
 	if (input.trackOpens) form.set("trackOpens", "true");
+	if (input.brandLayout) form.set("brandLayout", "true");
 	if (input.followUpDays) form.set("followUpDays", String(input.followUpDays));
 	for (const attachment of input.attachments) {
 		form.append("attachments", attachment.file);

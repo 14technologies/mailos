@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Columns2 } from "@/components/icons";
+import { ArrowLeft, ChevronLeft, Columns2 } from "@/components/icons";
 import clsx from "clsx";
+import { returnTo } from "@/lib/back-stack";
 import { useLanguage } from "@/components/language-provider";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useMessageListVisibility } from "./message-list-visibility";
@@ -21,7 +22,20 @@ export function MessageReadingHeaderButton({ assistantVisible }: MessageReadingH
 		else toggle();
 	}
 
-	return (
+	const backToList = t("message.nav.backTo", { folder: backLabel });
+	return (<>
+		{/* Phones read one message full screen, so they always get a way back: "‹ Inbox", like iPhone apps. */}
+		{!singleColumn && (
+			<button
+				type="button"
+				className="relative z-10 -ml-1 flex min-w-0 max-w-[45%] shrink items-center rounded-full py-2 pl-0.5 pr-2 text-[17px] text-blue-600 active:opacity-50 md:hidden"
+				onClick={() => returnTo(backHref, (path) => router.push(path), (path) => router.replace(path))}
+				aria-label={backToList}
+			>
+				<ChevronLeft size={28} className="shrink-0" />
+				<span className="-ml-0.5 truncate">{backLabel}</span>
+			</button>
+		)}
 		<Tooltip label={label} className={singleColumn ? "inline-flex" : "hidden lg:inline-flex"}>
 			<button
 				type="button"
@@ -34,5 +48,5 @@ export function MessageReadingHeaderButton({ assistantVisible }: MessageReadingH
 				{singleColumn ? <ArrowLeft size={18} /> : <Columns2 size={18} />}
 			</button>
 		</Tooltip>
-	);
+	</>);
 }

@@ -6,6 +6,6 @@ export type ThreadMessageActionsProps = {
 	ownAddress?: string | null;
 	ownAddresses?: string[];
 	starOnly?: boolean;
-	detailsOpen?: boolean;
-	onToggleDetails?: () => void;
+	/** Star and unstar from the More menu instead of an icon (the subject row has the star). */
+	starInMenu?: boolean;
 };

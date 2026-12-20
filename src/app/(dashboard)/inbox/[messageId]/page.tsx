@@ -32,8 +32,10 @@ import { useMessageThread } from "@/components/messages/use-message-thread";
 import { useLatestMessagesFirst } from "@/components/messages/use-latest-messages-first";
 import { useMessageListVisibility } from "@/components/messages/message-list-visibility";
 import { useChatConversationStyle } from "@/components/messages/use-chat-conversation-style";
-import { splitEmailAddressList } from "@/lib/email/address";
-import { RecipientList } from "@/components/messages/recipient-list";
+import { MessageRecipientsToggle } from "@/components/messages/message-recipients-toggle";
+import { MessageReplyBar } from "@/components/messages/message-reply-bar";
+import { SubjectStarButton } from "@/components/messages/subject-star-button";
+import { formatMessageListTimestamp } from "@/components/messages/utils";
 import { useShowFullRecipientAddresses } from "@/components/messages/use-show-full-recipient-addresses";
 import type { MessageAttachment, MessageDetailResponse } from "./types";
 import {
@@ -88,7 +90,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
     data?.message ? getEmailAddress(data.message.fromAddr) : undefined,
     data?.message?.status === "spam",
   );
-  const { visible: messageListVisible } = useMessageListVisibility();
+  const { visible: messageListVisible, backLabel } = useMessageListVisibility();
   usePageLoading(loading, true);
   const thread = useMessageThread(messageId, data?.message?.threadId);
   const assistantVisible = useAssistantOpen();
@@ -234,9 +236,9 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
     htmlBody: body?.htmlBody ?? null,
     attachments,
   };
-  const toEntries = splitEmailAddressList(message.toAddr);
-  const ccEntries = splitEmailAddressList(message.ccAddr);
-  const bccEntries = splitEmailAddressList(message.bccAddr);
+  // Gmail answers the newest message of the conversation.
+  const latestMessage = [currentThreadMessage, ...thread.messages].reduce((latest, item) =>
+    new Date(item.createdAt).getTime() > new Date(latest.createdAt).getTime() ? item : latest);
   const messageDate = (withTime: boolean) => scheduledAt
     ? formatScheduledSendTime(scheduledAt, t)
     : formatUserDate(message.createdAt, withTime
@@ -244,7 +246,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
       : { month: "short", day: "2-digit", year: "numeric" });
   return (<>
 
-    <div className={clsx("flex py-2 h-12 items-center px-2 border-b sticky top-0 bg-white z-40 gap-3", scrolled ? "border-neutral-200" : "border-transparent")}>
+    <div className={clsx("flex py-2 h-12 items-center px-2 border-b sticky top-0 bg-white z-40 gap-3 max-sm:h-14 max-sm:gap-1", scrolled ? "border-neutral-200" : "border-transparent")}>
       <MessageReadingHeaderButton assistantVisible={assistantVisible} />
       {/* <div className="min-w-0 flex-1" /> */}
       {/* <div className="flex items-center flex-row gap-6">
@@ -271,13 +273,24 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
         messageMeta={message}
         bodyHtml={body?.htmlBody}
       />
-      <MessageDetailNavigation messageId={message.id} unread={message.direction === "inbound" && !message.read} />
+      <div className="contents max-sm:hidden">
+        <MessageDetailNavigation messageId={message.id} unread={message.direction === "inbound" && !message.read} />
+      </div>
     </div>
 
     <div ref={scrollRef} onScroll={handleScroll} className="h-full overflow-y-auto overscroll-contain scrollbar-gutter-stable flex-1 min-h-0">
-      <h1 className={clsx(!isAnyPanelVisible ? "sm:pl-16" : "sm:pl-10", "px-4 pb-2 pt-2 text-2xl text-neutral-900 sm:pr-6")} title={message.subject ?? t("list.noSubject")}>
-        {message.subject ?? t("list.noSubject")}
-      </h1>
+    <div className="flex min-h-full flex-col">
+      <div className={clsx(!isAnyPanelVisible ? "sm:pl-16" : "sm:pl-10", "flex items-start gap-2 px-4 pb-3 pt-2 sm:pr-6 max-sm:pb-4")}>
+        <h1 className="min-w-0 flex-1 text-2xl text-neutral-900 max-sm:text-[26px] max-sm:leading-[1.3]" title={message.subject ?? t("list.noSubject")}>
+          {message.subject ?? t("list.noSubject")}
+          {backLabel && (
+            <span className="ml-2 inline-block translate-y-[-3px] rounded-md bg-neutral-100 px-1.5 py-0.5 align-middle text-xs font-normal text-neutral-700 max-sm:text-[13px]">
+              {backLabel}
+            </span>
+          )}
+        </h1>
+        <SubjectStarButton key={message.id} messageId={message.id} starred={message.starred} />
+      </div>
       {/* <div className="px-6">
         <div className="mx-auto w-full max-w-[640px]">
           <SpamScoreDetails
@@ -301,9 +314,9 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
         expandedAll={threadExpanded}
         onExpandedAllChange={setThreadExpanded}
       />
-      <article className={chatStyle ? clsx("mailos-chat-backdrop flex px-3 py-3", message.direction === "outbound" ? "justify-end" : "justify-start") : clsx("py-4 sm:px-6", !isAnyPanelVisible && "sm:pl-12")}>
+      <article className={chatStyle ? clsx("mailos-chat-backdrop flex px-3 py-3", message.direction === "outbound" ? "justify-end" : "justify-start") : clsx("mailos-thread-card py-4 sm:px-6", !isAnyPanelVisible && "sm:pl-12")}>
         <div className={chatStyle ? clsx("mailos-chat-bubble w-full max-w-[88%] rounded-2xl px-3 sm:max-w-[75%]", message.direction === "outbound" ? "mailos-chat-out rounded-br-md" : "mailos-chat-in rounded-bl-md") : "w-full"}>
-          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 px-4 pb-5 sm:px-0 sm:pl-4">
+          <div className="flex items-start justify-between gap-x-2 gap-y-1 px-4 pb-5 sm:flex-wrap sm:gap-x-3 sm:px-0 sm:pl-4">
             <div className="mailos-chat-head flex min-w-0 items-start gap-3">
               <ContactAvatar
                 mailboxId={message.mailboxId}
@@ -313,7 +326,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
                 managedAvatarUrl={message.direction === "outbound" && message.mailboxId
                   ? `/api/mailboxes/${message.mailboxId}/avatar`
                   : undefined}
-                className="mailos-chat-avatar mt-2"
+                className="mailos-chat-avatar mt-1 max-sm:h-10 max-sm:w-10"
               />
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-neutral-900 mt-1.25 flex flex-row items-center gap-1 w-full  overflow-hidden">
@@ -329,31 +342,19 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
                     )}
                   </b>{" "}
                   <span className="hidden sm:block text-neutral-500 text-xs flex-1 overflow-hidden text-ellipsis min-w-0">&lt;{fromAddress}&gt;</span>
+                  <span className="mailos-chat-time shrink-0 text-xs text-neutral-500 sm:hidden">{scheduledAt ? messageDate(false) : formatMessageListTimestamp(message.createdAt)}</span>
                   {message.direction === "inbound" && message.status !== "spam" && message.hasUnsubscribe && (
                     <MessageUnsubscribeButton key={message.id} messageId={message.id} />
                   )}
                 </p>
-                <p className="mailos-chat-meta text-xs text-neutral-500">
-                  {t("source.to").toLowerCase()}{" "}
-                  <RecipientList
-                    entries={toEntries}
-                    mailboxId={message.mailboxId}
-                    style={showFullRecipientAddresses ? "full" : "address"}
-                  />
-                </p>
-                <div className="mailos-chat-time sm:hidden flex items-center gap-2 text-xs text-neutral-500">
-                  <span>{messageDate(false)}</span>
-                </div>
-                {ccEntries.length > 0 && (
-                  <p className="mailos-chat-meta text-xs text-neutral-500">
-                    {t("message.cc")} <RecipientList entries={ccEntries} mailboxId={message.mailboxId} style={showFullRecipientAddresses ? "full" : "address"} />
-                  </p>
-                )}
-                {bccEntries.length > 0 && (
-                  <p className="mailos-chat-meta text-xs text-neutral-500">
-                    {t("message.bcc")} <RecipientList entries={bccEntries} mailboxId={message.mailboxId} style={showFullRecipientAddresses ? "full" : "address"} />
-                  </p>
-                )}
+                <MessageRecipientsToggle
+                  toAddr={message.toAddr}
+                  ccAddr={message.ccAddr}
+                  ownAddresses={ownAddresses}
+                  open={detailsOpen}
+                  onToggle={() => setDetailsOpen((open) => !open)}
+                  fullAddresses={showFullRecipientAddresses}
+                />
               </div>
             </div>
             <div className="mailos-chat-actions-row flex shrink-0 items-center gap-2">
@@ -363,9 +364,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
                 mailboxId={message.mailboxId}
                 ownAddress={ownAddress}
                 ownAddresses={ownAddresses}
-                starOnly={!thread.messages.some((threadMessage) => threadMessage.id === message.id) || !thread.messages.some((threadMessage) => threadMessage.id !== message.id)}
-                detailsOpen={detailsOpen}
-                onToggleDetails={() => setDetailsOpen((open) => !open)}
+                starInMenu
               />
             </div>
           </div>
@@ -478,13 +477,24 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
       {chatStyle && message.mailboxId && message.status !== "draft" && (
         <ChatReplyBar
           // Reply to the newest message in the conversation, like answering the last chat message.
-          message={[currentThreadMessage, ...thread.messages].reduce((latest, item) =>
-            new Date(item.createdAt).getTime() > new Date(latest.createdAt).getTime() ? item : latest)}
+          message={latestMessage}
           mailboxId={message.mailboxId}
           ownAddress={ownAddress}
           ownAddresses={ownAddresses}
         />
       )}
+      {!chatStyle && message.status !== "draft" && (
+        <div className="mt-auto max-sm:sticky max-sm:bottom-0 max-sm:z-20 sm:mt-0">
+          <MessageReplyBar
+            key={latestMessage.id}
+            message={latestMessage}
+            mailboxId={message.mailboxId}
+            ownAddress={ownAddress}
+            ownAddresses={ownAddresses}
+          />
+        </div>
+      )}
+    </div>
       <MessageAttachmentViewer
         attachment={previewAttachment}
         messageId={message.id}

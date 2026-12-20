@@ -18,8 +18,9 @@ import { MessageDetailsPanel } from "./message-details-panel";
 import { SenderCheckBadge, SenderCheckNotice } from "./sender-check-notice";
 import { MessageOpenStatus } from "./message-open-status";
 import { MessageFollowUpStatus } from "@/components/follow-ups/message-follow-up-status";
+import { MessageRecipientsToggle } from "./message-recipients-toggle";
+import { formatMessageListTimestamp } from "./utils";
 import {
-	getConversationRecipients,
 	getConversationSender,
 	getConversationSenderEmail,
 	partitionThread,
@@ -61,7 +62,7 @@ export function ConversationThread({
 			aria-label={position === "before" ? t("thread.earlier") : t("thread.later")}
 			className={cn(position === (latestMessagesFirst ? "before" : "after") ? "pb-6" : "")}
 		>
-			<ol className={cn(!collapsed && "divide-y divide-neutral-200/50", latestMessagesFirst ? "border-t" : "border-b", "border-neutral-200")}>
+			<ol className={cn(!collapsed && "divide-y divide-neutral-200/50", latestMessagesFirst ? "border-t" : "border-b", "border-neutral-200", !chatStyle && "max-sm:divide-y-0 max-sm:border-0")}>
 				<li className={"border-t-0"}>
 					<ConversationMessageCard
 						message={firstMessage}
@@ -135,7 +136,6 @@ export function ConversationMessageCard({
 	const sender = getConversationSender(message, currentAccountName);
 	const senderEmail = getConversationSenderEmail(message);
 	const remote = useRemoteContent(senderEmail, message.status === "spam");
-	const recipients = getConversationRecipients(message, showFullRecipientAddresses ? "full" : "address");
 	// const href = `${getMessageBackHref(message.direction, message.status)}/${message.id}`;
 	const outbound = message.direction === "outbound";
 	const attachments = message.attachments.filter((attachment) => attachment.disposition === "attachment");
@@ -159,7 +159,7 @@ export function ConversationMessageCard({
 
 
 	return (
-		<article className={chatStyle ? clsx("flex px-3 py-2", outbound ? "justify-end" : "justify-start", "mailos-chat-backdrop") : cn("bg-white transition-colors px-3 sm:px-6", !expanded && "hover:bg-neutral-50", !isAnyPanelVisible && "sm:pl-12")}>
+		<article className={chatStyle ? clsx("flex px-3 py-2", outbound ? "justify-end" : "justify-start", "mailos-chat-backdrop") : cn("mailos-thread-card bg-white transition-colors px-3 sm:px-6", !expanded && "hover:bg-neutral-50", !isAnyPanelVisible && "sm:pl-12")}>
 			<div className={chatStyle ? clsx("mailos-chat-bubble w-full max-w-[88%] rounded-2xl px-3 sm:max-w-[75%]", outbound ? "mailos-chat-out rounded-br-md" : "mailos-chat-in rounded-bl-md") : "w-full"}>
 				<div className="flex w-full flex-wrap items-start gap-x-3 py-3 sm:pl-4">
 					<button
@@ -183,15 +183,20 @@ export function ConversationMessageCard({
 							className={clsx(expanded ? "mt-1" : "", "mailos-chat-avatar")}
 						/>
 						<span className="min-w-0 flex-1">
-							<div className="flex flex-col">
-								<span className={cn("mailos-chat-name truncate text-sm font-semibold mt-1", locallyRead || outbound ? "text-neutral-900" : "font-semibold text-neutral-900")}>
+							<div className="flex min-w-0 items-baseline gap-2">
+								<span className={cn("mailos-chat-name min-w-0 truncate text-sm font-semibold mt-1 max-sm:text-[15px]", locallyRead || outbound ? "text-neutral-900" : "font-semibold text-neutral-900")}>
 									{sender}
 									{expanded && <span className="hidden sm:inline text-xs ml-1 opacity-50 font-normal">&lt;{senderEmail}&gt;</span>}
 								</span>
-								{expanded && recipients && <span className="mailos-chat-meta text-xs font-normal text-neutral-500">{t("thread.to", { recipients })}</span>}
+								{!chatStyle && (
+									<span className={clsx("flex shrink-0 items-center gap-1.5 text-xs sm:hidden", locallyRead ? "text-neutral-500" : "font-semibold text-neutral-800")}>
+										{attachments.length > 0 && <Paperclip className="h-3.5 w-3.5" aria-label={t("thread.attachmentCount", { count: attachments.length })} />}
+										{formatMessageListTimestamp(message.createdAt)}
+									</span>
+								)}
 							</div>
 							{!expanded && (
-								<span className={clsx(!locallyRead ? "font-semibold" : "text-neutral-500", "block truncate text-[13px]")}>{message.snippet || t("thread.noPreview")}</span>
+								<span className={clsx(!locallyRead ? "font-semibold" : "text-neutral-500", "block truncate text-[13px] max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:text-sm")}>{message.snippet || t("thread.noPreview")}</span>
 							)}
 							{!expanded && <SenderCheckBadge message={message} />}
 						</span>
@@ -200,21 +205,33 @@ export function ConversationMessageCard({
 						{attachments.length > 0 && <Paperclip className="h-3.5 w-3.5" aria-label={t("thread.attachmentCount", { count: attachments.length })} />}
 						{formatUserDate(message.createdAt, { month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
 					</span>
-					<span className={chatStyle ? "mailos-chat-actions" : "contents"}>
+					<span className={chatStyle ? "mailos-chat-actions" : expanded ? "contents" : "contents max-sm:hidden"}>
 						<ThreadMessageActions
 							message={message}
 							mailboxId={mailboxId}
 							ownAddress={ownAddress}
 							ownAddresses={ownAddresses}
 							starOnly={!expanded}
-							detailsOpen={detailsOpen}
-							onToggleDetails={() => setDetailsOpen((open) => !open)}
 						/>
 					</span>
-					<div className={clsx("mailos-chat-time sm:hidden flex w-full items-center gap-2 pl-12 text-xs", locallyRead ? "text-neutral-500" : "font-semibold text-neutral-700")}>
-						{attachments.length > 0 && <Paperclip className="h-3.5 w-3.5" aria-label={t("thread.attachmentCount", { count: attachments.length })} />}
-						<span>{formatUserDate(message.createdAt, chatStyle ? { month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" } : { month: "short", day: "2-digit", year: "numeric" })}</span>
-					</div>
+					{expanded && !chatStyle && (
+						<div className="w-full pl-12 max-sm:pl-11">
+							<MessageRecipientsToggle
+								toAddr={message.toAddr}
+								ccAddr={message.ccAddr}
+								ownAddresses={ownAddresses ?? []}
+								open={detailsOpen}
+								onToggle={() => setDetailsOpen((open) => !open)}
+								fullAddresses={showFullRecipientAddresses}
+							/>
+						</div>
+					)}
+					{chatStyle && (
+						<div className={clsx("mailos-chat-time sm:hidden flex w-full items-center gap-2 pl-12 text-xs", locallyRead ? "text-neutral-500" : "font-semibold text-neutral-700")}>
+							{attachments.length > 0 && <Paperclip className="h-3.5 w-3.5" aria-label={t("thread.attachmentCount", { count: attachments.length })} />}
+							<span>{formatUserDate(message.createdAt, { month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+						</div>
+					)}
 				</div>
 				{expanded && (
 					<SenderCheckNotice

@@ -11,6 +11,7 @@ import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { useMessageCounts } from "@/hooks/use-message-counts";
 import { useLanguage } from "./language-provider";
 import { useSidebar } from "./sidebar-state";
+import { isMessageReadingPath } from "./messages/reading-path";
 
 type TabProps = {
 	href: string;
@@ -101,7 +102,8 @@ export function MobileBottomNav() {
 	const unread = counts.folders.inbox?.unread ?? 0;
 
 	const [typing, setTyping] = useState(false);
-	const hidden = composing || typing;
+	// An open message is full screen on phones, with Reply, Reply all and Forward at the bottom instead.
+	const hidden = composing || typing || isMessageReadingPath(pathname);
 
 	// Floating buttons (New event, install banner, uploads) read this to sit above the bar on phones.
 	useEffect(() => {

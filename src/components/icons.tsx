@@ -50,6 +50,8 @@ import {
 	FileAudioIcon as HugeFileAudioIcon,
 	FileCodeCornerIcon as HugeFileCodeCornerIcon,
 	FileCodeIcon as HugeFileCodeIcon,
+	CursorPointer02Icon as HugeCursorPointer02Icon,
+	CodeIcon as HugeCodeIcon,
 	FileExclamationPointIcon as HugeFileExclamationPointIcon,
 	FileIcon as HugeFileIcon,
 	FileImageIcon as HugeFileImageIcon,
@@ -212,6 +214,8 @@ export const File = createIcon(HugeFileIcon, "File");
 export const FileArchive = createIcon(HugeFileArchiveIcon, "FileArchive");
 export const FileAudio = createIcon(HugeFileAudioIcon, "FileAudio");
 export const FileCode = createIcon(HugeFileCodeIcon, "FileCode");
+export const MousePointerClick = createIcon(HugeCursorPointer02Icon, "MousePointerClick");
+export const Code2 = createIcon(HugeCodeIcon, "Code2");
 export const FileCode2 = createIcon(HugeFileCodeCornerIcon, "FileCode2");
 export const FileImage = createIcon(HugeFileImageIcon, "FileImage");
 export const FileSpreadsheet = createIcon(HugeFileSpreadsheetIcon, "FileSpreadsheet");

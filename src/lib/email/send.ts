@@ -52,6 +52,11 @@ export type SendEmailInput = {
 	publicOrigin?: string;
 	/** The HTML is already a complete designed layout: don't wrap it in the organisation's outbound template. */
 	skipBranding?: boolean;
+	/**
+	 * Wrap this message in the organisation's own email layout (Admin → Branding → Email). Off unless the
+	 * sender asks for it: mail people write goes out as written, like Gmail, never inside a branded card.
+	 */
+	brandLayout?: boolean;
 };
 
 /** How long a send started from the composer waits before it is delivered. */
@@ -219,7 +224,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, opti
 	try {
 		const provider = await getOutboundProviderConfig(env, from);
 		const branding = await getBranding(env);
-		const branded = input.skipBranding
+		const branded = !input.brandLayout || input.skipBranding
 			? { html: input.html, text: input.text, attachments }
 			: await applyEmailBranding(env, "outbound", {
 				html: input.html,

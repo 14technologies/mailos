@@ -3,7 +3,7 @@
 import { useBackHandler } from "@/lib/back-stack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { BellRing, ChevronUp, Eye, EyeOff, FileText, Forward, Maximize2, Minimize2, Minus, Paperclip, Reply, Trash2, X } from "@/components/icons";
+import { BellRing, ChevronUp, Code2, Eye, EyeOff, FileText, Forward, Maximize2, Minimize2, Minus, Paperclip, PenLine, Reply, Trash2, X } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,10 @@ import { formatScheduledSendTime } from "@/components/messages/scheduled-send-ut
 import { buildSendFormData, fetchDraft, formatAttachmentSize } from "./utils";
 import { RecipientInput } from "./recipient-input";
 import { RichTextEditor } from "./rich-text-editor";
+import { HtmlSourceEditor } from "./html-source-editor";
+import { loadComposePreferences } from "./compose-preferences-utils";
+import { readDraftBodyMode, saveDraftBodyMode } from "./draft-body-mode";
+import { sanitizeEmailHtml } from "@/lib/email/html";
 import { ScheduleSendMenu } from "./schedule-send-menu";
 import { isPastSchedule } from "./schedule-send-utils";
 import { DELIVERY_WAIT_MS, SCHEDULED_NOTICE_MS, SENT_NOTICE_MS, resolveSendNotice, splitSendTemplate } from "./send-notice-utils";
@@ -72,6 +76,11 @@ export function ComposeForm({
 	// The body is HTML; quoted/forwarded content is kept aside and folded.
 	const [html, setHtml] = useState("");
 	const [quotedHtml, setQuotedHtml] = useState<string | null>(null);
+	// "normal" is everyday mail, like Gmail: the editor's HTML goes out as written, never inside a box.
+	// "html" is the separate path for people who want to send their own HTML design.
+	const [bodyMode, setBodyMode] = useState<"normal" | "html">("normal");
+	const [brandLayout, setBrandLayout] = useState(false);
+	const [companyLayoutAvailable, setCompanyLayoutAvailable] = useState(false);
 	const [attachments, setAttachments] = useState<ComposeAttachment[]>([]);
 	// Attachments the draft already holds server-side (a forwarded message's files).
 	const [storedAttachments, setStoredAttachments] = useState<ComposeStoredAttachment[]>([]);
@@ -98,6 +107,19 @@ export function ComposeForm({
 	const dragStart = useRef<number | null>(null);
 	const [dragY, setDragY] = useState(0);
 	const noticeActionInFlight = useRef(false);
+
+	useEffect(() => {
+		if (draftId) saveDraftBodyMode(draftId, bodyMode);
+	}, [draftId, bodyMode]);
+
+	// The organisation's own layout is offered only in HTML mode, and only when an admin made one.
+	useEffect(() => {
+		let active = true;
+		void loadComposePreferences()
+			.then((preferences) => { if (active) setCompanyLayoutAvailable(preferences.companyLayout === true); })
+			.catch(() => undefined);
+		return () => { active = false; };
+	}, []);
 
 	// Phones: slide the sheet away and let the page behind grow back before unmounting.
 	useBackHandler(!!onClose, () => dismiss());
@@ -212,6 +234,8 @@ export function ComposeForm({
 						: null,
 				);
 				setSubject(draft.subject ?? "");
+				// An HTML-mode draft reopens as code, not in the normal editor (which would rewrite the design).
+				setBodyMode(readDraftBodyMode(draft.id));
 				const stored = splitQuotedHtml(draft.htmlBody || textToHtml(draft.textBody));
 				setHtml(stored.body);
 				setQuotedHtml(stored.quoted);
@@ -267,6 +291,7 @@ export function ComposeForm({
 		if (saveTimer.current) clearTimeout(saveTimer.current);
 
 		const generation = draftGeneration.current;
+		const body = bodyMode === "html" ? sanitizeEmailHtml(html, { forOutgoing: true }) ?? "" : html;
 		const save = () => {
 			const run = saveQueue.current.then(async () => {
 				if (generation !== draftGeneration.current || reviewInProgressRef.current) return;
@@ -277,8 +302,8 @@ export function ComposeForm({
 					cc: recipientsToHeader(cc),
 					bcc: recipientsToHeader(bcc),
 					subject,
-					html: joinQuotedHtml(html, quotedHtml),
-					text: htmlToPlainText(joinQuotedHtml(html, quotedHtml)),
+					html: joinQuotedHtml(body, quotedHtml),
+					text: htmlToPlainText(joinQuotedHtml(body, quotedHtml)),
 					inReplyTo: threading?.inReplyTo ?? null,
 					references: threading?.references ?? null,
 					threadId: threading?.threadId ?? null,
@@ -324,7 +349,7 @@ export function ComposeForm({
 		return () => {
 			if (saveTimer.current) clearTimeout(saveTimer.current);
 		};
-	}, [attachments, bcc, cc, fromAddr, html, loadingDraft, quotedHtml, selectedMailbox?.id, selectedMailbox?.signature, subject, threading, to]);
+	}, [attachments, bcc, bodyMode, cc, fromAddr, html, loadingDraft, quotedHtml, selectedMailbox?.id, selectedMailbox?.signature, subject, threading, to]);
 
 	useEffect(() => {
 		if (!draftIdToLoad || loadingDraft) return;
@@ -359,7 +384,7 @@ export function ComposeForm({
 		await saveQueue.current;
 		const currentDraftId = draftIdRef.current;
 		const unsentAttachments = attachments.filter((attachment) => !uploadedFiles.current.has(attachment.file));
-		const fullHtml = joinQuotedHtml(html, quotedHtml);
+		const fullHtml = joinQuotedHtml(outgoingBody(html), quotedHtml);
 		if (draftId && agentRevision !== null) {
 			try {
 				if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -408,6 +433,7 @@ export function ComposeForm({
 					scheduledAt,
 					undoSend: true,
 					trackOpens,
+					brandLayout: bodyMode === "html" && brandLayout && companyLayoutAvailable,
 					followUpDays,
 				}),
 			});
@@ -435,6 +461,7 @@ export function ComposeForm({
 		const refreshLists = () => window.dispatchEvent(new Event("mailos:messages-changed"));
 		if (currentDraftId) void authFetch(`/api/drafts/${currentDraftId}`, { method: "DELETE" }).finally(refreshLists);
 		draftGeneration.current += 1;
+		if (currentDraftId) saveDraftBodyMode(currentDraftId, "normal");
 		draftIdRef.current = null;
 		setDraftId(null);
 		setTo([]);
@@ -447,6 +474,8 @@ export function ComposeForm({
 		setSubject("");
 		setHtml(applyMailboxSignatureHtml("", "", selectedMailbox?.signature));
 		setQuotedHtml(null);
+		setBodyMode("normal");
+		setBrandLayout(false);
 		setAttachments([]);
 		setScheduledAt(null);
 		const notice = resolveSendNotice(data);
@@ -632,6 +661,7 @@ export function ComposeForm({
 			}
 		}
 
+		if (draftIdRef.current) saveDraftBodyMode(draftIdRef.current, "normal");
 		draftIdRef.current = null;
 		setDraftId(null);
 		setTo([]);
@@ -644,6 +674,8 @@ export function ComposeForm({
 		setSubject("");
 		setHtml(applyMailboxSignatureHtml("", "", selectedMailbox?.signature));
 		setQuotedHtml(null);
+		setBodyMode("normal");
+		setBrandLayout(false);
 		setAttachments([]);
 		setScheduledAt(null);
 		window.dispatchEvent(new Event("mailos:messages-changed"));
@@ -731,6 +763,21 @@ export function ComposeForm({
 		if (selectedMailbox?.id !== option.mailbox.id) setSelectedMailbox(option.mailbox);
 	}
 
+	/** The body as it is saved and sent: HTML-mode source is sanitized the same way the editor's output is. */
+	function outgoingBody(value: string): string {
+		return bodyMode === "html" ? sanitizeEmailHtml(value, { forOutgoing: true }) ?? "" : value;
+	}
+
+	function switchBodyMode(next: "normal" | "html") {
+		if (next === bodyMode) return;
+		if (next === "normal") {
+			if (/<(table|style)\b/i.test(html) && !window.confirm(t("compose.html.toNormal"))) return;
+			setHtml(sanitizeEmailHtml(html, { forOutgoing: true }) ?? "");
+			setBrandLayout(false);
+		}
+		setBodyMode(next);
+	}
+
 	const attachmentContent = (attachments.length > 0 || storedAttachments.length > 0) && (
 		<div>
 		<div className="flex min-w-0 flex-nowrap gap-2 overflow-x-auto overflow-y-hidden px-3 py-2">
@@ -792,6 +839,111 @@ export function ComposeForm({
 				? cn("fixed left-1/2 top-1/2 z-50 flex h-[86vh] w-[min(860px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg bg-white shadow-2xl", sheetClass)
 				: cn("fixed bottom-0 right-8 z-40 flex h-[min(520px,calc(100vh-88px))] w-[min(560px,calc(100vw-32px))] flex-col overflow-hidden rounded-t-lg border border-neutral-200 bg-white shadow-2xl", sheetClass)
 			: "relative flex h-full min-h-[720px] max-md:min-h-[420px] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm";
+
+	const editorToolbarStart = (
+			<div className="flex items-center max-md:contents">
+				<Button type="button" variant="secondary" size="sm" onClick={dismiss} className="md:hidden max-md:h-10 max-md:px-3.5 max-md:text-[15px]">
+					{t("common.cancel")}
+				</Button>
+				<div className="flex items-center max-md:order-last max-md:ml-auto">
+					<Button
+						type="submit"
+						size="sm"
+						disabled={loading || sentFlash || loadingDraft || !fromAddr}
+						aria-live="polite"
+						className="rounded-r-none px-4 max-md:h-10 max-md:px-5 max-md:text-[15px] min-w-[4.75rem] justify-center"
+					>
+						{sentFlash ? (
+							<span className="send-tick" aria-label={t("compose.sent")}>
+								<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+							</span>
+						) : loading ? (
+							<span className="send-spinner" aria-label={t("compose.preparing")} />
+						) : scheduledAt ? t("compose.schedule") : agentRevision !== null ? t("compose.reviewSend") : t("compose.send")}
+					</Button>
+					<ScheduleSendMenu
+						disabled={loading || loadingDraft || !fromAddr}
+						value={scheduledAt}
+						onChange={setScheduledAt}
+						mailboxId={selectedMailbox?.id}
+						from={fromAddr}
+						onApplyTemplate={({ title, html: templateHtml }) => {
+							setSubject((current) => current.trim() ? current : title);
+							setHtml((current) => (hasMeaningfulHtml(current) ? `${current}${templateHtml}` : templateHtml));
+						}}
+					/>
+				</div>
+			</div>
+	);
+	const editorToolbarEnd = (
+			<>
+				{/* <span className="mx-1 h-5 w-px bg-neutral-200" /> */}
+				<Input
+					ref={attachmentInput}
+					type="file"
+					multiple
+					className="hidden"
+					onChange={(event) => addAttachments(event.target.files)}
+				/>
+				<Tooltip label={t("compose.attachTooltip", { max: attachmentPolicy.maxMb })}>
+					<button
+						type="button"
+						aria-label={t("compose.attachFiles")}
+						onClick={() => attachmentInput.current?.click()}
+						disabled={loading || loadingDraft}
+						className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 max-md:px-2"
+					>
+						<Paperclip className="h-4 w-4" />
+					</button>
+				</Tooltip>
+				<Tooltip label={trackOpens ? t("compose.trackOpensOn") : t("compose.trackOpensOff")}>
+					<button
+						type="button"
+						aria-label={t("compose.trackOpens")}
+						aria-pressed={trackOpens}
+						onClick={() => setTrackOpens(!trackOpens)}
+						disabled={loading || loadingDraft}
+						className={cn(
+							"rounded-md p-1.5 hover:bg-neutral-100 disabled:pointer-events-none disabled:opacity-50 max-md:px-2",
+							trackOpens ? "text-blue-600 hover:text-blue-700" : "text-neutral-500 hover:text-neutral-900",
+						)}
+					>
+						{trackOpens ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+					</button>
+				</Tooltip>
+				<Tooltip label={followUpDays ? t("followUp.remindOn", { when: t(followUpOptionKey(followUpDays)) }) : t("followUp.remindMe")}>
+					<FollowUpMenu
+						disabled={loading || loadingDraft}
+						onPick={setFollowUpDays}
+						onClear={followUpDays ? () => setFollowUpDays(null) : undefined}
+						trigger={
+							<button
+								type="button"
+								aria-label={t("followUp.remindMe")}
+								className={cn(
+									"rounded-md p-1.5 hover:bg-neutral-100 disabled:pointer-events-none disabled:opacity-50 max-md:px-2",
+									followUpDays ? "text-amber-600 hover:text-amber-700" : "text-neutral-500 hover:text-neutral-900",
+								)}
+							>
+								<BellRing className="h-4 w-4" />
+							</button>
+						}
+					/>
+				</Tooltip>
+				<span className="flex-1 max-md:hidden" />
+				<Tooltip label={t("compose.deleteDraft")}>
+					<button
+						type="button"
+						aria-label={t("compose.deleteDraft")}
+						onClick={() => void deleteDraftAndClose()}
+						disabled={loading || loadingDraft || deletingDraft}
+						className="rounded-md p-1.5 text-neutral-500 hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-50 max-md:px-2"
+					>
+						<Trash2 className="h-4 w-4" />
+					</button>
+				</Tooltip>
+			</>
+	);
 
 	return (
 		<>
@@ -910,7 +1062,7 @@ export function ComposeForm({
 						autoFocus={!loadingDraft && bcc.length === 0}
 					/>
 				)}
-				<div className="border-b border-neutral-100 px-4 py-1">
+				<div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-1">
 					<Label htmlFor={`${mode}-subject`} className="sr-only">{t("compose.subject")}</Label>
 					<Input
 						id={`${mode}-subject`}
@@ -919,123 +1071,59 @@ export function ComposeForm({
 						placeholder={t("compose.subject")}
 						required
 						disabled={loadingDraft}
-						className="h-8 border-0 px-0 py-1 shadow-none focus-visible:ring-0"
+						className="h-8 min-w-0 flex-1 border-0 px-0 py-1 shadow-none focus-visible:ring-0"
 					/>
-				</div>
-				<Label htmlFor={`${mode}-text`} className="sr-only">{t("compose.body")}</Label>
-				<RichTextEditor
-					id={`${mode}-text`}
-					value={html}
-					onChange={setHtml}
-					quotedHtml={quotedHtml}
-					disabled={loadingDraft}
-					placeholder={t("compose.bodyPlaceholder")}
-					footerContent={attachmentContent}
-					toolbarStart={
-						<div className="flex items-center max-md:contents">
-							<Button type="button" variant="secondary" size="sm" onClick={dismiss} className="md:hidden max-md:h-10 max-md:px-3.5 max-md:text-[15px]">
-								{t("common.cancel")}
-							</Button>
-							<div className="flex items-center max-md:order-last max-md:ml-auto">
-								<Button
-									type="submit"
-									size="sm"
-									disabled={loading || sentFlash || loadingDraft || !fromAddr}
-									aria-live="polite"
-									className="rounded-r-none px-4 max-md:h-10 max-md:px-5 max-md:text-[15px] min-w-[4.75rem] justify-center"
-								>
-									{sentFlash ? (
-										<span className="send-tick" aria-label={t("compose.sent")}>
-											<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-										</span>
-									) : loading ? (
-										<span className="send-spinner" aria-label={t("compose.preparing")} />
-									) : scheduledAt ? t("compose.schedule") : agentRevision !== null ? t("compose.reviewSend") : t("compose.send")}
-								</Button>
-								<ScheduleSendMenu
-									disabled={loading || loadingDraft || !fromAddr}
-									value={scheduledAt}
-									onChange={setScheduledAt}
-									mailboxId={selectedMailbox?.id}
-									from={fromAddr}
-									onApplyTemplate={({ title, html: templateHtml }) => {
-										setSubject((current) => current.trim() ? current : title);
-										setHtml((current) => (hasMeaningfulHtml(current) ? `${current}${templateHtml}` : templateHtml));
-									}}
-								/>
-							</div>
-						</div>
-					}
-					toolbarEnd={
-						<>
-							{/* <span className="mx-1 h-5 w-px bg-neutral-200" /> */}
-							<Input
-								ref={attachmentInput}
-								type="file"
-								multiple
-								className="hidden"
-								onChange={(event) => addAttachments(event.target.files)}
-							/>
-							<Tooltip label={t("compose.attachTooltip", { max: attachmentPolicy.maxMb })}>
+					<div role="radiogroup" aria-label={t("compose.mode.label")} className="flex shrink-0 items-center rounded-lg bg-neutral-100 p-0.5">
+						{([
+							["normal", t("compose.mode.normal"), t("compose.mode.normalHint"), PenLine],
+							["html", t("compose.mode.html"), t("compose.mode.htmlHint"), Code2],
+						] as const).map(([value, label, hint, Icon]) => (
+							<Tooltip key={value} label={hint}>
 								<button
 									type="button"
-									aria-label={t("compose.attachFiles")}
-									onClick={() => attachmentInput.current?.click()}
-									disabled={loading || loadingDraft}
-									className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 max-md:px-2"
-								>
-									<Paperclip className="h-4 w-4" />
-								</button>
-							</Tooltip>
-							<Tooltip label={trackOpens ? t("compose.trackOpensOn") : t("compose.trackOpensOff")}>
-								<button
-									type="button"
-									aria-label={t("compose.trackOpens")}
-									aria-pressed={trackOpens}
-									onClick={() => setTrackOpens(!trackOpens)}
-									disabled={loading || loadingDraft}
+									role="radio"
+									aria-checked={bodyMode === value}
+									disabled={loadingDraft}
+									onClick={() => switchBodyMode(value)}
 									className={cn(
-										"rounded-md p-1.5 hover:bg-neutral-100 disabled:pointer-events-none disabled:opacity-50 max-md:px-2",
-										trackOpens ? "text-blue-600 hover:text-blue-700" : "text-neutral-500 hover:text-neutral-900",
+										"inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-neutral-500 hover:text-neutral-900",
+										bodyMode === value && "bg-white text-neutral-900 shadow-sm",
 									)}
 								>
-									{trackOpens ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+									<Icon className="h-3.5 w-3.5" />
+									{label}
 								</button>
 							</Tooltip>
-							<Tooltip label={followUpDays ? t("followUp.remindOn", { when: t(followUpOptionKey(followUpDays)) }) : t("followUp.remindMe")}>
-								<FollowUpMenu
-									disabled={loading || loadingDraft}
-									onPick={setFollowUpDays}
-									onClear={followUpDays ? () => setFollowUpDays(null) : undefined}
-									trigger={
-										<button
-											type="button"
-											aria-label={t("followUp.remindMe")}
-											className={cn(
-												"rounded-md p-1.5 hover:bg-neutral-100 disabled:pointer-events-none disabled:opacity-50 max-md:px-2",
-												followUpDays ? "text-amber-600 hover:text-amber-700" : "text-neutral-500 hover:text-neutral-900",
-											)}
-										>
-											<BellRing className="h-4 w-4" />
-										</button>
-									}
-								/>
-							</Tooltip>
-							<span className="flex-1 max-md:hidden" />
-							<Tooltip label={t("compose.deleteDraft")}>
-								<button
-									type="button"
-									aria-label={t("compose.deleteDraft")}
-									onClick={() => void deleteDraftAndClose()}
-									disabled={loading || loadingDraft || deletingDraft}
-									className="rounded-md p-1.5 text-neutral-500 hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-50 max-md:px-2"
-								>
-									<Trash2 className="h-4 w-4" />
-								</button>
-							</Tooltip>
-						</>
-					}
-				/>
+						))}
+					</div>
+				</div>
+				<Label htmlFor={`${mode}-text`} className="sr-only">{t("compose.body")}</Label>
+				{bodyMode === "html" ? (
+					<HtmlSourceEditor
+						id={`${mode}-text`}
+						value={html}
+						onChange={setHtml}
+						disabled={loadingDraft}
+						companyLayoutAvailable={companyLayoutAvailable}
+						brandLayout={brandLayout}
+						onBrandLayoutChange={setBrandLayout}
+						footerContent={attachmentContent}
+						toolbarStart={editorToolbarStart}
+						toolbarEnd={editorToolbarEnd}
+					/>
+				) : (
+					<RichTextEditor
+						id={`${mode}-text`}
+						value={html}
+						onChange={setHtml}
+						quotedHtml={quotedHtml}
+						disabled={loadingDraft}
+						placeholder={t("compose.bodyPlaceholder")}
+						footerContent={attachmentContent}
+						toolbarStart={editorToolbarStart}
+						toolbarEnd={editorToolbarEnd}
+					/>
+				)}
 				</div>
 			</form>
 		</>
