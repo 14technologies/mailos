@@ -22,6 +22,7 @@ import {
   ShieldAlert,
   Star,
   Trash2,
+  Users,
 } from "@/components/icons";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,7 @@ const links = [
   { href: "/sent", labelKey: "navigation.sent", icon: Send, preloadMessages: true },
   { href: "/scheduled", labelKey: "navigation.scheduled", icon: CalendarClock, preloadMessages: true },
   { href: "/drafts", labelKey: "navigation.drafts", icon: FileText, preloadMessages: true },
+  { href: "/contacts", labelKey: "navigation.contacts", icon: Users },
   { href: "/campaigns", labelKey: "navigation.campaigns", icon: Megaphone },
   {
     href: "/archived",

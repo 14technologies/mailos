@@ -210,14 +210,101 @@ export const contacts = sqliteTable(
 		blocked: bool("blocked").notNull().default(false),
 		// Set when the user allows remote content from this sender; "new_sender" mode loads it without asking afterwards.
 		remoteContentAllowed: bool("remote_content_allowed").notNull().default(false),
+		// Address book fields (Contacts page, import, the /api/v1/contacts website API). A contact the
+		// user saved there has source "manual"; ones learned from mail stay "inbound"/"outbound".
+		phone: text("phone"),
+		company: text("company"),
+		notes: text("notes"),
+		/** Where a saved contact came from, in the user's or the calling website's words ("website", "Polar"). */
+		origin: text("origin"),
+		/** The calling system's own id for this person, e.g. a store customer id. */
+		externalId: text("external_id"),
 		lastSeenAt: timestamp("last_seen_at"),
+		createdAt: timestamp("created_at")
+			.notNull()
+			.$defaultFn(() => new Date()),
+		updatedAt: timestamp("updated_at"),
+	},
+	(t) => [
+		uniqueIndex("contacts_user_email_idx").on(t.userId, t.email),
+		index("contacts_user_idx").on(t.userId),
+	],
+);
+
+/** Labels on contacts ("MailOS customer", "Cold lead", or the user's own). `nameKey` is the lower-cased name. */
+export const contactTags = sqliteTable(
+	"contact_tags",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		name: text("name").notNull(),
+		nameKey: text("name_key").notNull(),
+		/** How the chip is drawn: accent (filled), muted (small grey) or default (outlined). */
+		style: text("style", { enum: ["default", "accent", "muted"] }).notNull().default("default"),
+		createdAt: timestamp("created_at")
+			.notNull()
+			.$defaultFn(() => new Date()),
+	},
+	(t) => [uniqueIndex("contact_tags_user_name_idx").on(t.userId, t.nameKey)],
+);
+
+export const contactTagLinks = sqliteTable(
+	"contact_tag_links",
+	{
+		contactId: text("contact_id")
+			.notNull()
+			.references(() => contacts.id, { onDelete: "cascade" }),
+		tagId: text("tag_id")
+			.notNull()
+			.references(() => contactTags.id, { onDelete: "cascade" }),
 		createdAt: timestamp("created_at")
 			.notNull()
 			.$defaultFn(() => new Date()),
 	},
 	(t) => [
-		uniqueIndex("contacts_user_email_idx").on(t.userId, t.email),
-		index("contacts_user_idx").on(t.userId),
+		uniqueIndex("contact_tag_links_contact_tag_idx").on(t.contactId, t.tagId),
+		index("contact_tag_links_tag_idx").on(t.tagId),
+	],
+);
+
+/** Named groups of contacts ("Customers", "Newsletter") that a campaign can send to. */
+export const contactLists = sqliteTable(
+	"contact_lists",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		name: text("name").notNull(),
+		nameKey: text("name_key").notNull(),
+		createdAt: timestamp("created_at")
+			.notNull()
+			.$defaultFn(() => new Date()),
+		updatedAt: timestamp("updated_at")
+			.notNull()
+			.$defaultFn(() => new Date()),
+	},
+	(t) => [uniqueIndex("contact_lists_user_name_idx").on(t.userId, t.nameKey)],
+);
+
+export const contactListMembers = sqliteTable(
+	"contact_list_members",
+	{
+		listId: text("list_id")
+			.notNull()
+			.references(() => contactLists.id, { onDelete: "cascade" }),
+		contactId: text("contact_id")
+			.notNull()
+			.references(() => contacts.id, { onDelete: "cascade" }),
+		createdAt: timestamp("created_at")
+			.notNull()
+			.$defaultFn(() => new Date()),
+	},
+	(t) => [
+		uniqueIndex("contact_list_members_list_contact_idx").on(t.listId, t.contactId),
+		index("contact_list_members_contact_idx").on(t.contactId),
 	],
 );
 
@@ -1375,6 +1462,10 @@ export const schema = {
 	autoReplyDeliveries,
 	mailboxAccess,
 	contacts,
+	contactTags,
+	contactTagLinks,
+	contactLists,
+	contactListMembers,
 	folders,
 	apiKeys,
 	messages,

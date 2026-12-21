@@ -99,6 +99,13 @@
       "when": 1797566400000,
       "tag": "0014_license_proof",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797652800000,
+      "tag": "0015_contact_book",
+      "breakpoints": true
     }
   ]
 }
