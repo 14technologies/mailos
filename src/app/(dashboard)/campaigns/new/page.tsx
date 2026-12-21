@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, Download, FileSpreadsheet, Loader2, Send, Sparkles, Upload } from "@/components/icons";
 import { CampaignAiWriter } from "@/components/campaigns/campaign-ai-writer";
+import { contactRequest, useContactGroups } from "@/components/contacts/contact-book-client";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { Button } from "@/components/ui/button";
@@ -139,6 +140,8 @@ export default function NewCampaignPage() {
 	const [fileError, setFileError] = useState<string | null>(null);
 	const [reading, setReading] = useState(false);
 	const [dragging, setDragging] = useState(false);
+	const { lists } = useContactGroups(t("contacts.loadFailed"));
+	const [listId, setListId] = useState("");
 
 	const [emailColumn, setEmailColumn] = useState("");
 	const [nameColumn, setNameColumn] = useState("");
@@ -199,21 +202,27 @@ export default function NewCampaignPage() {
 		setBeforeAi(null);
 	}
 
+	/** Takes over the rows of a file or a contact list and guesses which column is which. */
+	function applySheet(data: SheetData, source: string) {
+		setSheet(data);
+		setFileName(source);
+		const email = guessEmailColumn(data);
+		setEmailColumn(email);
+		setNameColumn(guessColumn(data, /^(first[\s_-]?name|name|full[\s_-]?name|contact([\s_-]?name)?|company)$/i, [email]) ?? "");
+		const subjectCol = guessColumn(data, /subject/i, [email]) ?? "";
+		setSubjectColumn(subjectCol);
+		setBodyColumn(guessColumn(data, /^(body|message|email[\s_-]?(body|text|message|content)|content)$/i, [email, subjectCol]) ?? "");
+		setPreviewIndex(0);
+	}
+
 	async function loadFile(file: File) {
 		setReading(true);
 		setFileError(null);
 		try {
 			const data = await readSpreadsheet(file);
 			if (!data.rows.length) throw new Error("empty");
-			setSheet(data);
-			setFileName(file.name);
-			const email = guessEmailColumn(data);
-			setEmailColumn(email);
-			setNameColumn(guessColumn(data, /^(first[\s_-]?name|name|full[\s_-]?name|contact([\s_-]?name)?|company)$/i, [email]) ?? "");
-			const subjectCol = guessColumn(data, /subject/i, [email]) ?? "";
-			setSubjectColumn(subjectCol);
-			setBodyColumn(guessColumn(data, /^(body|message|email[\s_-]?(body|text|message|content)|content)$/i, [email, subjectCol]) ?? "");
-			setPreviewIndex(0);
+			applySheet(data, file.name);
+			setListId("");
 			if (!name) setName(file.name.replace(/\.[^.]+$/, ""));
 		} catch (error) {
 			const code = error instanceof Error ? error.message : "";
@@ -222,6 +231,33 @@ export default function NewCampaignPage() {
 			setReading(false);
 		}
 	}
+
+	async function loadList(id: string) {
+		setListId(id);
+		if (!id) return;
+		setReading(true);
+		setFileError(null);
+		try {
+			const data = await contactRequest<SheetData & { name: string }>(`lists/${encodeURIComponent(id)}/rows`, t("contacts.loadFailed"));
+			if (!data.rows.length) throw new Error(t("campaigns.list.empty"));
+			applySheet({ columns: data.columns, rows: data.rows }, data.name);
+			if (!name) setName(data.name);
+		} catch (error) {
+			setListId("");
+			setFileError(error instanceof Error ? error.message : t("contacts.loadFailed"));
+		} finally {
+			setReading(false);
+		}
+	}
+
+	// "Email this list" on the Contacts page opens this page with the list already chosen.
+	const openedList = useRef(false);
+	useEffect(() => {
+		const id = new URLSearchParams(window.location.search).get("list");
+		if (openedList.current || !id) return;
+		openedList.current = true;
+		void loadList(id);
+	});
 
 	function onFile(event: ChangeEvent<HTMLInputElement>) {
 		const file = event.target.files?.[0];
@@ -386,6 +422,15 @@ export default function NewCampaignPage() {
 						<input ref={fileInput} type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={onFile} aria-label={t("campaigns.file.choose")} />
 						<Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>{sheet ? t("campaigns.file.replace") : t("campaigns.file.choose")}</Button>
 					</div>
+					{lists.length > 0 && (
+						<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+							<Label htmlFor="campaign-list">{t("campaigns.list.label")}</Label>
+							<Select id="campaign-list" containerClassName="flex h-10 w-full sm:w-72" value={listId} disabled={reading} onChange={(event) => void loadList(event.target.value)}>
+								<option value="" disabled>{t("campaigns.list.choose")}</option>
+								{lists.map((list) => <option key={list.id} value={list.id}>{list.name} ({list.count})</option>)}
+							</Select>
+						</div>
+					)}
 					{!sheet && (
 						<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-neutral-600">
 							<span>{t("campaigns.template.label")}</span>

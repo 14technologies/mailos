@@ -100,9 +100,20 @@ The logo and certificate are served from `https://mail.yourcompany.com/bimi/your
 
 ## 9. Campaigns (bulk sending)
 
+### Contacts
+
+**Contacts** in the sidebar holds the people you save: name, email, phone, company, notes, and where they came from. Addresses MailOS only saw in your mail stay out of the way; tick **Include addresses from my mail** to see them.
+
+- **Labels** are the small chips next to a name. **MailOS customer** and **Cold lead** are built in; add your own under **Labels and lists**. Click a label above the list to show only those people.
+- **Lists** group people you want to email together. Tick contacts, then **Add to list**. Open a list and choose **Email this list** to start a campaign with it. Blocked contacts are left out.
+- **Import** reads a CSV or `.xlsx` file with column names in the first row (Name, Email, Phone, Company, Labels, Notes). People you already have are updated, not duplicated. **Export CSV** saves what the current filters show, up to 10,000 contacts.
+- **From your website**: a website can save its customers and leads here by itself. In **Admin → API keys**, create a key with only **Save website contacts** ticked (untick **Manage domains**) and give it to the website; see [the API](api.md#website-contacts).
+
+### Sending a campaign
+
 **Campaigns** in the sidebar sends one personal email to every row of a spreadsheet. MailOS sends them from its server on the schedule you choose, so you can close the browser once a campaign is started.
 
-1. **Upload a list.** A CSV or Excel `.xlsx` file, one contact per row, column names in the first row (up to 10,000 rows). Old `.xls` files can't be read: in Excel, use **Save As → .xlsx or CSV**. Not sure how to lay it out? Download the **Excel template** or **CSV template** under the upload box.
+1. **Upload a list**, or pick one of your contact lists under **Or use a contact list** (see [Contacts](#contacts)). A file is a CSV or Excel `.xlsx` file, one contact per row, column names in the first row (up to 10,000 rows). Old `.xls` files can't be read: in Excel, use **Save As → .xlsx or CSV**. Not sure how to lay it out? Download the **Excel template** or **CSV template** under the upload box.
 2. **Match the columns.** Pick the column that holds the email address; MailOS guesses it for you. Optionally pick a name column, and a subject or message column if some rows should have their own text. Invalid and repeated addresses are counted and skipped.
 3. **Write the message.** Plain text; wrap words in `**double asterisks**` to make them bold. Click a column name to insert it as a field, for example `Hello {{First name}},`. Add a fallback for empty cells after a bar: `{{First name|there}}`. The preview shows the exact email for each row; use **Previous / Next** to check a few.
    - **Email style**: **Plain** looks like a personal email, best for one-to-one outreach. **Designed** adds your company logo (the email logo set under **Admin → Branding**), a heading, inbox preview text, a button with your link and colour, and a footer with your company name and postal address. Designed emails are built the way email clients expect (tables and inline styles, a layout that fits phones, a button Outlook can draw) and always include a plain-text version. Fields work in the heading, button and footer too, for example a per-row link `{{Link}}`. Most inboxes hide images until the reader allows them, so the logo shows your sender name until then.

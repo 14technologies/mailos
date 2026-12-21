@@ -85,7 +85,7 @@ On a Team license an administrator can add other users as hosts of a booking eve
 
 ## Account and mailbox management
 
-Admin > API keys can also grant the `accounts`, `mailboxes` and `storage` scopes independently. These routes use `Authorization: Bearer <key>` and require the key owner to retain the admin role. Account management requires a Team license; creating a shared mailbox also requires a Team license. Each key can access only accounts created by its owner and mailboxes owned by those accounts or the admin.
+Admin > API keys can also grant the `accounts`, `mailboxes`, `storage` and `contacts:write` scopes independently. These routes use `Authorization: Bearer <key>` and require the key owner to retain the admin role. Account management requires a Team license; creating a shared mailbox also requires a Team license. Each key can access only accounts created by its owner and mailboxes owned by those accounts or the admin.
 
 The `storage` scope reports and tests object storage: `GET /api/v1/storage` returns `{ storage: { provider: "backblaze" | "s3" | "r2" | "files", configured, bucket, endpoint }, warning }` (credentials are never returned; `warning` explains a half-set `B2_*` configuration), and `POST /api/v1/storage` round-trips a small object and returns `{ ok, error?, latencyMs, storage }` (HTTP 502 on failure). Backblaze B2 (`B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_ENDPOINT`) or AWS S3 (`S3_BUCKET`, `S3_REGION`, credentials) replaces R2 for all stored objects when configured.
 
@@ -104,6 +104,29 @@ Admin API keys cannot read or send mail. Enable **Allow MCP access** when creati
 | `mailboxes` | `DELETE /api/v1/mailboxes/[id]` | Delete a mailbox and its routing rule |
 | `storage` | `GET /api/v1/storage` | Active object storage (R2, Backblaze B2, AWS S3 or local files) |
 | `storage` | `POST /api/v1/storage` | Write, read and delete a test object to verify storage |
+| `contacts:write` | `POST /api/v1/contacts/upsert` | Add or update a contact by email |
+| `contacts:write` | `GET /api/v1/contacts/ping` | Check that a key works |
+
+### Website contacts
+
+A website can save its customers and leads in MailOS **Contacts**. Create the key in **Admin > API keys** with only **Save website contacts** ticked (untick **Manage domains**, which starts ticked). The key is shown once, and revoking it there stops the website at once. Contacts go into the address book of the administrator who created the key, so an email address is unique within that account.
+
+```bash
+curl -X POST https://mail.example.com/api/v1/contacts/upsert \
+  -H "Authorization: Bearer <key>" -H "Content-Type: application/json" \
+  -d '{"email":"ana@example.com","name":"Ana","tags":["MailOS customer"],"remove_tags":["Cold lead"],"lists":["Customers"],"remove_lists":["Cold leads"],"source":"website","note":"Order 1042","external_id":"1042"}'
+```
+
+| Field | Meaning |
+| --- | --- |
+| `email` | Required. Matched without regard to case. |
+| `name`, `phone`, `company`, `external_id` | Replace the stored value. Fields that are missing, empty or `null` leave it alone. At most 200 characters (`phone` 50). |
+| `source` | Where the person came from (100 characters). The first one is kept. |
+| `note` | Added to the notes with the date (5,000 characters). The same note is not added twice. |
+| `tags`, `lists` | Labels and lists to add the contact to, created when missing. Up to 20 of each; names of up to 50 and 100 characters. |
+| `remove_tags`, `remove_lists` | Labels to take off and lists to leave, with the same limits. Names that do not exist are ignored. A name that is also in `tags` or `lists` is removed. |
+
+Answers: `200 { id, created }`; `401 { error }` for a missing, wrong or revoked key, or one without `contacts:write`; `422 { error }` for invalid input or a body over 64 KB; `429 { error }` with `Retry-After: 60` past about 120 requests a minute. Repeating a request is safe, so retry on `429`, `5xx` and network errors. `GET /api/v1/contacts/ping` answers `200 { "ok": true }`.
 
 ### Choose aliases when creating an account
 
