@@ -4,6 +4,7 @@ import { useBackHandler } from "@/lib/back-stack";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { BellRing, ChevronUp, Code2, Eye, EyeOff, FileText, Forward, Maximize2, Minimize2, Minus, Paperclip, PenLine, Reply, Trash2, X } from "@/components/icons";
+import { ReplyContextCard } from "./reply-context-card";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -1097,6 +1098,7 @@ export function ComposeForm({
 						))}
 					</div>
 				</div>
+				<ReplyContextCard quotedHtml={quotedHtml} />
 				<Label htmlFor={`${mode}-text`} className="sr-only">{t("compose.body")}</Label>
 				{bodyMode === "html" ? (
 					<HtmlSourceEditor
@@ -1116,7 +1118,6 @@ export function ComposeForm({
 						id={`${mode}-text`}
 						value={html}
 						onChange={setHtml}
-						quotedHtml={quotedHtml}
 						disabled={loadingDraft}
 						placeholder={t("compose.bodyPlaceholder")}
 						footerContent={attachmentContent}
