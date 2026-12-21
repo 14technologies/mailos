@@ -1512,7 +1512,6 @@
 	"overflow.smtp2goHint": "મફત પ્લાન: મહિને 1,000 ઇમેઇલ, દિવસે લગભગ 200 સુધી.",
 	"overflow.mailtrapHint": "મફત પ્લાન: દિવસે 150, મહિને 4,000 ઇમેઇલ, એક ડોમેન. મોકલતા પહેલાં Mailtrap નવા એકાઉન્ટની સમીક્ષા કરે છે.",
 	"overflow.mailgunHint": "મફત પ્લાન: એક ડોમેન માટે દિવસે 100 ઇમેઇલ. એકાઉન્ટ સક્રિય કરવા Mailgun કાર્ડ માંગી શકે છે.",
-	"overflow.mailerooHint": "મફત પ્લાન: મહિને 3,000 ઇમેઇલ. પહેલાં Maileroo માં તમારું ડોમેન ઉમેરો, પછી તે ડોમેનની સેન્ડિંગ કી અહીં પેસ્ટ કરો.",
 	"overflow.monthlyLimit": "મહિને ઇમેઇલ",
 	"overflow.sentMonth": "આ મહિને {limit} માંથી {count}",
 	"overflow.apiKey": "API કી",

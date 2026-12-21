@@ -28,7 +28,7 @@ const schema = z.object({
 	providers: z.array(providerSchema).max(OVERFLOW_PROVIDER_IDS.length),
 });
 
-const PROVIDER_NAMES: Record<OverflowProviderId, string> = { mailjet: "Mailjet", brevo: "Brevo", smtp2go: "SMTP2GO", mailtrap: "Mailtrap", mailgun: "Mailgun", maileroo: "Maileroo" };
+const PROVIDER_NAMES: Record<OverflowProviderId, string> = { mailjet: "Mailjet", brevo: "Brevo", smtp2go: "SMTP2GO", mailtrap: "Mailtrap", mailgun: "Mailgun" };
 
 async function authorize(request: Request, mutation: boolean) {
 	const env = getEnv();

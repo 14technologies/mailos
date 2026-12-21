@@ -1528,7 +1528,6 @@
 	"overflow.smtp2goHint": "Plan darmowy: 1000 e-maili miesięcznie, do około 200 dziennie.",
 	"overflow.mailtrapHint": "Plan darmowy: 150 e-maili dziennie, 4000 miesięcznie, jedna domena. Mailtrap sprawdza nowe konta, zanim pozwoli wysyłać.",
 	"overflow.mailgunHint": "Plan darmowy: 100 e-maili dziennie dla jednej domeny. Mailgun może poprosić o kartę, aby aktywować konto.",
-	"overflow.mailerooHint": "Plan darmowy: 3000 e-maili miesięcznie. Najpierw dodaj domenę w Maileroo, a potem wklej tutaj klucz wysyłki tej domeny.",
 	"overflow.monthlyLimit": "E-maile miesięcznie",
 	"overflow.sentMonth": "{count} z {limit} w tym miesiącu",
 	"overflow.apiKey": "Klucz API",

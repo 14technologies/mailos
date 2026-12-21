@@ -1512,7 +1512,6 @@
 	"overflow.smtp2goHint": "Kostenloser Tarif: 1.000 E-Mails pro Monat, bis zu etwa 200 pro Tag.",
 	"overflow.mailtrapHint": "Kostenloser Tarif: 150 E-Mails pro Tag, 4.000 pro Monat, eine Domain. Mailtrap prüft neue Konten, bevor sie senden dürfen.",
 	"overflow.mailgunHint": "Kostenloser Tarif: 100 E-Mails pro Tag für eine Domain. Mailgun verlangt zur Aktivierung eventuell eine Karte.",
-	"overflow.mailerooHint": "Kostenloser Tarif: 3.000 E-Mails pro Monat. Fügen Sie Ihre Domain zuerst in Maileroo hinzu und fügen Sie dann hier deren Sendeschlüssel ein.",
 	"overflow.monthlyLimit": "E-Mails pro Monat",
 	"overflow.sentMonth": "{count} von {limit} in diesem Monat",
 	"overflow.apiKey": "API-Schlüssel",

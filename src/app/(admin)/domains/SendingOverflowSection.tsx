@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { ArrowDown, ArrowUp, Check, LoaderCircle } from "@/components/icons";
 import { requestJson } from "./api";
 
-type ProviderId = "mailjet" | "brevo" | "smtp2go" | "mailtrap" | "mailgun" | "maileroo";
+type ProviderId = "mailjet" | "brevo" | "smtp2go" | "mailtrap" | "mailgun";
 type DomainStatus = { domain: string; ready: boolean; dnsManaged: boolean; records: { type: string; name: string; value: string }[]; error?: string };
 type ProviderView = { id: ProviderId; enabled: boolean; dailyLimit: number; monthlyLimit: number; configured: boolean; keyEnding: string | null; setup: { checkedAt: string; domains: DomainStatus[] } | null };
 type OverflowView = {
@@ -20,21 +20,18 @@ type OverflowView = {
 };
 type Draft = ProviderView & { apiKey: string; secretKey: string; clearKeys: boolean; editing: boolean };
 
-const NAMES: Record<string, string> = { resend: "Resend", cloudflare: "Cloudflare", ses: "Amazon SES", mailjet: "Mailjet", brevo: "Brevo", smtp2go: "SMTP2GO", mailtrap: "Mailtrap", mailgun: "Mailgun", maileroo: "Maileroo" };
+const NAMES: Record<string, string> = { resend: "Resend", cloudflare: "Cloudflare", ses: "Amazon SES", mailjet: "Mailjet", brevo: "Brevo", smtp2go: "SMTP2GO", mailtrap: "Mailtrap", mailgun: "Mailgun" };
 const LINKS: Record<ProviderId, { signUp: string; keys: string }> = {
 	mailjet: { signUp: "https://app.mailjet.com/signup", keys: "https://app.mailjet.com/account/apikeys" },
 	brevo: { signUp: "https://onboarding.brevo.com/account/register", keys: "https://app.brevo.com/settings/keys/api" },
 	smtp2go: { signUp: "https://www.smtp2go.com/pricing/", keys: "https://app.smtp2go.com/sending/apikeys/" },
 	mailtrap: { signUp: "https://mailtrap.io/register/signup", keys: "https://mailtrap.io/settings/api-tokens" },
 	mailgun: { signUp: "https://signup.mailgun.com/new/signup", keys: "https://app.mailgun.com/settings/api_security" },
-	maileroo: { signUp: "https://app.maileroo.com/account/sign-up", keys: "https://app.maileroo.com/" },
 };
 const HINTS = {
 	mailjet: "overflow.mailjetHint", brevo: "overflow.brevoHint", smtp2go: "overflow.smtp2goHint",
-	mailtrap: "overflow.mailtrapHint", mailgun: "overflow.mailgunHint", maileroo: "overflow.mailerooHint",
+	mailtrap: "overflow.mailtrapHint", mailgun: "overflow.mailgunHint",
 } as const satisfies Record<ProviderId, string>;
-/** Maileroo's sending key belongs to a domain added in Maileroo, so MailOS has nothing to set up. */
-const NO_SETUP: ProviderId[] = ["maileroo"];
 
 /**
  * Overflow sending. The administrator only creates a free account and pastes its key: MailOS then
@@ -134,7 +131,7 @@ export default function SendingOverflowSection() {
 			<ul className="space-y-2">
 				{drafts.map((draft) => {
 					const domains = draft.setup?.domains ?? [];
-					const allReady = draft.configured && (NO_SETUP.includes(draft.id) || (domains.length > 0 && domains.every((d) => d.ready)));
+					const allReady = draft.configured && domains.length > 0 && domains.every((d) => d.ready);
 					const showForm = draft.editing || draft.clearKeys;
 					const canConnect = !!draft.apiKey.trim() && (draft.id !== "mailjet" || !!draft.secretKey.trim());
 					return (

@@ -1520,7 +1520,6 @@
 	"overflow.smtp2goHint": "Offre gratuite : 1 000 e-mails par mois, jusqu’à environ 200 par jour.",
 	"overflow.mailtrapHint": "Offre gratuite : 150 e-mails par jour, 4 000 par mois, un domaine. Mailtrap examine les nouveaux comptes avant l’envoi.",
 	"overflow.mailgunHint": "Offre gratuite : 100 e-mails par jour pour un domaine. Mailgun peut demander une carte pour activer le compte.",
-	"overflow.mailerooHint": "Offre gratuite : 3 000 e-mails par mois. Ajoutez d’abord votre domaine dans Maileroo, puis collez ici la clé d’envoi de ce domaine.",
 	"overflow.monthlyLimit": "E-mails par mois",
 	"overflow.sentMonth": "{count} sur {limit} ce mois-ci",
 	"overflow.apiKey": "Clé API",

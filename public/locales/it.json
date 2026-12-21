@@ -1520,7 +1520,6 @@
 	"overflow.smtp2goHint": "Piano gratuito: 1.000 email al mese, fino a circa 200 al giorno.",
 	"overflow.mailtrapHint": "Piano gratuito: 150 email al giorno, 4.000 al mese, un dominio. Mailtrap esamina i nuovi account prima che possano inviare.",
 	"overflow.mailgunHint": "Piano gratuito: 100 email al giorno per un dominio. Mailgun potrebbe chiedere una carta per attivare l’account.",
-	"overflow.mailerooHint": "Piano gratuito: 3.000 email al mese. Aggiungi prima il dominio in Maileroo, poi incolla qui la chiave di invio di quel dominio.",
 	"overflow.monthlyLimit": "Email al mese",
 	"overflow.sentMonth": "{count} di {limit} questo mese",
 	"overflow.apiKey": "Chiave API",

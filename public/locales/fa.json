@@ -1512,7 +1512,6 @@
 	"overflow.smtp2goHint": "طرح رایگان: ۱٬۰۰۰ ایمیل در ماه، تا حدود ۲۰۰ در روز.",
 	"overflow.mailtrapHint": "طرح رایگان: ۱۵۰ ایمیل در روز، ۴٬۰۰۰ در ماه، یک دامنه. Mailtrap حساب‌های جدید را پیش از ارسال بررسی می‌کند.",
 	"overflow.mailgunHint": "طرح رایگان: ۱۰۰ ایمیل در روز برای یک دامنه. ممکن است Mailgun برای فعال‌سازی حساب کارت بخواهد.",
-	"overflow.mailerooHint": "طرح رایگان: ۳٬۰۰۰ ایمیل در ماه. ابتدا دامنه خود را در Maileroo اضافه کنید، سپس کلید ارسال آن دامنه را اینجا بچسبانید.",
 	"overflow.monthlyLimit": "ایمیل در ماه",
 	"overflow.sentMonth": "{count} از {limit} در این ماه",
 	"overflow.apiKey": "کلید API",

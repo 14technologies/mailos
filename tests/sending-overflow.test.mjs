@@ -62,12 +62,13 @@ test("settings keep every service, drop unknown ones and fall back to the free-p
 	const settings = overflow.normalizeOverflow({
 		enabled: true,
 		primaryDailyLimit: -5,
-		providers: [{ id: "brevo", enabled: true, apiKey: " xkeysib-1 ", dailyLimit: "250" }, { id: "sendgrid", enabled: true }, { id: "brevo", enabled: false }],
+		providers: [{ id: "brevo", enabled: true, apiKey: " xkeysib-1 ", dailyLimit: "250" }, { id: "sendgrid", enabled: true }, { id: "brevo", enabled: false }, { id: "maileroo", enabled: true, apiKey: "old" }],
 	});
 	assert.equal(settings.primaryDailyLimit, 100);
-	assert.deepEqual(settings.providers.map((p) => p.id), ["brevo", "mailjet", "smtp2go", "mailtrap", "mailgun", "maileroo"]);
+	assert.deepEqual(settings.providers.map((p) => p.id), ["brevo", "mailjet", "smtp2go", "mailtrap", "mailgun"]);
 	assert.equal(settings.providers.find((p) => p.id === "smtp2go").monthlyLimit, 1000);
-	assert.equal(settings.providers.find((p) => p.id === "maileroo").monthlyLimit, 3000);
+	// Maileroo was removed: a key saved for it before is dropped, never sent through.
+	assert.equal(settings.providers.some((p) => p.id === "maileroo"), false);
 	assert.equal(settings.providers[0].apiKey, "xkeysib-1");
 	assert.equal(settings.providers[0].dailyLimit, 250);
 	assert.equal(settings.providers[1].dailyLimit, 200);
@@ -324,7 +325,7 @@ test("a service still waiting on a domain is skipped for that domain only, and i
 	assert.equal(overflow.readyFor(brevo, "unchecked.test"), true);
 });
 
-// ---- More free services: SMTP2GO, Mailtrap, Mailgun, Maileroo ----
+// ---- More free services: SMTP2GO, Mailtrap, Mailgun ----
 
 const sample = {
 	from: "Support <support@example.com>",
@@ -349,15 +350,12 @@ test("SMTP2GO gets the sender with its name, custom headers it accepts, and inli
 	assert.equal(body.html_body, sample.html);
 });
 
-test("Mailtrap and Maileroo get people as objects and keep inline images inline", () => {
+test("Mailtrap gets people as objects and keeps inline images inline", () => {
 	const trap = overflow.mailtrapPayload(sample);
 	assert.deepEqual(trap.from, { email: "support@example.com", name: "Support" });
 	assert.deepEqual(trap.cc, [{ email: "bob@example.org" }]);
 	assert.equal(trap.headers["Content-Type"], undefined);
 	assert.deepEqual(trap.attachments.map((a) => [a.disposition, a.content_id]), [["inline", "logo1"], ["attachment", undefined]]);
-	const roo = overflow.mailerooPayload(sample);
-	assert.deepEqual(roo.from, { address: "support@example.com", display_name: "Support" });
-	assert.deepEqual(roo.attachments.map((a) => [a.file_name, a.inline]), [["logo1", true], ["a.pdf", false]]);
 });
 
 test("Mailgun gets form fields with h: headers and sends through the sender's domain in its region", async () => {
@@ -389,11 +387,9 @@ test("a service with a monthly cap is skipped once this month's total would pass
 	assert.equal(overflow.hasRoom(usage.smtp2go, 200, 20, 0), true);
 });
 
-test("key checks: a 401 means a wrong key; Maileroo's refusal of an empty email proves its key", async () => {
+test("key checks: a 401 means a wrong key, a 200 a good one, no answer unknown", async () => {
 	globalThis.fetch = async () => new Response("{}", { status: 401 });
 	assert.equal(await overflow.checkOverflowKey("smtp2go", { apiKey: "x" }), false);
-	globalThis.fetch = async () => new Response("{}", { status: 422 });
-	assert.equal(await overflow.checkOverflowKey("maileroo", { apiKey: "x" }), true);
 	globalThis.fetch = async () => new Response("[]", { status: 200 });
 	assert.equal(await overflow.checkOverflowKey("mailtrap", { apiKey: "x" }), true);
 	globalThis.fetch = async () => { throw new Error("offline"); };
@@ -484,10 +480,3 @@ test("a pasted Mailtrap token adds the sending domain to its account and publish
 	assert.ok(calls.includes("POST https://mailtrap.io/api/accounts/42/sending_domains"));
 });
 
-test("Maileroo needs no setup: its key belongs to a domain added in Maileroo", async () => {
-	globalThis.__domains = [{ id: "d1", hostname: "example.com", zoneId: "z1" }];
-	globalThis.__boxes = [];
-	const calls = fakeServices([]);
-	assert.deepEqual(await setup.setUpOverflowDomains(env, { id: "maileroo", enabled: true, apiKey: "k", dailyLimit: 150, monthlyLimit: 3000 }), []);
-	assert.deepEqual(calls, []);
-});

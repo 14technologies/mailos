@@ -1520,7 +1520,6 @@
 	"overflow.smtp2goHint": "Plan gratuito: 1.000 correos al mes, hasta unos 200 al día.",
 	"overflow.mailtrapHint": "Plan gratuito: 150 correos al día, 4.000 al mes, un dominio. Mailtrap revisa las cuentas nuevas antes de permitir el envío.",
 	"overflow.mailgunHint": "Plan gratuito: 100 correos al día para un dominio. Mailgun puede pedir una tarjeta para activar la cuenta.",
-	"overflow.mailerooHint": "Plan gratuito: 3.000 correos al mes. Primero añade tu dominio en Maileroo y luego pega aquí la clave de envío de ese dominio.",
 	"overflow.monthlyLimit": "Correos al mes",
 	"overflow.sentMonth": "{count} de {limit} este mes",
 	"overflow.apiKey": "Clave de API",

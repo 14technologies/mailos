@@ -20,7 +20,7 @@ export default function PrivacyPage() {
 			<h2>Who processes it</h2>
 			<ul>
 				<li><strong>Cloudflare</strong> hosts MailOS and stores its database and files.</li>
-				<li><strong>Resend, Mailjet, Brevo, SMTP2GO, Mailtrap, Mailgun and Maileroo</strong> deliver the emails you send. Each is used only when an administrator has added it, and only once the services before it have reached their daily limit.</li>
+				<li><strong>Resend, Mailjet, Brevo, SMTP2GO, Mailtrap and Mailgun</strong> deliver the emails you send. Each is used only when an administrator has added it, and only once the services before it have reached their daily limit.</li>
 				<li><strong>Google Firebase Cloud Messaging and Apple Push Notification service</strong> deliver new-mail notifications to your phone. A notification can include the sender, subject and a short preview, unless you turn previews off.</li>
 				<li><strong>Gravatar</strong> may be asked for a contact&apos;s public picture using a hash of their email address.</li>
 				<li><strong>AI features</strong> (the email assistant, summaries and smart replies) run on Cloudflare Workers AI, or on the AI provider your administrator chooses. They receive only the mail needed for the task you asked for.</li>

@@ -1,12 +1,12 @@
 import { eq, like, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, sendingProviderUsage } from "@/db/schema";
-import { OVERFLOW_PROVIDER_IDS, ProviderQuotaError, sendWithBrevo, sendWithMailgun, sendWithMaileroo, sendWithMailjet, sendWithMailtrap, sendWithSmtp2go, type MailgunRegion, type OverflowProviderId } from "@/lib/email/overflow-senders";
+import { OVERFLOW_PROVIDER_IDS, ProviderQuotaError, sendWithBrevo, sendWithMailgun, sendWithMailjet, sendWithMailtrap, sendWithSmtp2go, type MailgunRegion, type OverflowProviderId } from "@/lib/email/overflow-senders";
 import type { DomainSetupStatus } from "@/lib/email/overflow-domains";
 
 /**
  * Overflow sending: each domain sends through its own provider (Resend, Cloudflare or SES) until that
- * provider's daily limit, then the mail moves on to Mailjet, Brevo, SMTP2GO, Mailtrap, Mailgun and Maileroo
+ * provider's daily limit, then the mail moves on to Mailjet, Brevo, SMTP2GO, Mailtrap and Mailgun
  * in the order the administrator set. Each provider's count for the UTC day lives in
  * `sending_provider_usage` (a month's limit adds up those days); a provider that reports its quota as
  * used up is skipped for the rest of the day.
@@ -44,8 +44,8 @@ export type SendingOverflowSettings = {
 };
 
 /** The free plans' limits: emails a day, and a month where the month is the tighter cap. */
-export const OVERFLOW_DEFAULT_LIMITS: Record<OverflowProviderId, number> = { mailjet: 200, brevo: 300, smtp2go: 200, mailtrap: 150, mailgun: 100, maileroo: 150 };
-export const OVERFLOW_DEFAULT_MONTHLY: Record<OverflowProviderId, number> = { mailjet: 6000, brevo: 0, smtp2go: 1000, mailtrap: 4000, mailgun: 3000, maileroo: 3000 };
+export const OVERFLOW_DEFAULT_LIMITS: Record<OverflowProviderId, number> = { mailjet: 200, brevo: 300, smtp2go: 200, mailtrap: 150, mailgun: 100 };
+export const OVERFLOW_DEFAULT_MONTHLY: Record<OverflowProviderId, number> = { mailjet: 6000, brevo: 0, smtp2go: 1000, mailtrap: 4000, mailgun: 3000 };
 export const PRIMARY_DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 1_000_000;
 
@@ -284,6 +284,5 @@ export async function sendOverflowProvider(
 		case "smtp2go": return sendWithSmtp2go(provider.apiKey, message, messageId);
 		case "mailtrap": return sendWithMailtrap(provider.apiKey, message, messageId);
 		case "mailgun": return sendWithMailgun(provider.apiKey, provider.region, message, messageId);
-		case "maileroo": return sendWithMaileroo(provider.apiKey, message, messageId);
 	}
 }
