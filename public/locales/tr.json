@@ -1469,7 +1469,6 @@
 	"overflow.smtp2goHint": "Ücretsiz plan: ayda 1.000 e-posta, günde yaklaşık 200’e kadar.",
 	"overflow.mailtrapHint": "Ücretsiz plan: günde 150, ayda 4.000 e-posta, bir alan adı. Mailtrap yeni hesapları göndermeden önce inceler.",
 	"overflow.mailgunHint": "Ücretsiz plan: bir alan adı için günde 100 e-posta. Mailgun hesabı etkinleştirmek için kart isteyebilir.",
-	"overflow.mailerooHint": "Ücretsiz plan: ayda 3.000 e-posta. Önce alan adınızı Maileroo’ya ekleyin, sonra o alan adının gönderim anahtarını buraya yapıştırın.",
 	"overflow.monthlyLimit": "Aylık e-posta",
 	"overflow.sentMonth": "Bu ay {count}/{limit}",
 	"overflow.apiKey": "API anahtarı",

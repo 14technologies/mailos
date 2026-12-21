@@ -58,7 +58,7 @@ Receiving mail has no limit. Sending is limited by the service that sends your m
 | Setup | Emails you can send |
 |---|---|
 | Resend free plan (the default) | 100 a day, 3,000 a month |
-| Plus the free extra services (Mailjet, Brevo, SMTP2GO, Mailtrap, Mailgun, Maileroo) | up to about 1,200 a day, about 950 a day averaged over a month |
+| Plus the free extra services (Mailjet, Brevo, SMTP2GO, Mailtrap, Mailgun) | up to about 1,050 a day, about 850 a day averaged over a month |
 | A paid sending plan (Resend Pro, Amazon SES, Cloudflare Email Sending) | whatever the plan allows |
 
 **Campaigns share this total with everyday mail.** When every service is full, campaign and scheduled emails wait and continue just after midnight UTC; an email you send right away fails with a message that the limit is reached. A single campaign sends at most 2,000 a day.
@@ -118,7 +118,7 @@ The optional [MailOS bridge](bridge/) adds POP3 and SMTP so desktop and phone ma
 - **Routing rules**: store, forward, reject or sort incoming mail.
 - **Campaigns**: send one personal email to each person on an Excel or CSV list, with designed emails (logo, heading, button, footer), a test send first, pacing, pause and resume.
 - **Works with Claude and ChatGPT**: paste your MailOS address into Claude (Free plan too), ChatGPT or any MCP app, sign in, and let the AI read, sort, draft, send, schedule and run campaigns, with the permissions you choose.
-- **More free sending**: when Resend's free 100 a day are used, MailOS continues on the free Mailjet, Brevo, SMTP2GO, Mailtrap, Mailgun and Maileroo plans (up to about 1,200 a day); paste a key and it sets up the DNS itself.
+- **More free sending**: when Resend's free 100 a day are used, MailOS continues on the free Mailjet, Brevo, SMTP2GO, Mailtrap and Mailgun plans (up to about 1,050 a day); paste a key and it sets up the DNS itself.
 - **Several accounts**: stay signed in to more than one mailbox and switch from your profile picture.
 - **Sender logo (BIMI)** for every domain, and an optional **IMAP/SMTP bridge** for Outlook, Apple Mail and Thunderbird.
 - **Calendar**: repeating events with time zones; attendees get email invitations.

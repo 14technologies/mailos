@@ -10,7 +10,7 @@ import { mailgunBase, MAILTRAP_USER_AGENT, type MailgunRegion, type OverflowProv
  * Turns a pasted Mailjet, Brevo, SMTP2GO, Mailtrap or Mailgun key into a working sender: registers each
  * MailOS sending domain with the service, publishes the DNS records it asks for in the domain's
  * Cloudflare zone (never MX records, so incoming mail is untouched), and asks the service to check
- * them. Maileroo's sending key belongs to one domain added in Maileroo itself, so it has no setup here.
+ * them.
  * Run on save and again from "Check again"; every step is safe to repeat.
  */
 
@@ -352,7 +352,6 @@ export async function setUpOverflowDomains(env: CloudflareEnv, provider: Overflo
 				case "smtp2go": statuses.push(await setUpSmtp2go(env, provider.apiKey, domain)); break;
 				case "mailtrap": statuses.push(await setUpMailtrap(env, provider.apiKey, domain)); break;
 				case "mailgun": statuses.push(await setUpMailgun(env, provider, domain)); break;
-				case "maileroo": return []; // Its key belongs to one domain set up in Maileroo.
 			}
 		} catch (error) {
 			statuses.push({ domain: domain.hostname, ready: false, dnsManaged: !isManualZone(domain.zoneId), records: [], error: error instanceof Error ? error.message : "Setup failed" });

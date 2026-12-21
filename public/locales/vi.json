@@ -1508,7 +1508,6 @@
 	"overflow.smtp2goHint": "Gói miễn phí: 1.000 email mỗi tháng, tối đa khoảng 200 mỗi ngày.",
 	"overflow.mailtrapHint": "Gói miễn phí: 150 email mỗi ngày, 4.000 mỗi tháng, một tên miền. Mailtrap xem xét tài khoản mới trước khi cho phép gửi.",
 	"overflow.mailgunHint": "Gói miễn phí: 100 email mỗi ngày cho một tên miền. Mailgun có thể yêu cầu thẻ để kích hoạt tài khoản.",
-	"overflow.mailerooHint": "Gói miễn phí: 3.000 email mỗi tháng. Hãy thêm tên miền của bạn vào Maileroo trước, rồi dán khóa gửi của tên miền đó vào đây.",
 	"overflow.monthlyLimit": "Email mỗi tháng",
 	"overflow.sentMonth": "{count} / {limit} trong tháng này",
 	"overflow.apiKey": "Khóa API",

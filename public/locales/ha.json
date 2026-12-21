@@ -1516,7 +1516,6 @@
 	"overflow.smtp2goHint": "Tsarin kyauta: imel 1,000 a wata, har kusan 200 a rana.",
 	"overflow.mailtrapHint": "Tsarin kyauta: imel 150 a rana, 4,000 a wata, yanki ɗaya. Mailtrap na duba sababbin asusu kafin su fara aikawa.",
 	"overflow.mailgunHint": "Tsarin kyauta: imel 100 a rana don yanki ɗaya. Mailgun na iya neman kati don kunna asusun.",
-	"overflow.mailerooHint": "Tsarin kyauta: imel 3,000 a wata. Fara da ƙara yankinka a Maileroo, sannan ka liƙa maɓallin aikawa na wannan yankin a nan.",
 	"overflow.monthlyLimit": "Imel a wata",
 	"overflow.sentMonth": "{count} cikin {limit} a wannan watan",
 	"overflow.apiKey": "Maɓallin API",

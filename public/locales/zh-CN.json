@@ -1508,7 +1508,6 @@
 	"overflow.smtp2goHint": "免费套餐：每月 1,000 封，每天最多约 200 封。",
 	"overflow.mailtrapHint": "免费套餐：每天 150 封，每月 4,000 封，一个域名。Mailtrap 会先审核新账户才允许发送。",
 	"overflow.mailgunHint": "免费套餐：一个域名每天 100 封。Mailgun 可能要求绑定银行卡才能激活账户。",
-	"overflow.mailerooHint": "免费套餐：每月 3,000 封。请先在 Maileroo 中添加你的域名，再把该域名的发送密钥粘贴到这里。",
 	"overflow.monthlyLimit": "每月邮件数",
 	"overflow.sentMonth": "本月 {count} / {limit}",
 	"overflow.apiKey": "API 密钥",

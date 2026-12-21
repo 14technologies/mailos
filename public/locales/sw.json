@@ -1516,7 +1516,6 @@
 	"overflow.smtp2goHint": "Mpango wa bure: barua pepe 1,000 kwa mwezi, hadi takriban 200 kwa siku.",
 	"overflow.mailtrapHint": "Mpango wa bure: barua pepe 150 kwa siku, 4,000 kwa mwezi, kikoa kimoja. Mailtrap hukagua akaunti mpya kabla ya kuruhusu kutuma.",
 	"overflow.mailgunHint": "Mpango wa bure: barua pepe 100 kwa siku kwa kikoa kimoja. Mailgun inaweza kuomba kadi ili kuwezesha akaunti.",
-	"overflow.mailerooHint": "Mpango wa bure: barua pepe 3,000 kwa mwezi. Ongeza kikoa chako kwenye Maileroo kwanza, kisha bandika hapa ufunguo wa kutuma wa kikoa hicho.",
 	"overflow.monthlyLimit": "Barua pepe kwa mwezi",
 	"overflow.sentMonth": "{count} kati ya {limit} mwezi huu",
 	"overflow.apiKey": "Ufunguo wa API",

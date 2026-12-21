@@ -1602,7 +1602,6 @@
 	"overflow.smtp2goHint": "Free plan: 1,000 emails a month, up to about 200 a day.",
 	"overflow.mailtrapHint": "Free plan: 150 emails a day, 4,000 a month, one domain. Mailtrap reviews new accounts before they can send.",
 	"overflow.mailgunHint": "Free plan: 100 emails a day for one domain. Mailgun may ask for a card to activate the account.",
-	"overflow.mailerooHint": "Free plan: 3,000 emails a month. Add your domain in Maileroo first, then paste that domain's sending key here.",
 	"overflow.monthlyLimit": "Emails a month",
 	"overflow.sentMonth": "{count} of {limit} this month",
 	"overflow.apiKey": "API key",

@@ -4,10 +4,10 @@ import { getEmailAddress, parseEmailAddressParts } from "@/lib/email/address";
 /**
  * Senders for the free plans MailOS can overflow to once the domain's own provider reaches its
  * daily limit: Mailjet (Send API v3.1), Brevo (transactional API v3), SMTP2GO (API v3),
- * Mailtrap (Email Sending API), Mailgun (Messages API v3) and Maileroo (Email API v2).
+ * Mailtrap (Email Sending API) and Mailgun (Messages API v3).
  */
 
-export const OVERFLOW_PROVIDER_IDS = ["mailjet", "brevo", "smtp2go", "mailtrap", "mailgun", "maileroo"] as const;
+export const OVERFLOW_PROVIDER_IDS = ["mailjet", "brevo", "smtp2go", "mailtrap", "mailgun"] as const;
 export type OverflowProviderId = (typeof OVERFLOW_PROVIDER_IDS)[number];
 export type MailgunRegion = "us" | "eu";
 
@@ -282,45 +282,6 @@ export async function sendWithMailgun(apiKey: string, region: MailgunRegion | un
 	throw new Error(`Mailgun: ${detail}`);
 }
 
-/* -------------------------------- Maileroo -------------------------------- */
-
-export function mailerooPayload(message: OutboundProviderMessage) {
-	const person = (value: string) => {
-		const { email, name } = splitAddress(value);
-		return name ? { address: email, display_name: name } : { address: email };
-	};
-	const headers = Object.fromEntries(Object.entries(message.headers ?? {}).filter(([name]) => !["from", "to", "cc", "bcc", "subject", "content-type", "mime-version"].includes(name.toLowerCase())));
-	return {
-		from: person(message.from),
-		to: message.to.map(person),
-		...(message.cc?.length ? { cc: message.cc.map(person) } : {}),
-		...(message.bcc?.length ? { bcc: message.bcc.map(person) } : {}),
-		subject: message.subject.slice(0, 255),
-		...(message.html ? { html: message.html } : {}),
-		...(message.text || !message.html ? { plain: message.text || " " } : {}),
-		...(Object.keys(headers).length ? { headers } : {}),
-		...(message.attachments?.length ? {
-			attachments: message.attachments.map((a) => {
-				const inline = a.disposition === "inline" && !!a.contentId;
-				return { file_name: inline ? String(a.contentId).replace(/[<>]/g, "") : a.filename, content_type: a.type, content: base64FromBuffer(a.content), inline };
-			}),
-		} : {}),
-	};
-}
-
-export async function sendWithMaileroo(apiKey: string, message: OutboundProviderMessage, messageId: string): Promise<{ messageId: string }> {
-	const response = await fetch("https://smtp.maileroo.com/api/v2/emails", {
-		method: "POST",
-		headers: { "X-Api-Key": apiKey, "Content-Type": "application/json", Accept: "application/json" },
-		body: JSON.stringify(mailerooPayload(message)),
-	});
-	const body = (await response.json().catch(() => null)) as { success?: boolean; message?: string } | null;
-	if (response.ok && body?.success !== false) return { messageId };
-	const detail = body?.message || `request failed (${response.status})`;
-	if (looksLikeQuotaError(response.status, detail)) throw new ProviderQuotaError(`Maileroo: ${detail}`);
-	throw new Error(`Maileroo: ${detail}`);
-}
-
 /* ------------------------------- Key checks ------------------------------- */
 
 /** 401/403 means the key is wrong; any other answer means the key was accepted. */
@@ -348,9 +309,6 @@ export async function checkOverflowKey(provider: OverflowProviderId, keys: { api
 				const us = judge(await fetch(`${mailgunBase("us")}/v4/domains?limit=1`, { headers: auth }));
 				return us === false ? judge(await fetch(`${mailgunBase("eu")}/v4/domains?limit=1`, { headers: auth })) : us;
 			}
-			case "maileroo":
-				// A sending key has no account endpoint: an empty email is refused as incomplete (400/422) only when the key is good.
-				return judge(await fetch("https://smtp.maileroo.com/api/v2/emails", { method: "POST", headers: { "X-Api-Key": keys.apiKey, "Content-Type": "application/json" }, body: "{}" }), [400, 422]);
 		}
 	} catch {
 		return null;
