@@ -288,9 +288,10 @@ export async function createReplyDraft({
   sentAt,
   recipients,
   threading,
+  initialText,
 }: ReplyDraftInput) {
   if (recipients.to.length === 0) throw new Error("Sender address is required");
-  const html = buildReplyQuoteHtml(senderAddress, sentAt, bodyText, bodyHtml) ?? "";
+  const html = (initialText?.trim() ? textToHtml(initialText.trim()) : "") + (buildReplyQuoteHtml(senderAddress, sentAt, bodyText, bodyHtml) ?? "");
 
   const response = await authFetch("/api/drafts", {
     method: "POST",

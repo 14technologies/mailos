@@ -54,6 +54,8 @@ import { useRemoteContent } from "@/components/messages/use-remote-content";
 import clsx from "clsx";
 import { useAssistantOpen } from "@/components/agent/assistant-open-state";
 import { useMessageContentScroll } from "./use-message-content-scroll";
+import { useAssistantAvailability } from "../../use-assistant-availability";
+import { ThreadSummary } from "@/components/messages/thread-summary";
 import { useSendViewStatus } from "@/components/messages/use-send-view-status";
 
 const EMPTY_ATTACHMENTS: MessageAttachment[] = [];
@@ -66,6 +68,7 @@ export default function MessageDetailPage() {
 function MessageDetailContent({ messageId }: { messageId: string }) {
   const { t } = useLanguage();
   const [chatStyle] = useChatConversationStyle();
+  const aiEnabled = useAssistantAvailability() === true;
   const { selectedMailbox, mailboxes } = useSelectedMailbox();
   useSendViewStatus(messageId);
   const [data, setData] = useState<MessageDetailResponse | null>(
@@ -291,6 +294,9 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
         </h1>
         <SubjectStarButton key={message.id} messageId={message.id} starred={message.starred} />
       </div>
+      {aiEnabled && message.status !== "draft" && (
+        <ThreadSummary key={message.id} messageId={message.id} className={clsx(!isAnyPanelVisible ? "sm:pl-16" : "sm:pl-10", "px-4 pb-3 sm:pr-6")} />
+      )}
       {/* <div className="px-6">
         <div className="mx-auto w-full max-w-[640px]">
           <SpamScoreDetails
@@ -491,6 +497,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
             mailboxId={message.mailboxId}
             ownAddress={ownAddress}
             ownAddresses={ownAddresses}
+            aiEnabled={aiEnabled}
           />
         </div>
       )}

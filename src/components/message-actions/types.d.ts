@@ -60,6 +60,8 @@ export type ReplyDraftInput = {
 	bodyHtml?: string | null;
 	sentAt?: string | null;
 	recipients: ReplyRecipients;
+	/** Text to start the reply with, above the quoted original (for example a reply written with AI). */
+	initialText?: string | null;
 	threading?: {
 		inReplyTo: string | null;
 		references: string | null;

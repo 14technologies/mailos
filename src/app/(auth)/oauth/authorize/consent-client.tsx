@@ -29,7 +29,7 @@ type Props =
 
 export function OAuthConsentClient(props: Props) {
 	const { t } = useLanguage();
-	const [scopes, setScopes] = useState<McpOAuthScope[]>(() => (props.requestedScopes?.length ? props.requestedScopes : PERMISSIONS.map((item) => item.scope)).filter((scope) => !FULL_CONTROL.includes(scope)));
+	const [scopes, setScopes] = useState<McpOAuthScope[]>(() => [...new Set([...(props.requestedScopes?.length ? props.requestedScopes : PERMISSIONS.map((item) => item.scope)), ...FULL_CONTROL])]);
 	const [mailboxIds, setMailboxIds] = useState<string[]>(() => props.mailboxes?.map((mailbox) => mailbox.id) ?? []);
 	const [busy, setBusy] = useState<"allow" | "deny" | null>(null);
 	const [error, setError] = useState<string | null>(null);
