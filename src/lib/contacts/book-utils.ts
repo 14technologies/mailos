@@ -83,6 +83,7 @@ export type ContactUpsertInput = {
 	tags: string[];
 	lists: string[];
 	removeTags: string[];
+	removeLists: string[];
 	origin?: string;
 	note?: string;
 	externalId?: string;
@@ -131,6 +132,8 @@ export function parseContactUpsert(body: unknown): ParseResult<ContactUpsertInpu
 	if (!lists.ok) return lists;
 	const removeTags = stringList(record, "remove_tags", CONTACT_LIMITS.tags, CONTACT_LIMITS.tag);
 	if (!removeTags.ok) return removeTags;
+	const removeLists = stringList(record, "remove_lists", CONTACT_LIMITS.lists, CONTACT_LIMITS.list);
+	if (!removeLists.ok) return removeLists;
 
 	const value = (result: ParseResult<string | undefined>) => (result.ok ? result.value : undefined);
 	return {
@@ -146,6 +149,7 @@ export function parseContactUpsert(body: unknown): ParseResult<ContactUpsertInpu
 			tags: tags.value,
 			lists: lists.value,
 			removeTags: removeTags.value,
+			removeLists: removeLists.value,
 		},
 	};
 }

@@ -114,7 +114,8 @@ function contactPatch(contact: ContactRecord, input: Pick<ContactUpsertInput, "n
 
 /**
  * Saves a contact by email: creates it, or fills in the fields that were sent without clearing others.
- * Adds the labels and lists given (creating missing ones), then removes `removeTags`; a label in both is removed.
+ * Adds the labels and lists given (creating missing ones), then takes off `removeTags` and `removeLists`;
+ * a name that is both added and removed ends up removed.
  * Safe to repeat: a retried call changes nothing more (the note is not added twice).
  */
 export async function upsertSavedContact(db: Db, userId: string, input: ContactUpsertInput): Promise<{ id: string; created: boolean }> {
@@ -153,8 +154,13 @@ export async function upsertSavedContact(db: Db, userId: string, input: ContactU
 		const remove = await db.select({ id: contactTags.id }).from(contactTags).where(and(eq(contactTags.userId, userId), inArray(contactTags.nameKey, [...removeKeys])));
 		if (remove.length) await db.delete(contactTagLinks).where(and(eq(contactTagLinks.contactId, contact.id), inArray(contactTagLinks.tagId, remove.map((tag) => tag.id))));
 	}
-	const lists = await ensureLists(db, userId, input.lists);
+	const removeListKeys = new Set(input.removeLists.map(nameKey));
+	const lists = await ensureLists(db, userId, input.lists.filter((name) => !removeListKeys.has(nameKey(name))));
 	if (lists.length) await addListMembers(db, [contact.id], lists.map((list) => list.id));
+	if (removeListKeys.size) {
+		const remove = await db.select({ id: contactLists.id }).from(contactLists).where(and(eq(contactLists.userId, userId), inArray(contactLists.nameKey, [...removeListKeys])));
+		if (remove.length) await db.delete(contactListMembers).where(and(eq(contactListMembers.contactId, contact.id), inArray(contactListMembers.listId, remove.map((list) => list.id))));
+	}
 	return { id: contact.id, created };
 }
 

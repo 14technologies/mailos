@@ -74,7 +74,7 @@ async function createFixture(t) {
 }
 
 const form = (patch) => ({ email: "ana@example.com", name: "", phone: "", company: "", notes: "", origin: "", tagIds: [], listIds: [], ...patch });
-const input = (patch) => ({ email: "ana@example.com", tags: [], lists: [], removeTags: [], ...patch });
+const input = (patch) => ({ email: "ana@example.com", tags: [], lists: [], removeTags: [], removeLists: [], ...patch });
 const namesOf = (contact, groups, field) => groups.filter((group) => contact[field].includes(group.id)).map((group) => group.name).sort();
 
 // ---- Pure helpers ----
@@ -88,7 +88,7 @@ test("the upsert body is validated and normalised", () => {
 	assert.equal(ok.value.company, undefined);
 	assert.deepEqual(ok.value.tags, ["Cold lead"]);
 	assert.equal(ok.value.origin, "website");
-	for (const body of [null, [], "x", {}, { email: "" }, { email: "nope" }, { email: 5 }, { email: "a@b.co", name: 5 }, { email: "a@b.co", tags: "x" }, { email: "a@b.co", tags: [1] }, { email: "a@b.co", tags: ["x".repeat(51)] }, { email: "a@b.co", note: "x".repeat(5001) }]) {
+	for (const body of [null, [], "x", {}, { email: "" }, { email: "nope" }, { email: 5 }, { email: "a@b.co", name: 5 }, { email: "a@b.co", tags: "x" }, { email: "a@b.co", tags: [1] }, { email: "a@b.co", tags: ["x".repeat(51)] }, { email: "a@b.co", note: "x".repeat(5001) }, { email: "a@b.co", remove_lists: "Cold leads" }]) {
 		const result = utils.parseContactUpsert(body);
 		assert.equal(result.ok, false, JSON.stringify(body)?.slice(0, 60));
 		assert.equal(typeof result.error, "string");
@@ -150,6 +150,23 @@ test("upserting fills in fields, never clears them, and can be repeated", async 
 	assert.match(contact.notes, /Asked about pricing/);
 	assert.deepEqual(namesOf(contact, await book.listTags(db, "u1"), "tagIds"), ["MailOS customer"]);
 	assert.deepEqual(namesOf(contact, await book.listLists(db, "u1"), "listIds"), ["Cold leads", "Customers"]);
+});
+
+test("a contact can leave lists, without touching other contacts or accounts", async (t) => {
+	const { db } = await createFixture(t);
+	const lists = async (userId, id) => namesOf(await book.getContactView(db, userId, id), await book.listLists(db, userId), "listIds");
+	const ana = await book.upsertSavedContact(db, "u1", input({ lists: ["Cold leads", "News"] }));
+	const bo = await book.upsertSavedContact(db, "u1", input({ email: "bo@example.com", lists: ["Cold leads"] }));
+	const other = await book.upsertSavedContact(db, "u2", input({ lists: ["Cold leads"] }));
+	const order = input({ lists: ["Customers"], removeLists: ["cold  LEADS", "Never made"] });
+	await book.upsertSavedContact(db, "u1", order);
+	await book.upsertSavedContact(db, "u1", order);
+	assert.deepEqual(await lists("u1", ana.id), ["Customers", "News"]);
+	assert.deepEqual(await lists("u1", bo.id), ["Cold leads"]);
+	assert.deepEqual(await lists("u2", other.id), ["Cold leads"]);
+	assert.deepEqual((await book.listLists(db, "u1")).map((list) => list.name), ["Cold leads", "Customers", "News"]);
+	await book.upsertSavedContact(db, "u1", input({ lists: ["Customers"], removeLists: ["Customers"] }));
+	assert.deepEqual(await lists("u1", ana.id), ["News"]);
 });
 
 test("addresses collected from mail stay hidden until they are saved", async (t) => {
@@ -264,9 +281,11 @@ test("the website API follows its contract", async (t) => {
 	assert.equal(created.status, 200);
 	assert.deepEqual(await created.json(), { id: "u1:ana@example.com", created: true });
 	assert.deepEqual(await (await post(key, body)).json(), { id: "u1:ana@example.com", created: false });
-	assert.equal((await post(key, { email: "ana@example.com", tags: ["MailOS customer"], remove_tags: ["Cold lead"], lists: ["Customers"] })).status, 200);
+	assert.equal((await post(key, { email: "ana@example.com", tags: ["MailOS customer"], remove_tags: ["Cold lead"], lists: ["Customers"], remove_lists: ["Cold leads"] })).status, 200);
 	const contact = await book.getContactView(db, "u1", "u1:ana@example.com");
 	assert.deepEqual(namesOf(contact, await book.listTags(db, "u1"), "tagIds"), ["MailOS customer"]);
+
+	assert.deepEqual(namesOf(contact, await book.listLists(db, "u1"), "listIds"), ["Customers"]);
 
 	for (const invalid of ["not json", "[]", {}, { email: "nope" }, { email: "a@b.co", lists: "x" }]) {
 		const response = await post(key, invalid);

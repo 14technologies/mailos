@@ -114,7 +114,7 @@ A website can save its customers and leads in MailOS **Contacts**. Create the ke
 ```bash
 curl -X POST https://mail.example.com/api/v1/contacts/upsert \
   -H "Authorization: Bearer <key>" -H "Content-Type: application/json" \
-  -d '{"email":"ana@example.com","name":"Ana","tags":["MailOS customer"],"remove_tags":["Cold lead"],"lists":["Customers"],"source":"website","note":"Order 1042","external_id":"1042"}'
+  -d '{"email":"ana@example.com","name":"Ana","tags":["MailOS customer"],"remove_tags":["Cold lead"],"lists":["Customers"],"remove_lists":["Cold leads"],"source":"website","note":"Order 1042","external_id":"1042"}'
 ```
 
 | Field | Meaning |
@@ -124,7 +124,7 @@ curl -X POST https://mail.example.com/api/v1/contacts/upsert \
 | `source` | Where the person came from (100 characters). The first one is kept. |
 | `note` | Added to the notes with the date (5,000 characters). The same note is not added twice. |
 | `tags`, `lists` | Labels and lists to add the contact to, created when missing. Up to 20 of each; names of up to 50 and 100 characters. |
-| `remove_tags` | Labels to take off. A label also in `tags` is removed. |
+| `remove_tags`, `remove_lists` | Labels to take off and lists to leave, with the same limits. Names that do not exist are ignored. A name that is also in `tags` or `lists` is removed. |
 
 Answers: `200 { id, created }`; `401 { error }` for a missing, wrong or revoked key, or one without `contacts:write`; `422 { error }` for invalid input or a body over 64 KB; `429 { error }` with `Retry-After: 60` past about 120 requests a minute. Repeating a request is safe, so retry on `429`, `5xx` and network errors. `GET /api/v1/contacts/ping` answers `200 { "ok": true }`.
 
