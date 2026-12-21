@@ -33,7 +33,7 @@ export function ApiKeysSettings() {
 	const [mcpAllowed, setMcpAllowed] = useState(false);
 	const [createdMcpAllowed, setCreatedMcpAllowed] = useState(false);
 	const [standardScopes, setStandardScopes] = useState<ApiKeyScope[]>(["read"]);
-	const [mcpScopes, setMcpScopes] = useState<McpKeyScope[]>(["mcp:read"]);
+	const [mcpScopes, setMcpScopes] = useState<McpKeyScope[]>(() => MCP_KEY_SCOPES.map((scope) => scope.value as McpKeyScope));
 	const [mailboxIds, setMailboxIds] = useState<string[]>([]);
 	const [newKey, setNewKey] = useState<string | null>(null);
 	const [copied, setCopied] = useState(false);

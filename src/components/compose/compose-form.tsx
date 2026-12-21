@@ -216,7 +216,8 @@ export function ComposeForm({
 
 				draftIdRef.current = draft.id;
 				setDraftId(draft.id);
-				setAgentRevision(draft.agent?.revision ?? null);
+				// A draft written over MCP sends like any other draft; drafts from the in-app assistant still go through review.
+				setAgentRevision(draft.agent && draft.agent.origin !== "mcp" ? draft.agent.revision : null);
 				setScheduledAt(draft.agent?.scheduledAt ? new Date(draft.agent.scheduledAt) : null);
 				setTo(headerToRecipients(draft.toAddr));
 				const draftCc = headerToRecipients(draft.ccAddr);

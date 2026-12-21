@@ -30,7 +30,7 @@ export function useMessageReply(
 		? getOwnAddressForMessage(message, ownAddresses)
 		: ownAddress;
 
-	async function reply(mode: ReplyMode) {
+	async function reply(mode: ReplyMode, initialText?: string) {
 		setPending(true);
 		setError(null);
 		try {
@@ -44,6 +44,7 @@ export function useMessageReply(
 				sentAt: message.createdAt,
 				recipients: getReplyRecipients(message, ownAddresses, mode),
 				threading: getReplyThreading(message),
+				initialText,
 			});
 			openDraftComposer(draftId);
 		} catch (nextError) {
