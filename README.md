@@ -17,7 +17,22 @@ Free and open source, by <a href="https://14technologies.com">14 Technologies</a
 
 <p align="center"><a href="https://deploy.workers.cloudflare.com/?url=https://github.com/14technologies/mailos"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare"></a></p>
 
-<p align="center"><a href="https://14technologies.github.io/mailos/"><img src="screenshots/mailos-demo.gif" alt="MailOS in action: a new email arrives, a reply types itself and sends, accent colours change" width="860"></a></p>
+<p align="center"><a href="https://14technologies.github.io/mailos/"><img src="screenshots/mailos-demo.gif" alt="MailOS in action: an email opens, AI sums it up and suggests a reply, and the reply opens ready to send" width="860"></a></p>
+
+<p align="center"><a href="https://14technologies.github.io/mailos/#tour"><b>▶ Watch the one-minute tour</b></a> (computer and phone)</p>
+
+## Screenshots
+
+| | |
+|---|---|
+| <img src="screenshots/1.png" alt="Inbox with folders, stars and labels"><br>**Inbox** | <img src="screenshots/ai-summary.png" alt="An open conversation with an AI summary above it"><br>**AI summary** of a conversation (Pro and Team) |
+| <img src="screenshots/reply.png" alt="Reply window with the message being answered shown above the text"><br>**Reply**, with the message you are answering in view | <img src="screenshots/campaign-ai.png" alt="New campaign form with the message written by AI"><br>**Campaigns**, with AI to write the message (Pro and Team) |
+| <img src="screenshots/contacts.png" alt="Contacts with labels and lists"><br>**Contacts** with labels and lists | <img src="screenshots/4.png" alt="Calendar week view"><br>**Calendar** |
+| <img src="screenshots/5.png" alt="Public booking page with free times"><br>**Booking page** for your clients | <img src="screenshots/6.png" alt="Drive with folders and files"><br>**Drive** |
+
+<img src="screenshots/phone.png" alt="MailOS on a phone: inbox, an open email, campaigns and calendar">
+
+The people and companies in these pictures are made up, and the AI answers are sample text.
 
 ## Free means free
 
@@ -114,10 +129,12 @@ The optional [MailOS bridge](bridge/) adds POP3 and SMTP so desktop and phone ma
 
 ## Features
 
-- **Email**: personal and shared mailboxes on your domain, conversations, instant search, snooze, follow-up reminders, read receipts, signatures and profile pictures.
+- **Email**: plain emails that look like you typed them in Gmail, with an optional HTML mode and buttons for designed ones; personal and shared mailboxes on your domain, conversations, instant search, snooze, follow-up reminders, read receipts, signatures and profile pictures.
+- **AI in the inbox** (Pro and Team): a short summary of a conversation with what is waiting on you, three suggested replies, and **Write with AI** for the rest. Nothing is sent until you press Send.
+- **Phone layout**: full-screen emails, a Back button on every screen, swipe from the left edge to go back, and Inbox, Drafts, Sent and Campaigns one tap away.
 - **Routing rules**: store, forward, reject or sort incoming mail.
 - **Contacts**: an address book of customers and leads with labels, lists, notes, and CSV or Excel import and export. A website can add its customers itself through a small [API](docs/api.md#website-contacts).
-- **Campaigns**: send one personal email to each person on a contact list or an Excel or CSV file, with designed emails (logo, heading, button, footer), a test send first, pacing, pause and resume.
+- **Campaigns**: send one personal email to each person on a contact list or an Excel or CSV file, with designed emails (logo, heading, button, footer), a test send first, sending speeds to pick from, pause and resume. On Pro and Team, AI can write the subject and message from one line.
 - **Works with Claude and ChatGPT**: paste your MailOS address into Claude (Free plan too), ChatGPT or any MCP app, sign in, and let the AI read, sort, draft, send, schedule and run campaigns, with the permissions you choose.
 - **More free sending**: when Resend's free 100 a day are used, MailOS continues on the free Mailjet, Brevo, SMTP2GO, Mailtrap and Mailgun plans (up to about 1,050 a day); paste a key and it sets up the DNS itself.
 - **Several accounts**: stay signed in to more than one mailbox and switch from your profile picture.
