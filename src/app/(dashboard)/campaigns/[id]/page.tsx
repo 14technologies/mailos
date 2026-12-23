@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, Download, Loader2, Pause, Play, Send, Trash2, X } from "@/components/icons";
+import { AlertTriangle, Download, Loader2, Pause, Play, Send, Trash2, X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
+import { returnTo } from "@/lib/back-stack";
 import { Button } from "@/components/ui/button";
 import { CampaignProgressBar, CampaignStatusBadge, RECIPIENT_STATUS_KEYS, RECIPIENT_STATUS_STYLE, formatDateTime } from "@/components/campaigns/campaign-ui";
 import { authFetch } from "@/lib/auth/client";
@@ -93,7 +93,7 @@ export default function CampaignDetailPage() {
 		if (!window.confirm(t("campaigns.confirmDelete"))) return;
 		setBusy("delete");
 		const response = await authFetch(`/api/campaigns/${id}`, { method: "DELETE" });
-		if (response.ok) router.push("/campaigns");
+		if (response.ok) returnTo("/campaigns", (path) => router.push(path), (path) => router.replace(path));
 		else {
 			const data = await response.json().catch(() => ({})) as { error?: string };
 			setError(data.error || t("campaigns.actionFailed"));
@@ -117,9 +117,6 @@ export default function CampaignDetailPage() {
 
 	return (
 		<div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-			<Link href="/campaigns" className="mb-4 inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-neutral-900">
-				<ArrowLeft className="h-4 w-4" />{t("navigation.campaigns")}
-			</Link>
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div className="min-w-0">
 					<div className="flex flex-wrap items-center gap-2">

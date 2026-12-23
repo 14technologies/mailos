@@ -1,6 +1,8 @@
 "use client";
 
 import { SkipToContent } from "@/components/skip-to-content";
+import { BackButton } from "@/components/back-button";
+import { ScreenMain } from "@/components/screen-main";
 import Link from "next/link";
 import { HelpCircle } from "@/components/icons";
 import { AuthGuard } from "@/components/auth/auth-guard";
@@ -37,6 +39,7 @@ export default function DashboardLayout({
                   </SidebarAside>
                   <div className="flex min-h-0 min-w-0 flex-col">
                     <header className="flex h-16 w-full shrink-0 items-center gap-4 pr-4 text-sm">
+                      <BackButton className="max-md:-mr-2 md:ml-1" />
                       <MobileMenuButton className="ml-1" />
                       <MailSearchInput />
                       {/* <Link
@@ -48,9 +51,9 @@ export default function DashboardLayout({
                       <LicenseIndicator />
                       <MailboxSelector />
                     </header>
-                    <main id="main-content" tabIndex={-1} className="focus:outline-none page-flush min-h-0 flex-1 overflow-y-auto max-md:rounded-t-3xl max-md:bg-white overscroll-contain scrollbar-gutter-stable">
+                    <ScreenMain className="focus:outline-none page-flush min-h-0 flex-1 overflow-y-auto max-md:rounded-t-3xl max-md:bg-white overscroll-contain scrollbar-gutter-stable">
                       {children}
-                    </main>
+                    </ScreenMain>
                   </div>
                   <FloatingComposer />
                 </div>

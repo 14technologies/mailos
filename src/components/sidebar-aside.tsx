@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { Menu } from "@/components/icons";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
+import { BackButton } from "./back-button";
 import { useSidebar } from "./sidebar-state";
 import { useLanguage } from "./language-provider";
 
@@ -57,10 +58,11 @@ export function MobileMenuButton({ className }: { className?: string }) {
 	);
 }
 
-// Phone top bar for pages without a header of their own: menu button, then the page title.
+// Phone top bar for pages without a header of their own: back, menu button, then the page title.
 export function MobileTopBar({ title }: { title?: string }) {
 	return (
-		<div className="flex h-16 shrink-0 items-center gap-2 pl-2 md:hidden">
+		<div className="flex h-16 shrink-0 items-center gap-1 pl-1 md:hidden">
+			<BackButton />
 			<MobileMenuButton />
 			{title && <p aria-hidden="true" className="min-w-0 max-w-[40vw] truncate text-base font-medium text-neutral-900">{title}</p>}
 		</div>

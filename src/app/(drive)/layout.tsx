@@ -1,6 +1,8 @@
 "use client";
 
 import { SkipToContent } from "@/components/skip-to-content";
+import { BackButton } from "@/components/back-button";
+import { ScreenMain } from "@/components/screen-main";
 import { Suspense } from "react";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { ComposeProvider } from "@/components/compose/compose-context";
@@ -32,12 +34,13 @@ function DriveFrame({ children }: { children: React.ReactNode }) {
 			</SidebarAside>
 			<div className="flex min-h-0 min-w-0 flex-col">
 				<header className="flex h-16 w-full shrink-0 items-center gap-3 pr-4 text-sm">
+					<BackButton className="max-md:-mr-2 md:ml-1" />
 					<MobileMenuButton className="ml-1" />
 					<div id="drive-header-slot" className="flex min-w-0 flex-1 items-center" />
 					<LicenseIndicator />
 					<MailboxSelector />
 				</header>
-				<main id="main-content" tabIndex={-1} className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-hidden md:pr-4">{children}</main>
+				<ScreenMain className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-hidden md:pr-4">{children}</ScreenMain>
 				<MobileBottomNav />
 			</div>
 		</div>
