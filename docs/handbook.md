@@ -98,6 +98,14 @@ MailOS never adds its own footer or logo to mail you send.
 
 The logo and certificate are served from `https://mail.yourcompany.com/bimi/yourcompany.com.svg` and `.pem`, so MailOS must be reached over HTTPS. Inboxes cache logos, so a change can take a day or more to show.
 
+## Writing and reading email
+
+- **Normal and HTML.** New emails are plain, like the ones you write in Gmail. Switch to **HTML** in the compose window only when you want to paste your own design.
+- **Buttons.** The button icon in the toolbar adds a button with your link, colour, shape and position. It works in both modes.
+- **Replying.** The message you are answering stays in view above your text; **Show all** opens it in full.
+- **AI (Pro and Team).** Open an email and press **Summarize** for a short summary and what is waiting on you, **Suggest replies** for three ready answers, or **Write with AI** to say what the reply should be. The text goes into a normal reply, so you read it before you press **Send**. An admin can turn AI off.
+- **On a phone.** Press **Back**, or swipe from the left edge, to leave a screen.
+
 ## 9. Campaigns (bulk sending)
 
 ### Contacts
@@ -114,12 +122,13 @@ The logo and certificate are served from `https://mail.yourcompany.com/bimi/your
 **Campaigns** in the sidebar sends one personal email to every row of a spreadsheet. MailOS sends them from its server on the schedule you choose, so you can close the browser once a campaign is started.
 
 1. **Upload a list**, or pick one of your contact lists under **Or use a contact list** (see [Contacts](#contacts)). A file is a CSV or Excel `.xlsx` file, one contact per row, column names in the first row (up to 10,000 rows). Old `.xls` files can't be read: in Excel, use **Save As → .xlsx or CSV**. Not sure how to lay it out? Download the **Excel template** or **CSV template** under the upload box.
-2. **Match the columns.** Pick the column that holds the email address; MailOS guesses it for you. Optionally pick a name column, and a subject or message column if some rows should have their own text. Invalid and repeated addresses are counted and skipped.
-3. **Write the message.** Plain text; wrap words in `**double asterisks**` to make them bold. Click a column name to insert it as a field, for example `Hello {{First name}},`. Add a fallback for empty cells after a bar: `{{First name|there}}`. The preview shows the exact email for each row; use **Previous / Next** to check a few.
+2. **Check the columns.** MailOS finds the email and name columns itself and shows them on one line, for example *Emails from "Email" · names from "First name"*. Press **Change** to pick others, or to choose a subject or message column if some rows should have their own text. Invalid and repeated addresses are counted and skipped.
+3. **Write the message.** On Pro and Team, **Write it with AI** does the first draft: say in a line what the campaign is about, pick **Friendly**, **Professional** or **Short**, and press **Write**. It fills in the subject and message using your columns; **Undo** brings your own text back. MailOS sends the AI your column names and one sample row, without email addresses or phone numbers. To write it yourself: plain text; wrap words in `**double asterisks**` to make them bold. Click a column name to insert it as a field, for example `Hello {{First name}},`. Add a fallback for empty cells after a bar: `{{First name|there}}`. The preview shows the exact email for each row; use **Previous / Next** to check a few.
    - **Email style**: **Plain** looks like a personal email, best for one-to-one outreach. **Designed** adds your company logo (the email logo set under **Admin → Branding**), a heading, inbox preview text, a button with your link and colour, and a footer with your company name and postal address. Designed emails are built the way email clients expect (tables and inline styles, a layout that fits phones, a button Outlook can draw) and always include a plain-text version. Fields work in the heading, button and footer too, for example a per-row link `{{Link}}`. Most inboxes hide images until the reader allows them, so the logo shows your sender name until then.
 4. **Choose when to send.**
    - **Start**: as soon as you start it, or at a set date and time.
-   - **Time zone, sending hours and days**: for example 09:00–17:00, Monday to Friday, in the recipients' time zone. Emails due outside these hours wait for the next opening.
+   - **Speed**: **Gentle** (50 a day), **Balanced** (150), **Fast** (400), or **Custom** to set your own numbers.
+   - **Time zone, sending hours and days** (under **More options**): for example 09:00–17:00, Monday to Friday, in the recipients' time zone. Emails due outside these hours wait for the next opening.
    - **Emails per day**: the most MailOS sends in one day; the rest continue the next sending day.
    - **Wait between emails**: a random wait between the shortest and longest you set (at least 10 seconds), so mail doesn't leave at machine-like intervals.
    - **Pause after failures in a row**: stops the campaign if that many emails fail one after another (default 5), so you can fix the cause.
@@ -148,7 +157,7 @@ Every campaign email appears in **Sent** like any other mail, and replies arrive
 
 Receiving has no limit; only sending does. Out of the box MailOS sends through your domain's own service (Resend's free plan: 100 a day), so campaigns stop there too. Each campaign also has its own **Emails per day** (up to 2,000), but the sending service's limit is reached first.
 
-- **Up to about 1,200 a day, free:** connect the extra services below.
+- **Up to about 1,050 a day, free:** connect the extra services below.
 - **More than that:** use a paid sending plan (Resend Pro, Amazon SES, or Cloudflare Email Sending on Workers Paid), then raise the **Emails a day** number on line 1 under **Admin → Domains → Extra free sending → Limits and order**. It is preset to 100, so MailOS stops at 100 until you change it.
 - When every service is full, campaign and scheduled emails wait and go out just after midnight UTC.
 
