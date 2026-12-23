@@ -19,7 +19,7 @@ Free and open source, by <a href="https://14technologies.com">14 Technologies</a
 
 <p align="center"><a href="https://14technologies.github.io/mailos/"><img src="screenshots/mailos-demo.gif" alt="MailOS in action: an email opens, AI sums it up and suggests a reply, and the reply opens ready to send" width="860"></a></p>
 
-<p align="center"><a href="docs/demo.mp4"><b>▶ Watch the one-minute tour</b></a> (computer and phone)</p>
+<p align="center"><a href="https://14technologies.github.io/mailos/#tour"><b>▶ Watch the one-minute tour</b></a> (computer and phone)</p>
 
 ## Screenshots
 
