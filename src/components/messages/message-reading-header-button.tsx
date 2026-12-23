@@ -28,7 +28,7 @@ export function MessageReadingHeaderButton({ assistantVisible }: MessageReadingH
 		{!singleColumn && (
 			<button
 				type="button"
-				className="relative z-10 -ml-1 flex min-w-0 max-w-[45%] shrink items-center rounded-full py-2 pl-0.5 pr-2 text-[17px] text-blue-600 active:opacity-50 md:hidden"
+				className="relative z-10 -ml-1 flex min-w-0 max-w-[45%] shrink items-center rounded-full py-2 pl-0.5 pr-2 text-[17px] text-blue-600 active:opacity-50 lg:hidden"
 				onClick={() => returnTo(backHref, (path) => router.push(path), (path) => router.replace(path))}
 				aria-label={backToList}
 			>

@@ -1,15 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Loader2, Trash2 } from "@/components/icons";
+import { Loader2, Trash2 } from "@/components/icons";
 import { formatDateTime } from "@/components/campaigns/campaign-ui";
 import { contactRequest, useContactGroups, useRefreshContacts } from "@/components/contacts/contact-book-client";
 import { ContactBookForm } from "@/components/contacts/contact-book-form";
 import { ContactTagChip } from "@/components/contacts/contact-tag-chip";
 import { useLanguage } from "@/components/language-provider";
+import { returnTo } from "@/lib/back-stack";
 import { Button } from "@/components/ui/button";
 import type { ContactBookView } from "@/lib/contacts/book-types";
 import { contactIdFromParam } from "@/lib/contacts/book-utils";
@@ -32,7 +32,7 @@ export default function ContactPage() {
 		if (!contact || !window.confirm(t("contacts.deleteConfirm", { name: contact.name || contact.email }))) return;
 		try {
 			await contactRequest(`book/${encodeURIComponent(contact.id)}`, t("contacts.saveFailed"), { method: "DELETE" });
-			router.push("/contacts");
+			returnTo("/contacts", (path) => router.push(path), (path) => router.replace(path));
 			void refresh();
 		} catch (cause) {
 			setDeleteError(cause instanceof Error ? cause.message : t("contacts.saveFailed"));
@@ -41,7 +41,6 @@ export default function ContactPage() {
 
 	return (
 		<div className="mx-auto w-full max-w-3xl px-4 py-6 md:px-8">
-			<Link href="/contacts" className="mb-4 inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-neutral-900"><ArrowLeft className="h-4 w-4" />{t("navigation.contacts")}</Link>
 			{(error || deleteError) && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{deleteError ?? error?.message}</p>}
 			{!contact && !error && <div className="flex justify-center py-16 text-neutral-500"><Loader2 className="h-6 w-6 animate-spin" aria-label={t("common.loading")} /></div>}
 			{contact && (

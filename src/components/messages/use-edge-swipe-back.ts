@@ -3,7 +3,7 @@
 import { useEffect, type RefObject } from "react";
 
 /** How far from the left edge a swipe may start, like iPhone's back gesture. */
-const EDGE = 28;
+export const EDGE = 28;
 /** Release past this share of the width, or flicked fast enough, goes back. */
 const DISTANCE_SHARE = 0.33;
 const FLICK_SPEED = 0.5; // px per ms
@@ -29,6 +29,7 @@ export function useEdgeSwipeBack(ref: RefObject<HTMLElement | null>, onBack: () 
 		let lastX = 0;
 		let lastTime = 0;
 		let speed = 0;
+		let settle = 0;
 
 		function reset() {
 			target.style.transition = "";
@@ -86,8 +87,10 @@ export function useEdgeSwipeBack(ref: RefObject<HTMLElement | null>, onBack: () 
 			target.style.transition = `transform ${duration}ms ${EASE}`;
 			target.style.transform = goBack ? `translateX(${width}px)` : "translateX(0)";
 			window.setTimeout(() => {
-				if (goBack) onBack();
-				else reset();
+				if (!goBack) return reset();
+				onBack();
+				// The next screen clears this. If the page stayed (it only changed its own state), show it again.
+				settle = window.setTimeout(reset, 1200);
 			}, duration);
 		}
 
@@ -100,6 +103,7 @@ export function useEdgeSwipeBack(ref: RefObject<HTMLElement | null>, onBack: () 
 			target.removeEventListener("touchmove", onMove);
 			target.removeEventListener("touchend", onEnd);
 			target.removeEventListener("touchcancel", onEnd);
+			window.clearTimeout(settle);
 			reset();
 		};
 	}, [ref, onBack, enabled, elementKey]);

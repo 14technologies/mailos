@@ -1,6 +1,8 @@
 "use client";
 
 import { SkipToContent } from "@/components/skip-to-content";
+import { BackButton } from "@/components/back-button";
+import { ScreenMain } from "@/components/screen-main";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { isMessageReadingPath } from "@/components/messages/reading-path";
@@ -69,6 +71,7 @@ export default function DashboardLayout({
                   <div className="flex min-h-0 min-w-0 flex-col">
                     {/* Phones: one Gmail-style bar — menu, "Search in mail", inbox avatar. */}
                     <header className={clsx(reading && "max-md:hidden", "flex h-16 w-full shrink-0 items-center gap-3 pr-4 text-sm max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:pl-1 max-md:pr-1 mailos-mobile-searchbar")}>
+                      <BackButton className="max-md:-mr-2 md:ml-1" />
                       <MobileMenuButton />
                       <MailSearchInput mobileBar />
                       {/* <Link
@@ -85,9 +88,9 @@ export default function DashboardLayout({
                     <DnsSkippedBanner />
                     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
                       <AssistantOpenContext.Provider value={assistantVisible}>
-                        <main id="main-content" tabIndex={-1} className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-y-auto rounded-t-3xl bg-white overscroll-contain scrollbar-gutter-stable" aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>
+                        <ScreenMain className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-y-auto rounded-t-3xl bg-white overscroll-contain scrollbar-gutter-stable" aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>
                           {children}
-                        </main>
+                        </ScreenMain>
                       </AssistantOpenContext.Provider>
                       <aside className={clsx(assistantFullSize ? "pl-0" : "pl-4", `min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none pr-2 pb-2 max-md:p-0`, assistantVisible ? "" : "opacity-0")} style={{ width: assistantVisible ? assistantFullSize ? "100%" : "min(390px, 100%)" : "0px" }} aria-hidden={!assistantVisible} inert={!assistantVisible}>
                         {assistantEnabled && <AgentPanel open={assistantVisible} fullSize={assistantFullSize} onToggleFullSize={() => setAssistantFullSize((current) => !current)} onClose={() => { setAssistantOpen(false); setAssistantFullSize(false); }} />}

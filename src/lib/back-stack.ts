@@ -47,6 +47,8 @@ let replaceNext = false;
 let navigateUp: ((path: string) => void) | null = null;
 
 const MAIL_FOLDERS = new Set(["inbox", "all-inboxes", "archived", "drafts", "scheduled", "sent", "snoozed", "spam", "starred", "trash"]);
+const ADMIN_PAGES = new Set(["mailboxes", "domains", "routing", "webhooks", "spam-filter", "connections", "api-keys", "general", "agent", "accounts", "activity", "audit-logs", "backups", "branding", "licenses", "ai-usage"]);
+const LISTS_WITH_DETAILS = new Set(["campaigns", "contacts", "mailboxes", "accounts"]);
 const NO_PARENT = ["/login", "/setup", "/reset-password", "/offline", "/oauth"];
 
 export function parentPath(path: string): string | null {
@@ -56,11 +58,16 @@ export function parentPath(path: string): string | null {
 	if (MAIL_FOLDERS.has(parts[0]) && parts.length >= 2) return "/" + parts[0];
 	if (parts[0] === "folders" && parts.length >= 3) return `/folders/${parts[1]}`;
 	if (parts[0] === "inbox") return null;
+	// Admin pages go up to the admin overview; a detail page anywhere goes up to its own list.
+	if (ADMIN_PAGES.has(parts[0]) && parts.length === 1) return "/admin";
+	if (LISTS_WITH_DETAILS.has(parts[0]) && parts.length >= 2) return "/" + parts.slice(0, parts[0] === "accounts" && parts.length > 2 ? 2 : 1).join("/");
+	if (parts[0] === "settings" && parts.length >= 3) return `/settings/${parts[1]}`;
 	return "/inbox";
 }
 
 /** Called on every screen change by the app shell. */
 export function noteVisit(path: string) {
+	// The old section can report itself once more while the next one loads; going back is still on.
 	if (visited[visited.length - 1] === path) return;
 	if (poppedByBrowser) {
 		poppedByBrowser = false;
@@ -96,7 +103,13 @@ export function setBackNavigator(navigate: ((path: string) => void) | null) {
 	navigateUp = navigate;
 }
 
-function goBackInApp(): boolean {
+/** True while the screen being opened is reached by going back, so it slides in from the left. */
+export function isGoingBack(): boolean {
+	return poppedByBrowser || replaceNext;
+}
+
+/** What a Back button on the page does: the previous screen, or one level up when there is none. */
+export function goBackInApp(): boolean {
 	const current = window.location.pathname;
 	if (visited.length >= 2 && visited[visited.length - 1] === current) {
 		poppedByBrowser = true;
@@ -116,7 +129,8 @@ if (typeof window !== "undefined") {
 	(window as Window & { __mailosBack?: () => boolean }).__mailosBack = handleBack;
 	// Tells the Android app that a false answer means "nothing left to go back to": offer to exit.
 	(window as Window & { __mailosInAppBack?: boolean }).__mailosInAppBack = true;
-	window.addEventListener("popstate", () => { poppedByBrowser = true; });
+	// Only a change of screen counts: a page may keep its own steps (a Drive folder) in the query.
+	window.addEventListener("popstate", () => { poppedByBrowser = visited[visited.length - 1] !== window.location.pathname; });
 }
 
 /** While `active`, the back button runs `handler` (e.g. closes this panel) instead of going back. */

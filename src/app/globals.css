@@ -138,6 +138,11 @@ pre {
 	animation: page-transition-enter 260ms ease-out both;
 }
 
+/* On phones the whole page already slides in (ScreenMain), so sections don't also fade up. */
+@media (max-width: 767px) {
+	#main-content > .page-transition-enter { animation: none; }
+}
+
 .route-loading-bar {
 	transform-origin: left;
 	animation: route-loading-bar 1.1s ease-in-out infinite;

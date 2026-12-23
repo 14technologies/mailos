@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { AlertTriangle, ArrowLeft, Check, ChevronDown, Download, FileSpreadsheet, Loader2, Send, Sparkles, Upload } from "@/components/icons";
+import { AlertTriangle, Check, ChevronDown, Download, FileSpreadsheet, Loader2, Send, Sparkles, Upload } from "@/components/icons";
 import { CampaignAiWriter } from "@/components/campaigns/campaign-ai-writer";
 import { contactRequest, useContactGroups } from "@/components/contacts/contact-book-client";
 import { useLanguage } from "@/components/language-provider";
@@ -385,10 +384,11 @@ export default function NewCampaignPage() {
 				// Saved as a draft first, so the test is exactly what the campaign will send.
 				const tested = await authFetch(`/api/campaigns/${data.campaign.id}/test`, { method: "POST" });
 				const result = await tested.json().catch(() => ({})) as { to?: string; error?: string };
-				router.push(tested.ok ? `/campaigns/${data.campaign.id}?tested=${encodeURIComponent(result.to ?? "")}` : `/campaigns/${data.campaign.id}`);
+				router.replace(tested.ok ? `/campaigns/${data.campaign.id}?tested=${encodeURIComponent(result.to ?? "")}` : `/campaigns/${data.campaign.id}`);
 				return;
 			}
-			router.push(`/campaigns/${data.campaign.id}`);
+			// In place of this form, so Back from the new campaign goes to the list.
+			router.replace(`/campaigns/${data.campaign.id}`);
 		} catch (error) {
 			setSubmitError(error instanceof Error ? error.message : t("campaigns.saveFailed"));
 			setSaving(null);
@@ -399,9 +399,6 @@ export default function NewCampaignPage() {
 
 	return (
 		<div className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8">
-			<Link href="/campaigns" className="mb-4 inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:text-neutral-900">
-				<ArrowLeft className="h-4 w-4" />{t("navigation.campaigns")}
-			</Link>
 			<h1 className="text-2xl font-semibold text-neutral-900">{t("campaigns.new")}</h1>
 			<p className="mt-1 mb-6 text-sm text-neutral-600">{t("campaigns.newIntro")}</p>
 

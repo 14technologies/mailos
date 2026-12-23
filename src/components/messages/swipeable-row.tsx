@@ -3,6 +3,8 @@
 import clsx from "clsx";
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { LucideIcon } from "@/components/icons";
+import { parentPath } from "@/lib/back-stack";
+import { EDGE } from "./use-edge-swipe-back";
 
 type SwipeAction = {
 	label: string;
@@ -33,6 +35,8 @@ export function SwipeableRow({ children, startAction, endAction, disabled, role 
 
 	function onPointerDown(event: PointerEvent<HTMLDivElement>) {
 		if (disabled || event.pointerType === "mouse") return;
+		// A swipe from the very edge goes back a screen; it must not archive the message under it.
+		if (event.clientX <= EDGE && parentPath(window.location.pathname)) return;
 		gesture.current = { x: event.clientX, y: event.clientY, active: false, id: event.pointerId };
 		swiped.current = false;
 	}
