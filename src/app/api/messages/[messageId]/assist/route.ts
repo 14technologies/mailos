@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/api/auth";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getEnv } from "@/lib/cloudflare";
+import { allowAgentRequest } from "@/lib/agent/rate-limit";
 import { getAgentEnabled } from "@/lib/agent/provider";
 import { getAgentModel } from "@/lib/agent/model";
 import { agentProviderErrorMessage } from "@/lib/agent/errors";
@@ -20,7 +21,7 @@ import {
 
 /**
  * AI help on the conversation this message belongs to: a summary, three short replies, or a full
- * reply from the person's instruction. Uses the organisation's own AI provider; nothing is saved
+ * reply from the person's instruction. Uses the organization's own AI provider; nothing is saved
  * or sent here, the person edits the text in the composer before sending.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ messageId: string }> }) {
@@ -28,6 +29,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ mes
 	const { user, error } = await requireSessionUser(env, request);
 	if (error) return error;
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+	if (!await allowAgentRequest(env, `assist:${user.id}`)) return NextResponse.json({ error: "Too many AI requests. Wait a minute and try again." }, { status: 429 });
 	const input = normalizeThreadAssistInput(await request.json().catch(() => null));
 	if (!input) return NextResponse.json({ error: "Say what the reply should say" }, { status: 400 });
 	const { messageId } = await params;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/api/auth";
+import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getEnv } from "@/lib/cloudflare";
 import { createCampaign, listCampaigns } from "@/lib/campaigns/service";
 import type { CreateCampaignInput } from "@/lib/campaigns/types";
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
 	const env = getEnv();
 	const { user, error } = await requireSessionUser(env, request);
 	if (error) return error;
+	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	let body: CreateCampaignInput;
 	try {
 		body = await request.json() as CreateCampaignInput;

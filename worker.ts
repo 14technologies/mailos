@@ -8,6 +8,7 @@ import {
 	type InboundQueueMessage,
 } from "./src/lib/email/inbound";
 import { processOutboundQueue, type OutboundQueueMessage } from "./src/lib/email/send";
+import { sweepOutboundJobs } from "./src/lib/email/outbound-sweep";
 import { isImportJobMessage, isInboundQueueMessage, isWebhookRetryMessage } from "./worker-utils";
 import { sweepOrphanedRawMail } from "./src/lib/email/raw-sweeper";
 import { processImportJob, sweepImportJobs } from "./src/lib/import/jobs";
@@ -30,6 +31,7 @@ import { runAgentMaintenance } from "./src/lib/agent/maintenance";
 import { runTrashRetention } from "./src/lib/email/trash-retention";
 import { runDriveTrashRetention } from "./src/lib/drive/retention";
 import { runAccountRetention } from "./src/lib/accounts/deletion";
+import { runLicenseCheck } from "./src/lib/licenses/service";
 import { runJmapChangeRetention } from "./src/lib/jmap/changes";
 import { runFollowUpReminders } from "./src/lib/follow-ups/service";
 import { runCalendarReminders } from "./src/lib/calendar/reminders";
@@ -102,7 +104,7 @@ export default {
 			}
 
 			if (!alreadyForwarded) {
-				const forwardingDestination = await getAccountForwardingDestination(env, message.to);
+				const forwardingDestination = await getAccountForwardingDestination(env, message.to, { from: message.from, subject: message.headers.get("subject") });
 				if (forwardingDestination) {
 					await forwardMessage(env, message, forwardingDestination);
 				}
@@ -160,8 +162,10 @@ export default {
 		ctx.waitUntil(runCalendarReminders(env, new Date(controller.scheduledTime)));
 		ctx.waitUntil(sweepImportJobs(env, new Date(controller.scheduledTime)));
 		ctx.waitUntil(runCampaignSends(env, new Date(controller.scheduledTime)));
+		ctx.waitUntil(sweepOutboundJobs(env, new Date(controller.scheduledTime)).catch((error) => console.error("Outbound job sweep failed", error)));
 		ctx.waitUntil(recheckOverflowSetup(env, new Date(controller.scheduledTime)).catch((error) => console.error("Overflow sending check failed", error)));
 		if (controller.cron === "0 2 * * *") ctx.waitUntil(runAccountRetention(env, new Date(controller.scheduledTime)));
+		if (controller.cron === "0 2 * * *") ctx.waitUntil(runLicenseCheck(env, new Date(controller.scheduledTime)).catch((error) => console.error("License check failed", error)));
 		// Drive trash is emptied once a day, with the 02:00 UTC cron; the 5-minute cron is for queue-like upkeep.
 		if (controller.cron === "0 2 * * *") ctx.waitUntil(runDriveTrashRetention(env, new Date(controller.scheduledTime)));
 		if (controller.cron === "0 2 * * *") ctx.waitUntil(runJmapChangeRetention(env, new Date(controller.scheduledTime)));

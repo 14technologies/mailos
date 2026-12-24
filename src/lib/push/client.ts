@@ -30,6 +30,13 @@ export function browserSupportsPush(): boolean {
 	);
 }
 
+/** iPhone and iPad allow web notifications only for sites added to the Home Screen. */
+export function needsHomeScreenForPush(): boolean {
+	if (typeof window === "undefined" || browserSupportsPush()) return false;
+	const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+	return ios && (navigator as Navigator & { standalone?: boolean }).standalone !== true;
+}
+
 export async function registerMailOSServiceWorker(): Promise<ServiceWorkerRegistration> {
 	if (!("serviceWorker" in navigator)) throw new Error("Service workers are not supported by this browser");
 	const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
@@ -62,6 +69,22 @@ async function saveSubscription(subscription: PushSubscription): Promise<void> {
 	}
 }
 
+/** False when the server's key changed since this browser subscribed; such a subscription no longer delivers. */
+function matchesServerKey(subscription: PushSubscription, publicKey: string): boolean {
+	const key = subscription.options?.applicationServerKey;
+	if (!key) return true;
+	const current = new Uint8Array(key);
+	const expected = decodeBase64Url(publicKey);
+	return current.length === expected.length && current.every((byte, index) => byte === expected[index]);
+}
+
+function subscribe(registration: ServiceWorkerRegistration, publicKey: string): Promise<PushSubscription> {
+	return registration.pushManager.subscribe({
+		userVisibleOnly: true,
+		applicationServerKey: toArrayBuffer(decodeBase64Url(publicKey)),
+	});
+}
+
 export async function getPushState(): Promise<{
 	supported: boolean;
 	configured: boolean;
@@ -75,9 +98,13 @@ export async function getPushState(): Promise<{
 		loadPushConfig(),
 		registerMailOSServiceWorker(),
 	]);
-	const subscription = await registration.pushManager.getSubscription();
+	let subscription = await registration.pushManager.getSubscription();
 	if (subscription && config.enabled && Notification.permission === "granted") {
-		await saveSubscription(subscription);
+		if (config.publicKey && !matchesServerKey(subscription, config.publicKey)) {
+			await subscription.unsubscribe();
+			subscription = await subscribe(registration, config.publicKey).catch(() => null);
+		}
+		if (subscription) await saveSubscription(subscription);
 	}
 	return {
 		supported: true,
@@ -97,12 +124,11 @@ export async function enablePushNotifications(): Promise<void> {
 
 	const registration = await registerMailOSServiceWorker();
 	let subscription = await registration.pushManager.getSubscription();
-	if (!subscription) {
-		subscription = await registration.pushManager.subscribe({
-			userVisibleOnly: true,
-			applicationServerKey: toArrayBuffer(decodeBase64Url(config.publicKey)),
-		});
+	if (subscription && !matchesServerKey(subscription, config.publicKey)) {
+		await subscription.unsubscribe();
+		subscription = null;
 	}
+	subscription ??= await subscribe(registration, config.publicKey);
 
 	try {
 		await saveSubscription(subscription);
@@ -135,5 +161,6 @@ export async function hasActivePushSubscription(): Promise<boolean> {
 		loadPushConfig(),
 	]);
 	if (!config.enabled) return false;
-	return !!(await registration?.pushManager.getSubscription());
+	const subscription = await registration?.pushManager.getSubscription();
+	return !!subscription && (!config.publicKey || matchesServerKey(subscription, config.publicKey));
 }

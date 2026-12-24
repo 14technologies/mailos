@@ -14,7 +14,6 @@ export const MATCH_FIELD_LABELS: Record<DomainRuleField, TranslationKey> = {
 	recipient: "routing.field.recipient",
 	sender: "routing.field.sender",
 	title: "routing.field.title",
-	content: "routing.field.content",
 };
 
 export const MATCH_OPERATOR_LABELS: Record<DomainRuleOperator, TranslationKey> = {
@@ -87,7 +86,7 @@ export function describeRule(rule: DomainRule, mailboxes: DomainRuleMailbox[], h
 	const condition =
 		rule.matchValue === "*"
 			? t("routing.anyMessage")
-			: `${t(MATCH_FIELD_LABELS[rule.matchField])} ${t(MATCH_OPERATOR_LABELS[rule.matchOperator])} "${rule.matchValue}"`;
+			: `${t(rule.matchField === "content" ? "routing.field.content" : MATCH_FIELD_LABELS[rule.matchField])} ${t(MATCH_OPERATOR_LABELS[rule.matchOperator])} "${rule.matchValue}"`;
 
 	if (rule.action === "reject") return t("routing.describe.reject", { condition });
 	if (rule.action === "forward") {

@@ -39,8 +39,8 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 		setBusy(true);
 		try {
 			const response = await authFetch(input, init);
-			const data = await response.json().catch(() => ({})) as { shares?: DriveShareDto[]; linkToken?: string | null; error?: string };
-			if (!response.ok) { toast.error(data.error ?? t("drive.shareFailed")); return null; }
+			const data = await response.json().catch(() => ({})) as { shares?: DriveShareDto[]; linkToken?: string | null; error?: string; code?: string };
+			if (!response.ok) { toast.error(data.code === "noAccount" ? t("drive.shareNoAccount") : data.error ?? t("drive.shareFailed")); return null; }
 			onChanged();
 			return data;
 		} finally { setBusy(false); }
@@ -72,13 +72,14 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 			<DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto">
 				<DialogHeader><DialogTitle className="pr-6 truncate">{t("drive.shareTitle", { name: item?.name ?? "" })}</DialogTitle></DialogHeader>
 				<form onSubmit={addPerson} className="flex gap-2">
-					<Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t("drive.shareEmail")} aria-label={t("drive.shareEmail")} />
+					<Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t("drive.shareEmail")} aria-label={t("drive.shareEmail")} aria-describedby="drive-share-hint" />
 					<select value={role} onChange={(event) => setRole(event.target.value as DriveShareRole)} className={selectClass} aria-label={t("drive.peopleWithAccess")}>
 						<option value="view">{t("drive.canView")}</option>
 						<option value="edit">{t("drive.canEdit")}</option>
 					</select>
 					<Button type="submit" disabled={busy || !email.trim()}>{t("drive.shareAdd")}</Button>
 				</form>
+				<p id="drive-share-hint" className="mt-2 text-xs text-neutral-500">{t("drive.shareEmailHint")}</p>
 				<h3 className="mb-2 mt-6 text-sm font-medium text-neutral-900">{t("drive.peopleWithAccess")}</h3>
 				{shares.length === 0 ? <p className="text-sm text-neutral-500">{t("drive.noPeople")}</p> : (
 					<ul className="space-y-1">

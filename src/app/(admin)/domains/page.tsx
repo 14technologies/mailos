@@ -2,7 +2,7 @@
 
 import { mobilePrimaryActionClass } from "@/components/page-header-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +24,8 @@ import DomainItemCard from "./DomainItemCard";
 import SendingOverflowSection from "./SendingOverflowSection";
 import { SectionRowSkeleton } from "@/components/page-skeletons";
 import { checkDomain } from "./utils";
-import { confirmMxReplacement, createDomain, isMxConflictError } from "./api";
+import { confirmMxReplacement, createDomain, isMxConflictError, isPlanLimitError } from "./api";
+import { PlanLimitMessage } from "@/components/plan-limit-message";
 
 export default function DomainsPage() {
   const { t } = useLanguage();
@@ -151,6 +152,17 @@ export default function DomainsPage() {
       if (expandedIdRef.current === id) setDnsLoading(false);
     }
   };
+
+  // A link such as /domains?domain=<id> ("Turn on sending") opens that domain's settings.
+  const openedFromLink = useRef(false);
+  useEffect(() => {
+    if (openedFromLink.current || !data?.domains) return;
+    openedFromLink.current = true;
+    const id = new URLSearchParams(window.location.search).get("domain");
+    if (id && data.domains.some((domain) => domain.id === id)) void toggleDns(id);
+    // Runs once, when the list first arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.domains]);
 
   const [sendingBusy, setSendingBusy] = useState(false);
   const [sendingMessage, setSendingMessage] = useState<string | null>(null);
@@ -396,8 +408,8 @@ export default function DomainsPage() {
               )}
               {create.isError && (
                 <div className="space-y-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-                  <p>{(create.error as Error).message}</p>
-                  {!isMxConflictError(create.error) && (
+                  <PlanLimitMessage message={(create.error as Error).message} planLimit={isPlanLimitError(create.error)} />
+                  {!isMxConflictError(create.error) && !isPlanLimitError(create.error) && (
                     <div className="space-y-2">
                       <p className="font-medium">
                         {t("domains.tokenPermissions")}

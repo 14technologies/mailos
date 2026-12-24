@@ -38,9 +38,9 @@ export async function POST(
 		return NextResponse.json({ error: "This message is already on its way" }, { status: 409 });
 	}
 	try {
-		if (!(await sendScheduledMessageNow(env, message.id))) {
-			return NextResponse.json({ error: "This message is already on its way" }, { status: 409 });
-		}
+		const result = await sendScheduledMessageNow(env, message.id);
+		if (!result) return NextResponse.json({ error: "This message is already on its way" }, { status: 409 });
+		if (result.heldUntil) return NextResponse.json({ ok: true, held: true, scheduledAt: result.heldUntil.toISOString() });
 	} catch (error) {
 		const detail = error instanceof Error ? error.message : "Send failed";
 		return NextResponse.json({ error: detail }, { status: 500 });

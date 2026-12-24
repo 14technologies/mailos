@@ -3,17 +3,32 @@
 import packageJson from "../../package.json";
 import { useSidebar } from "./sidebar-state";
 import { useShortcuts } from "./shortcuts";
-import { Keyboard } from "@/components/icons";
+import Link from "next/link";
+import { HelpCircle, Keyboard, Settings, ShieldCheck } from "@/components/icons";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { USER_GUIDE_URL } from "@/lib/help";
 import { useLanguage } from "./language-provider";
 
 export function SidebarFooter() {
 	const { t } = useLanguage();
+	const user = useCurrentUser();
 	const { minimal, mobile } = useSidebar();
 	const { openHelpModal, shortcutsEnabled, shortcutsPreferenceLoading } = useShortcuts();
 	if (minimal) return null;
 
   return (
-    <div className="px-3 pt-3 flex flex-col gap-2">
+    <div className="px-1 pt-3 flex flex-col gap-2">
+      {mobile && (
+        <nav aria-label={t("navigation.more")} className="border-t border-neutral-200 pt-2">
+          {[
+            { href: "/settings", label: t("settings.nav.settings"), icon: Settings },
+            ...(user?.role === "admin" ? [{ href: "/admin", label: t("account.admin"), icon: ShieldCheck }] : []),
+            { href: USER_GUIDE_URL, label: t("navigation.help"), icon: HelpCircle },
+          ].map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} {...(href === USER_GUIDE_URL ? { target: "_blank", rel: "noreferrer" } : {})} className="flex min-h-11 items-center gap-3 px-1 text-base text-neutral-700"><Icon size={20} />{label}</Link>
+          ))}
+        </nav>
+      )}
       {/* Keyboard shortcuts mean nothing on a phone. */}
       {shortcutsEnabled && !shortcutsPreferenceLoading && !mobile && (
         <button

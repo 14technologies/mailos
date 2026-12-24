@@ -318,7 +318,9 @@ export async function runTakeoutImport(messages: AsyncIterable<Uint8Array>, opti
 			summary.read += 1;
 			const index = summary.read;
 			if (index <= startAt) continue;
-			const { destination, read, starred } = mapGmailLabels(parseGmailLabels(raw), options.labels);
+			const { destination, read, starred }: Omit<TakeoutPlacement, "read" | "starred"> & Partial<TakeoutPlacement> = options.destination
+				? { destination: options.destination }
+				: mapGmailLabels(parseGmailLabels(raw), options.labels);
 			const section = destination.type === "system" ? destination.section : null;
 			if ((options.skipSpam && section === "spam") || (options.skipTrash && section === "trash")) {
 				summary.ignored += 1;

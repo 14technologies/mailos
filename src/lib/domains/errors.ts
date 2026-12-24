@@ -1,5 +1,6 @@
 import { isCloudflareApiErrorCode } from "@/lib/cloudflare-api-error";
 import { MxConflictError } from "@/lib/domains/receiving-dns";
+import { PlanLimitError } from "@/lib/licenses/errors";
 import type { DomainProvisioningError } from "@/lib/domains/types";
 
 export function getDomainProvisioningError(
@@ -18,6 +19,10 @@ export function getDomainProvisioningError(
 
 	if (error instanceof MxConflictError) {
 		return { code: "MX_RECORDS_CONFLICT", message: error.message, status: 409 };
+	}
+
+	if (error instanceof PlanLimitError) {
+		return { code: "PLAN_LIMIT", message: error.message, status: 403 };
 	}
 
 	return {

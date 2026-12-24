@@ -8,6 +8,7 @@ export type CalendarEvent = {
   endsAt: string;
   location: string;
   attendees: string;
+  mailboxId?: string | null;
   color: string;
   repeat: CalendarRepeat;
   repeatDays: string;

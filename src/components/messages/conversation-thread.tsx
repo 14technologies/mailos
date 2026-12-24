@@ -194,6 +194,7 @@ export function ConversationMessageCard({
 									</span>
 								)}
 							</div>
+							{message.sentByName && <span className="mailos-chat-meta block truncate text-xs text-neutral-500">{t("message.sentBy", { name: message.sentByName })}</span>}
 							{/* A closed reply still says who it went to, so the thread reads without opening each one. */}
 							{!expanded && outbound && (
 								<RecipientsText toAddr={message.toAddr} ccAddr={message.ccAddr} bccAddr={message.bccAddr} ownAddresses={ownAddresses ?? []} className="mailos-chat-meta block text-xs text-neutral-500" />

@@ -38,7 +38,7 @@ export function LicenseIndicator() {
 	return (
 		<Link
 				href="/licenses"
-				className="rounded-full bg-blue-100 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-blue-900 hover:bg-blue-200"
+				className="hidden rounded-full bg-blue-100 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-blue-900 hover:bg-blue-200 md:inline-flex"
 			>
 				{t("license.upgrade")}
 			</Link>

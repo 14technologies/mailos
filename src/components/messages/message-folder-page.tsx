@@ -55,6 +55,8 @@ import {
 import clsx from "clsx";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { DueFollowUps } from "@/components/follow-ups/due-follow-ups";
+import { SearchScopeBar } from "@/components/mail-search/search-scope-bar";
+import { MailFolderTabs } from "./mail-folder-tabs";
 import { PartyAvatar, getMessagePartyAddress } from "./party-avatar";
 
 const pageSize = 25;
@@ -216,11 +218,11 @@ function MessageListRow({
 			<div
 				role={swipeable ? undefined : "listitem"}
 				{...longPressHandlers}
-				className={clsx("mailos-message-row group relative grid gap-3 border-l-2 px-4 py-3", showCheckboxes ? "grid-cols-[20px_minmax(0,1fr)]" : "grid-cols-1", active || opening
-					? "border-l-blue-600 bg-blue-50"
+				className={clsx("mailos-message-row group relative grid gap-3 border-s-2 px-4 py-3", unread && "mailos-unread", showCheckboxes ? "grid-cols-[20px_minmax(0,1fr)]" : "grid-cols-1", active || opening
+					? "mailos-row-open border-s-transparent"
 					: selected
-						? "border-l-transparent bg-neutral-50"
-						: "border-l-transparent hover:bg-neutral-50", draggable && "cursor-grab active:cursor-grabbing")}
+						? "mailos-row-open border-s-transparent"
+						: "border-s-transparent", draggable && "cursor-grab active:cursor-grabbing")}
 				draggable={draggable}
 				onDragStart={(event) => {
 					if (!draggable) return;
@@ -251,7 +253,7 @@ function MessageListRow({
 						<span className={clsx(unread ? "font-bold text-neutral-900" : "text-neutral-700", getMessagePartyClassName(rowMessage, config.folder), "inline-flex min-w-0 items-center text-[15px]")}>
 							{unread && <span className="sr-only">{t("list.unread")} </span>}
 							<span className="truncate">{party}</span>
-{message.mailboxLabel && <span className="ml-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
+				{message.mailboxLabel && <span className="ms-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
 
 							{(message.threadCount ?? 1) > 1 && (
 								<span className="ml-1.5 text-xs font-normal text-neutral-500">{message.threadCount}</span>
@@ -268,7 +270,7 @@ function MessageListRow({
 					>
 						{message.subject ?? t("list.noSubject")}
 					</span>
-					<span className={clsx("block truncate text-sm leading-5 text-neutral-500", starToggle && "pr-9")}>
+					<span className={clsx("block truncate text-sm leading-5 text-neutral-500", starToggle && "pe-9")}>
 						{preview}
 					</span>
 					</span>
@@ -281,7 +283,7 @@ function MessageListRow({
 						}}
 						aria-label={t("message.star")}
 						aria-pressed={starred}
-						className="absolute bottom-1 right-1 flex h-10 w-10 items-center justify-center rounded-full"
+						className="absolute bottom-1 end-1 flex h-11 w-11 items-center justify-center rounded-full"
 					>
 						<Icon className={`h-5 w-5 ${starred ? "fill-amber-400 text-amber-400" : "text-neutral-400"}`} />
 					</button>
@@ -311,7 +313,7 @@ function MessageListRow({
 	}
 
 	const className =
-		`mailos-message-row group relative grid min-h-12 w-full ${showCheckboxes ? "grid-cols-[24px_32px_minmax(200px,220px)_1fr_auto]" : "grid-cols-[32px_minmax(200px,220px)_1fr_auto]"} items-center gap-3 px-6 text-left text-sm hover:z-10 hover:bg-[#f2f2f2] hover:shadow-sm has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-blue-600 ${active || selected || opening ? "bg-blue-50" : ""
+		`mailos-message-row group relative grid min-h-12 w-full ${showCheckboxes ? "grid-cols-[24px_32px_minmax(200px,220px)_1fr_auto]" : "grid-cols-[32px_minmax(200px,220px)_1fr_auto]"} items-center gap-3 px-6 text-start text-sm ${unread ? "mailos-unread" : ""} has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-blue-600 ${active || selected || opening ? "mailos-row-open" : ""
 		} ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`;
 	const content = (
 		<>
@@ -339,13 +341,13 @@ function MessageListRow({
 				{config.folder !== "drafts" && <PartyAvatar mailboxId={rowMessage.mailboxId} address={getMessagePartyAddress(rowMessage, config.folder)} name={party} />}
 				{unread && <span className="sr-only">{t("list.unread")} </span>}
 				<span className="truncate">{party}</span>
-{message.mailboxLabel && <span className="ml-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
+				{message.mailboxLabel && <span className="ms-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
 
 				{(message.threadCount ?? 1) > 1 && (
-					<span className="ml-2 text-xs text-neutral-500">{message.threadCount}</span>
+					<span className="ms-2 text-xs text-neutral-500">{message.threadCount}</span>
 				)}
 			</span>
-			<span className="truncate text-neutral-700">
+			<span dir="auto" className="truncate text-start text-neutral-700">
 				<Link
 					href={href}
 					onClick={onRowLinkClick}
@@ -365,7 +367,7 @@ function MessageListRow({
 			</span>
 			<time
 				dateTime={message.createdAt}
-				className={`min-w-[96px] whitespace-nowrap text-right text-xs group-hover:opacity-0 ${unread ? "font-semibold text-neutral-800" : "text-neutral-500"
+				className={`min-w-[96px] whitespace-nowrap text-end text-xs group-hover:opacity-0 ${unread ? "font-semibold text-neutral-800" : "text-neutral-500"
 					}`}
 			>
 				<OpenedIndicator count={message.openCount} />
@@ -658,9 +660,9 @@ export function MessageFolderPage({
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">
-			<div className={`flex h-14 shrink-0 items-center justify-between border-b border-neutral-200 ${compact ? "px-4" : "px-4.5 md:px-6"}`}>
+			<div className={clsx("flex h-14 shrink-0 items-center justify-between border-b border-neutral-200", isMobile ? "pe-1 ps-1" : compact ? "px-4" : "px-6")}>
 				{selectedMessageId ? <h2 className="sr-only">{title}</h2> : <h1 className="sr-only">{title}</h1>}
-				<div className="flex items-center gap-3 w-full">
+				<div className="flex h-full w-full min-w-0 items-center gap-3">
 					{showSelection && <Tooltip label={t("list.selectAll")}>
 						<Checkbox
 							checked={allVisibleSelected}
@@ -680,16 +682,16 @@ export function MessageFolderPage({
 							folder={config.folderId ? undefined : config.folder}
 						/>
 					) : (
-						(compact || isMobile) && (
-							<p aria-hidden="true" className="truncate font-semibold text-neutral-900 pl-1">{title}</p>
+						isMobile ? <MailFolderTabs title={title} /> : (
+							<p aria-hidden="true" className={clsx("truncate font-semibold text-neutral-900", compact ? "ps-1" : "ps-2 text-lg tracking-tight")}>{title}</p>
 						)
 					)}
 				</div>
 				{(selectedIds.length === 0 || compact || selectionMode) && (
-					<div className="flex items-center gap-2 text-neutral-500">
-						<span className="text-xs text-neutral-500 whitespace-nowrap">
+					<div className="flex shrink-0 items-center gap-2 text-neutral-500 max-md:gap-0">
+						{!isMobile && <span className="text-xs text-neutral-500 whitespace-nowrap">
 							{t("list.range", { start: pageRange.start, end: pageRange.end, total: pageRange.total })}
-						</span>
+						</span>}
 						{!compact && !isMobile && <Tooltip label={t("list.previousPage")}>
 							<Button
 								variant="ghost"
@@ -698,7 +700,7 @@ export function MessageFolderPage({
 								onClick={() => setOffset(Math.max(offset - limit, 0))}
 								aria-label={t("list.previousPage")}
 							>
-								<ChevronLeft className="h-4 w-4" />
+								<ChevronLeft className="h-4 w-4 rtl:rotate-180" />
 							</Button>
 						</Tooltip>}
 						{!compact && !isMobile && <Tooltip label={t("list.nextPage")}>
@@ -709,7 +711,7 @@ export function MessageFolderPage({
 								onClick={() => setOffset(offset + limit)}
 								aria-label={t("list.nextPage")}
 							>
-								<ChevronRight className="h-4 w-4" />
+								<ChevronRight className="h-4 w-4 rtl:rotate-180" />
 							</Button>
 						</Tooltip>}
 						{config.folder === "inbox" && (
@@ -727,11 +729,11 @@ export function MessageFolderPage({
 								</Button>
 							</Tooltip>
 						)}
-						<Tooltip label={t("list.refresh")}>
+						{!isMobile && <Tooltip label={t("list.refresh")}>
 							<Button type="button" variant="ghost" size="sm" disabled={isLoading} aria-label={t("list.refresh")} aria-busy={isLoading} onClick={() => window.dispatchEvent(new CustomEvent("mailos:messages-changed", { detail: { kind: "refresh" } }))}>
 								<RefreshCw className={clsx("h-4 w-4", isLoading && "animate-spin")} />
 							</Button>
-						</Tooltip>
+						</Tooltip>}
 						{permanentDeleteFolder && (
 							<Tooltip label={getEmptyFolderLabel(permanentDeleteFolder, t)}>
 								<Button
@@ -762,6 +764,9 @@ export function MessageFolderPage({
 									<DropdownMenu.Item className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-neutral-700 outline-none data-[highlighted]:bg-neutral-100" onSelect={() => setSelectionMode((current) => !current)}>
 										{selectionMode ? t("list.doneSelecting") : t("list.selectMessages")}
 									</DropdownMenu.Item>
+									{isMobile && <DropdownMenu.Item className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 text-neutral-700 outline-none data-[highlighted]:bg-neutral-100" onSelect={() => window.dispatchEvent(new CustomEvent("mailos:messages-changed", { detail: { kind: "refresh" } }))}>
+										{t("list.refresh")}
+									</DropdownMenu.Item>}
 									{config.folder !== "drafts" && <>
 										<DropdownMenu.Separator className="my-1 h-px bg-neutral-100" />
 										{/* Clear choices: the active option carries the tick, the wording never flips. */}
@@ -797,6 +802,7 @@ export function MessageFolderPage({
 				</p>
 			)}
 
+			<SearchScopeBar />
 			<div ref={scrollContainerRef} aria-busy={isLoading || isLoadingMore} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable">
 				<PullToRefresh scrollRef={scrollContainerRef} refreshing={isLoading} label={t("list.refresh")} />
 				{config.folder === "inbox" && !config.folderId && offset === 0 && !mailboxesLoading && <DueFollowUps mailboxId={selectedMailbox?.id} />}
@@ -832,7 +838,7 @@ export function MessageFolderPage({
 				</div>
 				{messages.length < total && <div ref={loadMoreSentinelRef} aria-hidden="true" className="h-2" />}
 				{isLoadingMore && <div role="status" className="flex items-center justify-center gap-2 px-4 py-5 text-sm text-neutral-500"><RefreshCw className="h-4 w-4 animate-spin" />{t("list.loadingMore")}</div>}
-				{isLoading && messages.length === 0 && (
+				{(mailboxesLoading || isLoading) && messages.length === 0 && (
 					<div role="status" aria-label={t("list.loading")} className="mailos-skeleton-list">
 						{Array.from({ length: 8 }, (_, index) => (
 							<div key={index} className="mailos-skeleton-row" style={{ animationDelay: `${index * 45}ms` }}>
@@ -846,7 +852,7 @@ export function MessageFolderPage({
 						))}
 					</div>
 				)}
-				{!isLoading && messages.length === 0 && (
+				{!mailboxesLoading && !isLoading && messages.length === 0 && (
 					<div className="mailos-empty-state flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
 						<span className="mailos-empty-icon flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-50 text-blue-700">
 							{hasActiveFilters ? <Search className="h-7 w-7" /> : <MailOpen className="h-7 w-7" />}

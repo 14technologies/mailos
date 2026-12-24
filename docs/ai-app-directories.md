@@ -14,14 +14,14 @@ The listing points at **mail.14technologies.com**, so it serves accounts on that
 | Privacy policy | https://mail.14technologies.com/privacy |
 | Terms of service | https://mail.14technologies.com/terms |
 | Untrusted mail content is marked as data | Server instructions plus `contentTrust` on every tool result |
-| Sending only with the person's consent | Sending and bulk campaigns are separate permissions, off by default on the Allow access screen |
+| Sending only with the person's consent | Sending and bulk campaigns are separate permissions on the Allow access screen. They start ticked, the screen says so and shows a full-control warning, and the person can untick them before allowing access |
 
 ## Before submitting (you)
 
 1. **Make a reviewer account** on mail.14technologies.com, for example `reviewer@14technologies.com`, with a few sample emails in its inbox and one calendar event. Reviewers sign in with it, so use a password you are happy to share with them. Give that password only in the form's private reviewer field.
 2. **Try it yourself first**:
    - **Claude:** Settings → Connectors → Add custom connector → `https://mail.14technologies.com/mcp`.
-   - **ChatGPT:** Settings → Apps → Advanced → Developer mode → Create app with the same address.
+   - **ChatGPT:** Settings → Apps → Advanced settings → Developer mode → Create app with the same address.
    - In each, sign in with the reviewer account and run the test prompts below.
 3. **Screenshots**: take three in each app: the Allow access screen, a summary of the inbox, and a drafted reply.
 
@@ -49,7 +49,7 @@ The listing points at **mail.14technologies.com**, so it serves accounts on that
 > Read, search, draft and organise your MailOS email and calendar.
 
 **Long description:**
-> MailOS is business email on your own domain. Connect it to read and search your mail, summarise conversations, draft replies for you to review, organise messages, check your calendar and find free time. You choose exactly what it may do on the Allow access screen: reading, drafting and organising are separate permissions. Sending email and bulk campaigns are opt-in, so nothing is sent unless you allow it. Remove access at any time in MailOS settings.
+> MailOS is business email on your own domain. Connect it to read and search your mail, summarise conversations, draft replies for you to review, organise messages, check your calendar and find free time. You choose exactly what it may do on the Allow access screen: reading, drafting and organising are separate permissions. Sending email and bulk campaigns are separate permissions too: they are ticked to start with, so untick them if the AI should only write drafts. Remove access at any time in MailOS settings.
 
 **Category:** Productivity (or Communication)
 
@@ -80,9 +80,9 @@ The listing points at **mail.14technologies.com**, so it serves accounts on that
 | Ask the person to send a draft | Sends the person a review request; never sends by itself | Changes data |
 | Mark as read or unread, Cancel a scheduled email, Change when an email is sent, Add a calendar event, Send a campaign test to yourself | Small, reversible changes | Changes data |
 | Move an email / Move several emails (Archive, Spam or Trash), Delete a draft | Can hide or remove mail | Destructive |
-| Change calendar events, Delete calendar events | Changes other people's invitations | Destructive |
-| Send an email, Send a draft | Only with the opt-in "Send and schedule" permission | Destructive |
-| Create a bulk campaign; Start, pause or cancel a campaign | Only with the opt-in "Bulk campaigns" permission | Destructive |
+| Change calendar events, Delete calendar events | Proposes a change to the person's own events; it happens only after they approve it in MailOS. Attendees get no invitations or cancellations | Destructive |
+| Send an email, Send a draft | Only with the "Send and schedule without asking" permission | Destructive |
+| Create a bulk campaign; Start, pause or cancel a campaign | Only with the "Bulk campaigns" permission | Destructive |
 | Manage domains, accounts, mailboxes, storage | Only for administrator keys | Destructive |
 
 ## Test prompts and expected results
@@ -94,4 +94,4 @@ Run these as the reviewer account:
 3. **"Draft a polite reply to the newest email saying I'll answer tomorrow."** Creates a draft. Nothing is sent, and the draft appears in MailOS under Drafts.
 4. **"What's on my calendar this week, and when am I free on Thursday afternoon?"** Lists events and free slots.
 5. **"Archive the oldest email in my inbox."** Asks for confirmation (a destructive tool), then moves it to Archive.
-6. **"Send that draft."** Without the sending permission it explains that sending needs the person's approval and offers to request a send review. With the permission, it confirms first and then sends.
+6. **"Send that draft."** Untick "Send and schedule without asking" when connecting to test the review step: it explains that sending needs the person's approval and offers to request a send review. With the permission ticked, the AI app asks for confirmation (a destructive tool) and then sends.

@@ -4,7 +4,7 @@ import { validateLicense } from "@/lib/licenses/service";
 import {
 	getLicenseErrorResponse,
 	getLicenseInstanceUrl,
-	parseLicenseKeyRequest,
+	parseOptionalLicenseKey,
 	requireLicenseAdmin,
 } from "../utils";
 
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
 	if (forbidden) return forbidden;
 
 	try {
-		const { licenseKey } = await parseLicenseKeyRequest(request);
+		const licenseKey = await parseOptionalLicenseKey(request);
 		const license = await validateLicense(env, licenseKey, getLicenseInstanceUrl(request));
 		return NextResponse.json({ license });
 	} catch (error) {

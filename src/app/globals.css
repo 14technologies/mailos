@@ -511,22 +511,120 @@ button {
 .dark .hover\:bg-\[\#e9e9e9\]:hover { background-color: #2a3035; }
 /* Phone header: one rounded bar holding menu, search and avatar. */
 @media (max-width: 767px) {
-	.mailos-mobile-searchbar { background-color: #eef1f3; }
+	.mailos-mobile-searchbar { background-color: #f1f1f1; }
 	.dark .mailos-mobile-searchbar { background-color: #383a3e; }
 	.mailos-mobile-searchbar form[role="search"] { background-color: transparent !important; }
 }
-/* Gmail-style reader on phones: each message is a soft card, replies are tonal pills at the bottom. */
+/* MailOS's own look: an ink rail, quiet surfaces, and one way to say "you are here": the icon fills
+   in and the text darkens. Pointing at something only tints it. Nothing moves, grows or changes shape. */
+:root {
+	--rail: #111111;
+	--rail-text: #a4a8ad;
+	--badge: #e0281e;
+	--hover-tint: color-mix(in srgb, var(--foreground) 5%, transparent);
+	--press-tint: color-mix(in srgb, var(--foreground) 9%, transparent);
+	--accent-mark: var(--primary);
+	--open-tint: color-mix(in srgb, var(--accent-mark) 10%, transparent);
+}
+.dark {
+	--rail: #050607;
+	--rail-text: #9aa0a6;
+	--hover-tint: color-mix(in srgb, var(--foreground) 7%, transparent);
+	--press-tint: color-mix(in srgb, var(--foreground) 12%, transparent);
+	--open-tint: color-mix(in srgb, var(--accent-mark) 15%, transparent);
+}
+
+/* App icons: the outline and its filled twin lie on each other and cross-fade. */
+.mailos-app-icon { position: relative; display: block; }
+.mailos-app-icon-layer { position: absolute; inset: 0; transition: opacity var(--motion-duration-standard) var(--motion-ease-standard); }
+.mailos-badge {
+	min-width: 17px;
+	padding-inline: 4.5px;
+	border-radius: 999px;
+	background: var(--badge);
+	box-shadow: 0 0 0 2px var(--bar-surface);
+	color: #ffffff;
+	font-size: 10.5px;
+	font-weight: 600;
+	line-height: 17px;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+.mailos-rail { --bar-surface: var(--rail); background: var(--rail); color: var(--rail-text); }
+.dark .mailos-rail { border-inline-end: 1px solid var(--border); }
+@media (hover: hover) { .mailos-rail-link:hover { background: rgb(255 255 255 / 0.08); color: #ffffff; } }
+.mailos-rail-link:active { background: rgb(255 255 255 / 0.13); }
+.mailos-rail-active { color: #ffffff; }
+.mailos-rail :focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; border-radius: 12px; }
+
+/* The phone's tab bar. */
+.mailos-tab-bar { --bar-surface: #ffffff; }
+.dark .mailos-tab-bar { --bar-surface: var(--color-white); }
+.mailos-tab-open { color: var(--accent-mark); }
+@media (prefers-reduced-motion: no-preference) {
+	.mailos-tab .mailos-app-icon { transition: transform var(--motion-duration-standard) var(--motion-ease-standard); }
+	.mailos-tab:active .mailos-app-icon { transform: scale(0.92); }
+}
+
+/* Solid brand surface: Compose, New, counts. */
+.mailos-solid { background: var(--primary); color: var(--primary-foreground); }
+@media (hover: hover) { button.mailos-solid:hover { background: color-mix(in srgb, var(--primary) 88%, var(--primary-foreground)); } }
+button.mailos-solid:active { background: color-mix(in srgb, var(--primary) 80%, var(--primary-foreground)); }
+
+@media (hover: hover) { .mailos-nav-item:hover { background: var(--hover-tint); color: var(--foreground); } }
+.mailos-nav-item:active { background: var(--press-tint); }
+.mailos-nav-item:focus-visible { outline: 2px solid var(--accent-mark); outline-offset: -2px; }
+.mailos-nav-active, .mailos-nav-active:hover { background: var(--open-tint); color: var(--foreground); }
+.mailos-folder-tab::after {
+	content: "";
+	position: absolute;
+	inset-inline: 0.75rem;
+	bottom: 0;
+	height: 3px;
+	border-radius: 3px 3px 0 0;
+	background: var(--accent-mark);
+}
+
+/* Message rows. The surface is a solid colour, so the actions can fade the text out underneath them. */
+.mailos-message-row { --list-surface: #ffffff; --row-surface: var(--list-surface); }
+.dark .mailos-message-row { --list-surface: var(--color-white); }
+@media (hover: hover) {
+	.mailos-message-row:hover { --row-surface: color-mix(in srgb, var(--foreground) 4%, var(--list-surface)); background: var(--row-surface); }
+}
+.mailos-row-open, .mailos-row-open:hover { --row-surface: color-mix(in srgb, var(--accent-mark) 8%, var(--list-surface)); background: var(--row-surface); }
+.mailos-row-actions { background: linear-gradient(to right, transparent, var(--row-surface) 2rem); }
+[dir="rtl"] .mailos-row-actions { background: linear-gradient(to left, transparent, var(--row-surface) 2rem); }
+.mailos-row-action { width: 2.125rem; height: 2.125rem; border-radius: 999px; color: var(--color-neutral-600); }
+@media (hover: hover) { .mailos-row-action:hover { background: var(--press-tint); color: var(--foreground); } }
+
+/* Unread mail carries a dot at the start of its row. */
+.mailos-unread::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 7px;
+	top: 50%;
+	width: 7px;
+	height: 7px;
+	margin-top: -3.5px;
+	border-radius: 999px;
+	background: var(--accent-mark);
+	pointer-events: none;
+}
+@media (max-width: 767px) { .mailos-unread::before { inset-inline-start: 4px; top: 2.2rem; } }
+
+/* Reader on phones: each message is a soft card, replies are tonal pills at the bottom. */
 :root {
 	--mailos-thread-card: #ffffff;
 	--mailos-thread-card-border: #e3e7ec;
-	--mailos-reply-pill: #dde6f3;
-	--mailos-reply-pill-text: #142033;
+	--mailos-reply-pill: #ededed;
+	--mailos-reply-pill-text: #111111;
 }
 .dark {
 	--mailos-thread-card: #1e2327;
 	--mailos-thread-card-border: transparent;
-	--mailos-reply-pill: #c7d4e6;
-	--mailos-reply-pill-text: #0f1a28;
+	--mailos-reply-pill: #3a3d41;
+	--mailos-reply-pill-text: #f1f3f4;
 }
 @media (max-width: 639px) {
 	.mailos-thread-card { background-color: var(--mailos-thread-card); border: 1px solid var(--mailos-thread-card-border); border-radius: 1.25rem; margin: 0 0.5rem 0.375rem; }
@@ -643,6 +741,36 @@ html.dark[data-accent="mailos"] {
 html.dark[data-accent="mailos"] :is(.bg-blue-600, .bg-blue-700, .bg-teal-600, .bg-teal-700, .bg-teal-800, .hover\:bg-blue-700:hover) { background-color: var(--accent-solid); }
 html.dark[data-accent="mailos"] :is(.bg-blue-600, .bg-blue-700, .bg-teal-600, .bg-teal-700, .bg-teal-800):is(.text-white, .text-white *) ,
 html.dark[data-accent="mailos"] :is(.bg-blue-600, .bg-blue-700, .bg-teal-600, .bg-teal-700, .bg-teal-800) .text-white { color: #111111; fill: #111111; }
+html[data-accent="teal"] {
+	--color-blue-50: oklch(98.4% 0.014 180.72);
+	--color-blue-100: oklch(95.3% 0.051 180.801);
+	--color-blue-200: oklch(91% 0.096 180.426);
+	--color-blue-300: oklch(85.5% 0.138 181.071);
+	--color-blue-400: oklch(77.7% 0.152 181.912);
+	--color-blue-500: oklch(70.4% 0.14 182.503);
+	--color-blue-600: oklch(60% 0.118 184.704);
+	--color-blue-700: oklch(51.1% 0.096 186.391);
+	--color-blue-800: oklch(43.7% 0.078 188.216);
+	--color-blue-900: oklch(38.6% 0.063 188.416);
+	--color-blue-950: oklch(27.7% 0.046 192.524);
+	--primary: oklch(51.1% 0.096 186.391);
+}
+html.dark[data-accent="teal"] {
+	--accent-solid: oklch(60% 0.118 184.704);
+	--accent-solid-hover: oklch(51.1% 0.096 186.391);
+	--color-blue-50: color-mix(in oklab, oklch(51.1% 0.096 186.391) 24%, #0e1013);
+	--color-blue-100: color-mix(in oklab, oklch(51.1% 0.096 186.391) 34%, #0e1013);
+	--color-blue-200: oklch(43.7% 0.078 188.216);
+	--color-blue-300: oklch(51.1% 0.096 186.391);
+	--color-blue-400: oklch(60% 0.118 184.704);
+	--color-blue-500: oklch(70.4% 0.14 182.503);
+	--color-blue-600: oklch(77.7% 0.152 181.912);
+	--color-blue-700: oklch(85.5% 0.138 181.071);
+	--color-blue-800: oklch(91% 0.096 180.426);
+	--color-blue-900: oklch(95.3% 0.051 180.801);
+	--color-blue-950: oklch(98.4% 0.014 180.72);
+	--primary: oklch(85.5% 0.138 181.071);
+}
 html[data-accent="emerald"] {
 	--color-blue-50: oklch(97.9% 0.021 166.113);
 	--color-blue-100: oklch(95% 0.052 163.051);
@@ -767,6 +895,8 @@ html.dark[data-accent="custom"] {
 	--color-blue-900: color-mix(in srgb, var(--user-accent) 98%, white);
 	--color-blue-950: color-mix(in srgb, var(--user-accent) 99%, white);
 	--primary: var(--accent-solid);
+	/* --primary is a dark surface for white text; marks and labels on the dark page need a light tone of the color. */
+	--accent-mark: color-mix(in srgb, var(--user-accent) 55%, white);
 	--primary-foreground: #ffffff;
 }
 

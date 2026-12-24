@@ -18,8 +18,9 @@ export interface TakeoutLabelOptions {
 export interface TakeoutBatchMessage {
 	filename: string;
 	raw: Uint8Array;
-	read: boolean;
-	starred: boolean;
+	/** Left out when the server should read the state from the message itself. */
+	read?: boolean;
+	starred?: boolean;
 }
 
 export interface TakeoutUploadResponse {
@@ -46,6 +47,8 @@ export interface TakeoutImportSummary {
 
 export interface TakeoutImportOptions {
 	labels?: TakeoutLabelOptions;
+	/** Put every message here instead of where its Gmail labels point (a plain .mbox backup). */
+	destination?: TakeoutDestination;
 	skipSpam?: boolean;
 	skipTrash?: boolean;
 	/** Skip the first n messages, e.g. the `committed` count of an interrupted run. */

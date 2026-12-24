@@ -122,10 +122,11 @@ export class FileBucket {
 		return meta ? new FileObject(key, this.pathFor(key), meta) : null;
 	}
 
+	/** With `onlyIf` set to `If-None-Match: *` the object is only created, never replaced: null when it already exists, like R2. */
 	async put(
 		key: string,
 		value: ArrayBuffer | ArrayBufferView | string | ReadableStream | Blob | null,
-		options?: { httpMetadata?: StoredMeta["httpMetadata"] | Headers; customMetadata?: Record<string, string> },
+		options?: { httpMetadata?: StoredMeta["httpMetadata"] | Headers; customMetadata?: Record<string, string>; onlyIf?: Headers },
 	) {
 		const path = this.pathFor(key);
 		await mkdir(dirname(path), { recursive: true });
@@ -147,7 +148,12 @@ export class FileBucket {
 			uploaded: new Date().toISOString(),
 			etag: `${Date.now().toString(16)}-${buffer.byteLength.toString(16)}`,
 		};
-		await writeFile(path, buffer);
+		try {
+			await writeFile(path, buffer, { flag: options?.onlyIf?.get("If-None-Match") === "*" ? "wx" : "w" });
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === "EEXIST") return null;
+			throw error;
+		}
 		await writeFile(`${path}.meta.json`, JSON.stringify(meta));
 		return new FileObject(key, path, meta);
 	}

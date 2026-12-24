@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { eq, desc, and, or, count, isNull, isNotNull, inArray, lte, gt, notInArray, ne, sql, sum } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { getEnv } from "@/lib/cloudflare";
+import { parseListLimit } from "@/lib/api/list-limit";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getDb } from "@/db";
 import { messages, outboundJobs } from "@/db/schema";
@@ -12,6 +13,7 @@ import { getMailboxAccessLevel, hasMailboxPermission, listAccessibleMailboxes, l
 import { isPrimaryAdmin } from "@/lib/auth/admin";
 import { tracksAccountIdentity } from "@/lib/profile/identity-utils";
 import { buildSearchConditions } from "@/lib/search/conditions";
+import { parseSearchQuery } from "@/lib/search/query-utils";
 import { getRequestTimeZone } from "@/lib/time/utils";
 import { scheduledMessageCondition } from "@/lib/email/scheduled";
 import { getMessageListColumns, loadConversationPage } from "./utils";
@@ -36,13 +38,15 @@ export async function GET(request: Request) {
 	const folderId = url.searchParams.get("folderId");
 	const status = url.searchParams.get("status");
 	const query = url.searchParams.get("q")?.trim();
+	// "in:all" searches every folder the person can read, whichever folder is open.
+	const searchAll = !!query && !!parseSearchQuery(query).allFolders;
 	const title = url.searchParams.get("title")?.trim();
 	const read = url.searchParams.get("read");
 	const starred = url.searchParams.get("starred");
 	const snoozed = url.searchParams.get("snoozed");
 	const scheduled = url.searchParams.get("scheduled");
-	const limit = Math.min(Number(url.searchParams.get("limit") ?? 50), 100);
-	const offset = Math.max(Number(url.searchParams.get("offset") ?? 0), 0);
+	const limit = parseListLimit(url.searchParams.get("limit"), 50, 100);
+	const offset = Math.max(Math.trunc(Number(url.searchParams.get("offset") ?? 0)) || 0, 0);
 	// Conversation view: one row per thread, represented by its newest message
 	// that matches the filter. Drafts are never grouped.
 	const groupByThread = url.searchParams.get("group") === "thread" && status !== "draft";
@@ -68,32 +72,35 @@ export async function GET(request: Request) {
 	} else {
 		conditions.push(eq(messages.userId, user.id));
 	}
-	if (direction === "inbound" || direction === "outbound") {
+	if (searchAll) {
+		conditions.push(notInArray(messages.status, ["draft", "trash", "spam"]));
+	}
+	if (!searchAll && (direction === "inbound" || direction === "outbound")) {
 		conditions.push(eq(messages.direction, direction));
 	}
-	if (folderId) {
+	if (folderId && !searchAll) {
 		conditions.push(eq(messages.folderId, folderId));
 	}
-	if (status) {
+	if (status && !searchAll) {
 		conditions.push(eq(messages.status, status));
 	}
 	// Composer templates are stored as messages but never listed.
-	if (status !== "template") {
+	if (status !== "template" || searchAll) {
 		conditions.push(ne(messages.status, "template"));
 	}
-	if (status === "received" && !folderId) {
+	if (status === "received" && !folderId && !searchAll) {
 		conditions.push(isNull(messages.folderId));
 		conditions.push(or(isNull(messages.snoozedUntil), lte(messages.snoozedUntil, new Date()))!);
 	}
-	if (starred === "true") {
+	if (starred === "true" && !searchAll) {
 		conditions.push(eq(messages.starred, true));
 	}
-	if (snoozed === "true") {
+	if (snoozed === "true" && !searchAll) {
 		conditions.push(eq(messages.status, "received"));
 		conditions.push(isNull(messages.folderId));
 		conditions.push(gt(messages.snoozedUntil, new Date()));
 	}
-	if (scheduled === "true") {
+	if (scheduled === "true" && !searchAll) {
 		conditions.push(scheduledMessageCondition(db));
 	}
 	if (read === "read") {
@@ -183,7 +190,7 @@ export async function GET(request: Request) {
 			: [],
 		scheduled === "true" && rows.length > 0
 			? db
-				.select({ messageId: outboundJobs.messageId, scheduledAt: outboundJobs.scheduledAt })
+				.select({ messageId: outboundJobs.messageId, scheduledAt: outboundJobs.scheduledAt, error: outboundJobs.error })
 				.from(outboundJobs)
 				.where(and(inArray(outboundJobs.messageId, rows.map((row) => row.id)), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt)))
 			: [],
@@ -205,9 +212,10 @@ export async function GET(request: Request) {
 	for (const row of countRows) {
 		if (row.threadId) threadCounts.set(row.threadId, { total: row.total, unread: Number(row.unread ?? 0) });
 	}
-	const scheduledAtByMessageId = new Map<string, string>();
+	const scheduleByMessageId = new Map<string, { scheduledAt: string; heldForLimit?: true }>();
 	for (const job of jobs) {
-		if (job.messageId && job.scheduledAt) scheduledAtByMessageId.set(job.messageId, job.scheduledAt.toISOString());
+		// A waiting job only has an error when the daily sending limit held it.
+		if (job.messageId && job.scheduledAt) scheduleByMessageId.set(job.messageId, { scheduledAt: job.scheduledAt.toISOString(), ...(job.error ? { heldForLimit: true } : {}) });
 	}
 	const mailboxNameMap = new Map(
 		accessibleMailboxes.map((mailbox) => [
@@ -233,7 +241,7 @@ export async function GET(request: Request) {
 		return {
 			...message,
 			snippet: message.snippet,
-			...(scheduledAtByMessageId.has(message.id) ? { scheduledAt: scheduledAtByMessageId.get(message.id) } : {}),
+			...scheduleByMessageId.get(message.id),
 			...(openCounts.has(message.id) ? { openCount: openCounts.get(message.id) } : {}),
 			fromContactName:
 				(message.direction === "outbound" ? accountName : null) ??

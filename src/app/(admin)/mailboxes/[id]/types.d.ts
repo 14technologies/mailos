@@ -49,6 +49,9 @@ export type MailboxAliasesResponse = {
 	error?: string;
 };
 
+/** The choices the page offers; `send_on_behalf` is only set through the API. */
+export type SharedInboxPermission = "read_only" | "send_as" | "full_access";
+
 export type SharedInboxMember = {
 	id: string;
 	userId: string;

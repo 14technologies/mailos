@@ -12,7 +12,7 @@ await build({
 	stdin: {
 		contents: `
 			export { domainRoutingRuleSchema } from "./src/lib/validators.ts";
-			export { emptyRuleInput, ruleToInput } from "./src/components/settings/domain-routing/utils.ts";
+			export { emptyRuleInput, MATCH_FIELD_LABELS, ruleToInput } from "./src/components/settings/domain-routing/utils.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "domain-routing-rule-test-entry.ts",
@@ -26,7 +26,7 @@ await build({
 	packages: "external",
 	logLevel: "silent",
 });
-const { domainRoutingRuleSchema, emptyRuleInput, ruleToInput } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
+const { domainRoutingRuleSchema, emptyRuleInput, MATCH_FIELD_LABELS, ruleToInput } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 
 // The rule dialog submits every field of its form state, whatever the action.
 function dialogPayload(overrides) {
@@ -76,4 +76,11 @@ test("forward rules still require a valid forwarding address", () => {
 	const forward = dialogPayload({ action: "forward", forwardTo: " team@example.com " });
 	assert.equal(fieldErrors(forward), null);
 	assert.equal(domainRoutingRuleSchema.parse(forward).forwardTo, "team@example.com");
+});
+
+test("domain rules can match the recipient, the sender or the subject, not the body", () => {
+	const rule = (matchField) => dialogPayload({ matchField, matchValue: "invoice", action: "reject" });
+	for (const field of ["recipient", "sender", "title"]) assert.equal(fieldErrors(rule(field)), null);
+	assert.ok(fieldErrors(rule("content"))?.matchField);
+	assert.ok(!("content" in MATCH_FIELD_LABELS), "the dialog offers no body option");
 });

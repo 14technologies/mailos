@@ -3,7 +3,7 @@
  * screen or when creating a key:
  * - mcp:send: send and schedule email without a review step (send_email, send_draft, reschedule_send).
  * - mcp:campaigns: bulk sending with campaigns (list, create, test, start, pause, resume, cancel).
- * Every call is audited, and sender checks, daily limits, sending windows and unsubscribe handling are the
+ * Every call is written to the server log (audit.ts), and sender checks, daily limits, sending windows and unsubscribe handling are the
  * same as when the person does it in MailOS.
  */
 import { and, eq } from "drizzle-orm";
@@ -14,8 +14,8 @@ import { messages } from "@/db/schema";
 import { createCampaign, getCampaign, listCampaigns, sendCampaignTest, setCampaignState } from "@/lib/campaigns/service";
 import { loadMessageAttachmentContents } from "@/lib/email/attachments";
 import { rescheduleScheduledSend } from "@/lib/email/scheduled";
-import { sendEmail } from "@/lib/email/send";
-import { listAccessibleMailboxes } from "@/lib/mailboxes/access";
+import { enqueueOutboundJob, sendEmail } from "@/lib/email/send";
+import { getMailboxAccessLevel, listAccessibleMailboxes } from "@/lib/mailboxes/access";
 import type { CampaignSchedule } from "@/lib/campaigns/schedule";
 import type { McpPrincipal } from "./types";
 
@@ -26,8 +26,10 @@ const failure = (error: unknown, fallback: string) => output({ error: error inst
 const recipients = z.union([z.string().max(5000), z.array(z.string().max(500)).max(50)]);
 const isoTime = z.string().datetime({ offset: true }).describe("ISO 8601 time with a time zone, e.g. 2026-12-20T09:00:00+05:00");
 
-function audit(principal: McpPrincipal, tool: string, detail: Record<string, unknown>) {
-	console.info(JSON.stringify({ audit: "mcp", tool, userId: principal.user.id, keyId: principal.keyId, ...detail }));
+/** Changing or cancelling a scheduled send needs the same mailbox permission as sending, like in the app. */
+export async function canSendFromMailbox(env: CloudflareEnv, principal: McpPrincipal, mailboxId: string): Promise<boolean> {
+	const access = await getMailboxAccessLevel(getDb(env), principal.user, mailboxId);
+	return !!access && (access.canSendAs || access.canSendOnBehalf);
 }
 
 function futureOrNow(value: string | undefined): string | undefined | Error {
@@ -70,7 +72,6 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 			if (scheduledAt instanceof Error) return output({ error: scheduledAt.message }, true);
 			const from = args.from ?? await mailboxAddress(args.mailboxId);
 			if (!from) return output({ error: "Mailbox not found" }, true);
-			audit(principal, "send_email", { mailboxId: args.mailboxId, scheduled: !!scheduledAt });
 			try {
 				const result = await sendEmail(env, { userId: principal.user.id, mailboxId: args.mailboxId, from, to: args.to, cc: args.cc, bcc: args.bcc, subject: args.subject, text: args.text, html: args.html, inReplyTo: args.inReplyTo, threadId: args.threadId, scheduledAt, publicOrigin: baseUrl });
 				return output({ status: result.scheduled ? "scheduled" : "sent", messageId: result.messageId, scheduledAt: result.scheduledAt ?? null });
@@ -89,7 +90,9 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 			const [draft] = await db.select().from(messages).where(and(eq(messages.id, draftId), eq(messages.userId, principal.user.id), eq(messages.status, "draft"))).limit(1);
 			if (!draft || draft.mailboxId !== mailboxId) return output({ error: "Draft not found" }, true);
 			if (!draft.toAddr?.trim()) return output({ error: "The draft has no recipient" }, true);
-			audit(principal, "send_draft", { mailboxId, draftId, scheduled: !!scheduledAt });
+			// Claimed before sending, so the same draft called twice at once goes out once.
+			const claimed = await db.update(messages).set({ status: "trash" }).where(and(eq(messages.id, draft.id), eq(messages.status, "draft"))).returning({ id: messages.id });
+			if (!claimed.length) return output({ error: "This draft is already being sent" }, true);
 			try {
 				const result = await sendEmail(env, {
 					userId: principal.user.id, mailboxId, from: draft.fromAddr, to: draft.toAddr, cc: draft.ccAddr || undefined, bcc: draft.bccAddr || undefined,
@@ -97,9 +100,11 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 					inReplyTo: draft.inReplyTo, references: draft.references, threadId: draft.threadId,
 					attachments: await loadMessageAttachmentContents(env, draft.id), scheduledAt, publicOrigin: baseUrl,
 				});
-				await db.update(messages).set({ status: "trash" }).where(and(eq(messages.id, draft.id), eq(messages.status, "draft")));
 				return output({ status: result.scheduled ? "scheduled" : "sent", messageId: result.messageId, scheduledAt: result.scheduledAt ?? null });
-			} catch (error) { return failure(error, "Send failed"); }
+			} catch (error) {
+				await db.update(messages).set({ status: "draft" }).where(and(eq(messages.id, draft.id), eq(messages.status, "trash")));
+				return failure(error, "Send failed");
+			}
 		});
 
 		server.registerTool("reschedule_send", {
@@ -112,9 +117,12 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 			const db = getDb(env);
 			const [row] = await db.select({ mailboxId: messages.mailboxId, status: messages.status }).from(messages).where(eq(messages.id, messageId)).limit(1);
 			if (row?.mailboxId !== mailboxId || row.status !== "queued") return output({ error: "Scheduled email not found" }, true);
-			audit(principal, "reschedule_send", { mailboxId, messageId });
-			const result = await rescheduleScheduledSend(db, messageId, new Date(when));
-			return result ? output({ messageId, scheduledAt: when }) : output({ error: "This email is already being sent" }, true);
+			if (!await canSendFromMailbox(env, principal, mailboxId)) return output({ error: "You cannot change scheduled sends from this mailbox" }, true);
+			const jobId = await rescheduleScheduledSend(db, messageId, new Date(when));
+			if (!jobId) return output({ error: "This email is already being sent" }, true);
+			// The queued wake-up still holds the old time; an earlier send time only works with a fresh one.
+			await enqueueOutboundJob(env, jobId, messageId, new Date(when));
+			return output({ messageId, scheduledAt: when });
 		});
 	}
 
@@ -159,7 +167,6 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 			const fromAddress = args.fromAddress ?? await mailboxAddress(args.mailboxId);
 			if (!fromAddress) return output({ error: "Mailbox not found" }, true);
 			const rows = args.recipients.map((recipient) => ({ ...recipient.fields, email: recipient.email, name: recipient.name ?? "" }));
-			audit(principal, "create_campaign", { mailboxId: args.mailboxId, recipients: rows.length, start: !!args.start });
 			try {
 				let campaign = await createCampaign(env, principal.user.id, {
 					name: args.name, mailboxId: args.mailboxId, fromAddress, subjectTemplate: args.subject, bodyTemplate: args.body,
@@ -173,7 +180,7 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 		});
 
 		server.registerTool("send_campaign_test", { description: "Send one test email of a campaign to the signed-in person's own address.", inputSchema: z.object({ campaignId: z.string().min(1) }) }, async ({ campaignId }) => {
-			try { await visible(campaignId); audit(principal, "send_campaign_test", { campaignId }); return output(await sendCampaignTest(env, principal.user.id, campaignId)); }
+			try { await visible(campaignId); return output(await sendCampaignTest(env, principal.user.id, campaignId)); }
 			catch (error) { return failure(error, "Test failed"); }
 		});
 
@@ -184,7 +191,6 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 		}, async ({ campaignId, action }) => {
 			try {
 				await visible(campaignId);
-				audit(principal, "control_campaign", { campaignId, action });
 				const { bodyTemplate: _body, ...summary } = await setCampaignState(env, principal.user.id, campaignId, action);
 				return output(summary);
 			} catch (error) { return failure(error, "Could not change the campaign"); }

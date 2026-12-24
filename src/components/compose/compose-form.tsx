@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
+import { canSendFrom } from "@/components/mailbox-provider-utils";
 import { authFetch } from "@/lib/auth/client";
 import { formatEmailAddress, getEmailAddress } from "@/lib/email/address";
 import { clearMessageDetailCache } from "@/lib/messages/detail-cache";
@@ -35,7 +36,7 @@ import { readDraftBodyMode, saveDraftBodyMode } from "./draft-body-mode";
 import { sanitizeEmailHtml } from "@/lib/email/html";
 import { ScheduleSendMenu } from "./schedule-send-menu";
 import { isPastSchedule } from "./schedule-send-utils";
-import { DELIVERY_WAIT_MS, SCHEDULED_NOTICE_MS, SENT_NOTICE_MS, resolveSendNotice, splitSendTemplate } from "./send-notice-utils";
+import { DELIVERY_WAIT_MS, HELD_NOTICE_MS, SCHEDULED_NOTICE_MS, SENT_NOTICE_MS, resolveSendNotice, splitSendTemplate } from "./send-notice-utils";
 import type { SendNoticeParts, SendResult } from "./send-notice-utils";
 import {
 	applyMailboxSignatureHtml,
@@ -63,7 +64,12 @@ export function ComposeForm({
 	const { t } = useLanguage();
 	const router = useRouter();
 	const { showNotice, openDraftComposer, isCurrentNotice } = useCompose();
-	const { selectedMailbox, setSelectedMailbox, mailboxes } = useSelectedMailbox();
+	const { selectedMailbox: openMailbox, setSelectedMailbox, mailboxes: allMailboxes } = useSelectedMailbox();
+	const mailboxes = useMemo(() => allMailboxes.filter(canSendFrom), [allMailboxes]);
+	// Someone reading an inbox they may not send from writes from their own mailbox instead.
+	const selectedMailbox = !openMailbox || canSendFrom(openMailbox)
+		? openMailbox
+		: mailboxes.find((mailbox) => mailbox.isPrimary) ?? mailboxes[0] ?? null;
 	const [draftId, setDraftId] = useState<string | null>(null);
 	const [agentRevision, setAgentRevision] = useState<number | null>(null);
 	const [agentReview, setAgentReview] = useState<{ approvalId: string; snapshot: ReviewSnapshot } | null>(null);
@@ -453,7 +459,7 @@ export function ComposeForm({
 		}
 
 		// The Send button turns into a tick for a moment before the composer closes.
-		if (!scheduledAt) {
+		if (!scheduledAt && !data.held) {
 			setSentFlash(true);
 			await new Promise((resolve) => setTimeout(resolve, 650));
 			setSentFlash(false);
@@ -502,6 +508,8 @@ export function ComposeForm({
 			}) ?? 0;
 		} else if (notice.kind === "sending") {
 			showSendingNotice(notice.messageId, subjectLabel);
+		} else if (notice.kind === "held") {
+			showHeldNotice(notice.messageId);
 		} else if (notice.kind === "scheduled") {
 			const message = notice.scheduledAt
 				? t("schedule.sendScheduledFor", { when: formatScheduledSendTime(notice.scheduledAt, t) })
@@ -563,12 +571,25 @@ export function ComposeForm({
 						return;
 					}
 					if (!isCurrentNotice(noticeId)) return;
-					if (status === "failed") showNotice(t("compose.error.sendFailed"), { tone: "error" });
+					if (status === "held") showHeldNotice(messageId);
+					else if (status === "failed") showNotice(t("compose.error.sendFailed"), { tone: "error" });
 					else showNotice(null);
 				},
 			},
 		}) ?? 0;
 		return noticeId;
+	}
+
+	/** Tells the writer that today's limit is used up, with a link to the waiting message. */
+	function showHeldNotice(messageId: string) {
+		clearMessageDetailCache();
+		window.dispatchEvent(new Event("mailos:messages-changed"));
+		const message = t("schedule.limitHeld");
+		showNotice(message, {
+			parts: { before: `${message} `, after: "", link: { label: t("schedule.viewScheduled"), href: `/scheduled/${messageId}` } },
+			tone: "info",
+			durationMs: HELD_NOTICE_MS,
+		});
 	}
 
 	function showSentNotice(messageId: string, subjectLabel: string, sourceNoticeId: number) {
@@ -587,6 +608,11 @@ export function ComposeForm({
 		try {
 			const response = await authFetch(`/api/messages/${messageId}/send-now`, { method: "POST" });
 			if (response.ok) {
+				const result = await response.json().catch(() => ({})) as SendResult;
+				if (result.held) {
+					if (isCurrentNotice(sourceNoticeId)) showHeldNotice(messageId);
+					return;
+				}
 				// The message is on its way: refresh the lists even if a newer toast has taken over.
 				showSentNotice(messageId, subjectLabel, sourceNoticeId);
 				return;
@@ -844,7 +870,7 @@ export function ComposeForm({
 
 	const editorToolbarStart = (
 			<div className="flex items-center max-md:contents">
-				<Button type="button" variant="secondary" size="sm" onClick={dismiss} className="md:hidden max-md:h-10 max-md:px-3.5 max-md:text-[15px]">
+				<Button type="button" variant="secondary" size="sm" onClick={dismiss} className={cn("max-md:h-10 max-md:px-3.5 max-md:text-[15px]", mode === "popup" ? "md:hidden" : "hidden")}>
 					{t("common.cancel")}
 				</Button>
 				<div className="flex items-center max-md:order-last max-md:ml-auto">

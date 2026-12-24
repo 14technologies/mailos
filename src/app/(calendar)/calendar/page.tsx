@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
@@ -35,6 +36,17 @@ import {
 } from "./utils";
 import clsx from "clsx";
 import { DialogFrame } from "@/components/dialog-frame";
+
+/** The change is saved, but these guests got no email about it: name them so the user can tell them another way. */
+async function warnAboutGuests(response: Response, message: (addresses: string) => string) {
+  const result = await response.json().catch(() => null) as { undelivered?: string[] } | null;
+  if (result?.undelivered?.length) toast.error(message(result.undelivered.join(", ")), { duration: 15_000, style: { overflowWrap: "anywhere" } });
+}
+
+/** False once this browser may show notifications, and in the phone apps, which have their own. */
+function canTurnOnNotifications() {
+  return typeof window !== "undefined" && "Notification" in window && Notification.permission !== "granted";
+}
 
 const eventFieldClass = "h-9 border-transparent bg-transparent px-2 shadow-none hover:bg-white/60 focus:border-blue-600 focus:bg-white focus:shadow-sm";
 
@@ -76,12 +88,12 @@ export default function CalendarPage() {
   const router = useRouter();
   const eventFromUrl = useSearchParams().get("event");
   const { selectedMailbox } = useSelectedMailbox();
-  const { minimal: sidebarMinimal, mobile } = useSidebar();
-  const minimal = sidebarMinimal || mobile;
+  const senderAddress = selectedMailbox?.senderAddresses?.[0] ?? (selectedMailbox ? `${selectedMailbox.localPart}@${selectedMailbox.hostname}` : "");
 
   const now = new Date(currentTime);
   const todayTime = startOfDay(now).getTime();
   const today = useMemo(() => new Date(todayTime), [todayTime]);
+  const { mobile } = useSidebar();
   const weekStart = useMemo(() => startOfWeek(visibleDate), [visibleDate]);
   // A phone has no room for seven columns: its week view shows three days from the chosen day, so today is in view and nothing scrolls sideways.
   const compactWeek = mobile && view === "week";
@@ -216,13 +228,13 @@ export default function CalendarPage() {
           description,
           location,
           mailboxId: selectedMailbox?.id,
-          from: selectedMailbox?.senderAddresses?.[0] ??
-            (selectedMailbox ? `${selectedMailbox.localPart}@${selectedMailbox.hostname}` : ""),
+          from: senderAddress,
         }),
       });
       if (response.ok) {
         setEventsVersion((version) => version + 1);
         setClosingEventEditor(true);
+        await warnAboutGuests(response, (addresses) => t("calendar.guestsNotMailed", { addresses }));
       } else {
         const result = (await response.json()) as { error?: string };
         toast.error(result.error ?? t("calendar.saveFailed"));
@@ -236,14 +248,17 @@ export default function CalendarPage() {
 
   async function deleteEvent(id: string) {
     const recurring = editing && editing.repeat !== "none";
-    if (!window.confirm(recurring ? t("calendar.deleteFuture") : t("calendar.deleteEvent"))) return;
+    const tellsGuests = editing?.mailboxId && JSON.parse(editing.attendees || "[]").length > 0 && (recurring || new Date(editing.endsAt).getTime() > Date.now());
+    const question = recurring ? t("calendar.deleteFuture") : t("calendar.deleteEvent");
+    if (!window.confirm(tellsGuests ? `${question} ${t("calendar.deleteTellsGuests")}` : question)) return;
     setPendingAction(id);
     try {
       const effectiveFrom = recurring ? new Date().toISOString() : undefined;
-      const response = await authFetch(`/api/calendar/events/${id}`, { method: "DELETE", headers: effectiveFrom ? { "Content-Type": "application/json" } : undefined, body: effectiveFrom ? JSON.stringify({ effectiveFrom }) : undefined });
+      const response = await authFetch(`/api/calendar/events/${id}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ effectiveFrom, from: senderAddress }) });
       if (response.ok) {
         setEventsVersion((version) => version + 1);
         setClosingEventEditor(true);
+        await warnAboutGuests(response, (addresses) => t("calendar.guestsNotTold", { addresses }));
       } else {
         const result = (await response.json()) as { error?: string };
         toast.error(result.error ?? t("calendar.deleteFailed"));
@@ -316,8 +331,7 @@ export default function CalendarPage() {
           moveOccurrenceToPast: movingToPast,
           startsAt: savedStart.toISOString(),
           endsAt: savedEnd.toISOString(),
-          from: selectedMailbox?.senderAddresses?.[0] ??
-            (selectedMailbox ? `${selectedMailbox.localPart}@${selectedMailbox.hostname}` : ""),
+          from: senderAddress,
         }),
       });
       if (!response.ok) {
@@ -326,6 +340,7 @@ export default function CalendarPage() {
       }
       saved = true;
       setEventsVersion((version) => version + 1);
+      await warnAboutGuests(response, (addresses) => t("calendar.guestsNotMailed", { addresses }));
     } catch {
       toast.error(t("calendar.updateTimeFailed"));
     } finally {
@@ -406,7 +421,7 @@ export default function CalendarPage() {
   const activeEventId = draggedEvent?.id ?? resizingEvent?.id ?? null;
 
   return (
-    <div className={clsx("flex h-full min-h-0 flex-col bg-[#f7f7f7] pl-3 max-md:pl-0 lg:flex-row transition-[gap] duration-200 ease-in-out motion-reduce:transition-none", minimal ? "gap-0" : "gap-3")}>
+    <div className="flex h-full min-h-0 flex-col bg-white lg:flex-row">
       <Toaster position="bottom-left" />
       <h1 className="sr-only">{t("account.calendar")}</h1>
       {loading && <RouteLoadingBarPortal />}
@@ -464,20 +479,20 @@ export default function CalendarPage() {
           <div className="flex shrink-0 items-center gap-1.5">
             <button type="button" aria-label={t(view === "month" ? "calendar.previousMonth" : view === "week" ? "calendar.previousView.week" : "calendar.previousView.day")} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, -1) : addDays(visibleDate, view === "week" ? -weekStep : -1))} className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-white"><ChevronLeft className="h-6 w-6" /></button>
             <button type="button" aria-label={t(view === "month" ? "calendar.nextMonth" : view === "week" ? "calendar.nextView.week" : "calendar.nextView.day")} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, 1) : addDays(visibleDate, view === "week" ? weekStep : 1))} className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-white"><ChevronRight className="h-6 w-6" /></button>
-            <button type="button" onClick={() => setVisibleDate(new Date())} className="h-10 rounded-full max-md:hidden bg-white px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50">{t("calendar.today")}</button>
+            <button type="button" onClick={() => setVisibleDate(new Date())} className="h-10 rounded-full max-xl:hidden bg-white px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50">{t("calendar.today")}</button>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger asChild>
-                <button type="button" aria-label={t("calendar.options")} className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-white md:hidden"><MoreVertical className="h-5 w-5" /></button>
+                <button type="button" aria-label={t("calendar.options")} className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-white xl:hidden"><MoreVertical className="h-5 w-5" /></button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>
-                <DropdownMenu.Content align="end" sideOffset={4} className="z-[130] min-w-40 rounded-xl border border-neutral-200 bg-white p-1 text-sm shadow-xl md:hidden">
+                <DropdownMenu.Content align="end" sideOffset={4} className="z-[130] min-w-40 rounded-xl border border-neutral-200 bg-white p-1 text-sm shadow-xl xl:hidden">
                   <DropdownMenu.Item onSelect={() => setVisibleDate(new Date())} className="cursor-pointer rounded-lg px-3 py-2 text-neutral-700 outline-none data-[highlighted]:bg-neutral-100">{t("calendar.today")}</DropdownMenu.Item>
                   <DropdownMenu.Separator className="my-1 h-px bg-neutral-100" />
                   {(["month", "week", "day"] as const).map((option) => <DropdownMenu.Item key={option} onSelect={() => setView(option)} className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-neutral-700 outline-none data-[highlighted]:bg-neutral-100">{t(`calendar.${option}` as TranslationKey)}{view === option && <Check className="h-4 w-4 text-blue-600" />}</DropdownMenu.Item>)}
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
-            <div className="relative max-md:hidden">
+            <div className="relative max-xl:hidden">
               <select value={view} onChange={(event) => setView(event.target.value as CalendarView)} aria-label={t("calendar.view")} className="h-10 appearance-none rounded-full border-0 bg-white pl-4 pr-10 text-sm font-medium text-neutral-700 hover:bg-neutral-50">
                 <option value="month">{t("calendar.month")}</option>
                 <option value="week">{t("calendar.week")}</option>
@@ -485,14 +500,14 @@ export default function CalendarPage() {
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-600" />
             </div>
-            <Button disabled={pendingAction !== null} onClick={() => openNewEvent()} className={clsx("ml-1 max-md:ml-0 h-10 rounded-full bg-blue-600 px-4 text-white hover:bg-blue-500", mobilePrimaryActionClass)}><Plus className="h-5 w-5" />{t("calendar.newEvent")}</Button>
+            <Button disabled={pendingAction !== null} onClick={() => openNewEvent()} className={clsx("ml-1 max-md:ml-0 h-10 rounded-full bg-blue-600 px-4 text-white hover:bg-blue-500", mobilePrimaryActionClass)}><Plus className="h-5 w-5" /><span className="md:max-xl:sr-only">{t("calendar.newEvent")}</span></Button>
           </div>
         </div>,
         headerTarget,
       )}
       <UpcomingSidebar events={events} onSelect={editEvent} />
 
-      <section aria-busy={loading} className="min-h-0 min-w-0 flex-1 rounded-t-3xl bg-white flex flex-col overflow-hidden">
+      <section aria-busy={loading} className="min-h-0 min-w-0 flex-1 bg-white flex flex-col overflow-hidden">
         <div ref={gridScroller} className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain">
           {view === "month" ? (
             <div className="flex min-h-full flex-col">
@@ -628,7 +643,10 @@ export default function CalendarPage() {
                       <option key={minutes} value={minutes}>{t(`calendar.reminder.m${minutes}` as TranslationKey)}</option>
                     ))}
                   </select>
-                  <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+                  <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-[18px] h-4 w-4 -translate-y-1/2 text-neutral-500" />
+                  {reminderMinutes !== null && canTurnOnNotifications() && (
+                    <Link href="/settings/inbox" className="flex min-h-11 items-center px-2 text-xs text-blue-700 hover:underline sm:min-h-0 sm:py-1">{t("calendar.reminderHint")}</Link>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3">
@@ -675,7 +693,7 @@ export default function CalendarPage() {
                 <div role="radiogroup" aria-label={t("calendar.eventColor")} className="flex flex-wrap items-center gap-1.5 px-2">
                   {FOLDER_COLOR_OPTIONS.map((option) => (
                     <button key={option.value} type="button" role="radio" aria-label={t(folderColorKeys[option.value])} title={t(folderColorKeys[option.value])} aria-checked={color === option.value} onClick={() => setColor(option.value)}
-                      className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 ${color === option.value ? "border-neutral-900 ring-2 ring-neutral-300 ring-offset-2" : "border-transparent"}`}
+                      className={`h-7 w-7 rounded-full border-2 ${color === option.value ? "border-neutral-900 ring-2 ring-neutral-300 ring-offset-2" : "border-transparent"}`}
                       style={{ backgroundColor: option.value }} />
                   ))}
                 </div>

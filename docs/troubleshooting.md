@@ -2,7 +2,7 @@
 
 ## Cloudflare error 9109: Invalid access token
 
-The Deploy to Cloudflare flow can deploy the Worker, but its deployment token is not exposed to MailOS at runtime. Create a separate Cloudflare API token and set it as `CF_TOKEN`.
+The Deploy to Cloudflare flow can deploy the Worker, but its deployment token is not exposed to MailOS at runtime. Create a separate token during setup, or set one as the Worker secret `CF_TOKEN`.
 
 Verify the token:
 
@@ -22,7 +22,7 @@ If you use a legacy Global API Key, set `CF_EMAIL` and `CF_API_KEY` instead of p
 
 ## Cloudflare error 10000 on Email Routing
 
-Update the token so it can read the zone and manage its DNS, Email Routing settings, and Email Routing rules. The recommended scoped permissions are listed in the [deployment guide](deployment.md#required-configuration).
+Update the token so it can read the zone and manage its DNS, Email Routing settings, and Email Routing rules. The recommended scoped permissions are listed in the [deployment guide](deployment.md#token-permissions).
 
 ## Cloudflare error 2008 for existing MX records
 
@@ -54,6 +54,8 @@ D1 database IDs belong to a specific Cloudflare account. This error commonly mea
 
 For a reusable one-click deployment repository, remove the committed `database_id` and keep only `database_name`. Cloudflare can then provision the database in the target account.
 
+Without a `database_id`, `npm run deploy` keeps the database and bucket the deployed Worker already uses, also when their names differ from the file. A Worker that has none gets new ones, named after the Worker (`mailos-db`, `mailos-bucket`).
+
 For remote migrations after the first deployment:
 
 1. Open the Worker's **Settings → Bindings** page in Cloudflare.
@@ -62,6 +64,20 @@ For remote migrations after the first deployment:
 4. Run `npm run db:migrate:remote`.
 
 Do not commit that account-specific ID to a reusable public repository.
+
+## The build stops: this Worker is mailflare
+
+Your installation is from before the rename: its Worker is called `mailflare` and its mail is in storage with that name. The new `wrangler.jsonc` is for `mailos`, so deploying it would connect MailOS to a new, empty database. The build stops before that. The version that is running stays up, and nothing is lost.
+
+Put your own `wrangler.jsonc` back and build again:
+
+```bash
+git log --oneline -- wrangler.jsonc
+git checkout <commit before the update> -- wrangler.jsonc
+git commit -m "Keep this installation's config" && git push
+```
+
+**Admin → Overview → Update MailOS** does this for you once `.github/workflows/deploy-update.yml` in your repository is the current version.
 
 ## Scheduled backups are not running
 
@@ -74,7 +90,7 @@ Also confirm that automatic backups are enabled under **Admin → Backups** and 
 Confirm that:
 
 - The deployed Worker is named `mailos`.
-- `services[].service` in `wrangler.jsonc` is also `mailos`.
+- `CF_EMAIL_WORKER_NAME` in `wrangler.jsonc` is the same name.
 - Email Routing is enabled for the domain in Cloudflare.
 - The mailbox has an Email Routing rule pointing to the Worker.
 - If the domain receives through Resend or Amazon SES instead, its receiving checklist is all green, the MX record points at that provider, and `APP_URL` is a public HTTPS address.

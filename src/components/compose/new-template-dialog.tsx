@@ -20,8 +20,8 @@ function plainTextFromHtml(html: string): string {
 	return (document.body.innerText || document.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-function livePreview(html: string): string {
-	const source = html.trim() || "<p style=\"color:#94a3b8\">Your email preview appears here.</p>";
+function livePreview(html: string, emptyText: string): string {
+	const source = html.trim() || `<p style="color:#94a3b8">${emptyText}</p>`;
 	const wrapped = /<html[\s>]/i.test(source) ? source : `<!doctype html><html><body style="font:15px/1.6 Arial,sans-serif;color:#1f2937;padding:24px">${source}</body></html>`;
 	return createDOMPurify(window).sanitize(wrapped, { WHOLE_DOCUMENT: true });
 }
@@ -74,8 +74,8 @@ export function NewTemplateDialog({ open, onOpenChange, mailboxId, from }: NewTe
 						<div className="space-y-1.5">
 							<div className="flex items-center justify-between gap-3">
 								<Label htmlFor={mode === "html" ? "template-html" : "template-content"}>{t("template.content")}</Label>
-								<div className="inline-flex rounded-lg border border-neutral-200 p-1" role="group" aria-label="Template editor mode">
-									<button type="button" aria-pressed={mode === "visual"} onClick={() => { if (mode === "html" && !html.trim()) setHtml("<p></p>"); setMode("visual"); }} className={`rounded-md px-3 py-1.5 text-xs font-medium ${mode === "visual" ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100"}`}>Write</button>
+								<div className="inline-flex rounded-lg border border-neutral-200 p-1" role="group" aria-label={t("template.editorMode")}>
+									<button type="button" aria-pressed={mode === "visual"} onClick={() => { if (mode === "html" && !html.trim()) setHtml("<p></p>"); setMode("visual"); }} className={`rounded-md px-3 py-1.5 text-xs font-medium ${mode === "visual" ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100"}`}>{t("template.write")}</button>
 									<button type="button" aria-pressed={mode === "html"} onClick={() => { if (!html.trim()) setHtml(textToHtml("") || "<p></p>"); setMode("html"); }} className={`rounded-md px-3 py-1.5 text-xs font-medium ${mode === "html" ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100"}`}>HTML</button>
 								</div>
 							</div>
@@ -85,9 +85,9 @@ export function NewTemplateDialog({ open, onOpenChange, mailboxId, from }: NewTe
 								</div>
 							) : (
 							<div className="grid gap-3 lg:grid-cols-2">
-									<Textarea id="template-html" aria-label="Email HTML source" value={html} onChange={(event) => setHtml(event.target.value)} spellCheck={false} rows={14} className="min-h-72 resize-y font-mono text-xs leading-5" placeholder={'<table role="presentation">…</table>'} />
+									<Textarea id="template-html" aria-label={t("template.htmlSource")} value={html} onChange={(event) => setHtml(event.target.value)} spellCheck={false} rows={14} className="min-h-72 resize-y font-mono text-xs leading-5" placeholder={'<table role="presentation">…</table>'} />
 									<div className="min-h-72 overflow-hidden rounded-xl border border-neutral-200 bg-white">
-										<iframe title="Email template preview" sandbox="" referrerPolicy="no-referrer" srcDoc={typeof window === "undefined" ? "" : livePreview(deferredHtml)} className="h-72 w-full bg-white" />
+										<iframe title={t("template.preview")} sandbox="" referrerPolicy="no-referrer" srcDoc={typeof window === "undefined" ? "" : livePreview(deferredHtml, t("template.previewEmpty"))} className="h-72 w-full bg-white" />
 									</div>
 								</div>
 							)}

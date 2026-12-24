@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getDb } from "@/db";
 import { getEnv } from "@/lib/cloudflare";
 import { authenticateApiKey, requireScope } from "@/lib/api/auth";
 import { sendEmailSchema } from "@/lib/validators";
@@ -7,6 +8,9 @@ import { decodeBase64Content } from "@/lib/email/attachments";
 import { readJsonBody } from "@/lib/http/request";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { getSendErrorStatus } from "@/app/api/send/error-utils";
+import { findSendMailboxId } from "./utils";
+
+const apiSendSchema = sendEmailSchema.extend({ mailboxId: sendEmailSchema.shape.mailboxId.optional() });
 
 export async function POST(request: Request) {
 	const env = getEnv();
@@ -22,11 +26,15 @@ export async function POST(request: Request) {
 		const status = error instanceof RequestBodyTooLargeError ? 413 : 400;
 		return NextResponse.json({ error: "Invalid send request" }, { status });
 	}
-	const parsed = sendEmailSchema.safeParse(body);
+	const parsed = apiSendSchema.safeParse(body);
 	if (!parsed.success) {
 		return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 	}
-	if (auth.mailboxIds && !auth.mailboxIds.includes(parsed.data.mailboxId)) {
+	const mailboxId = parsed.data.mailboxId ?? await findSendMailboxId(getDb(env), auth, parsed.data.from);
+	if (!mailboxId) {
+		return NextResponse.json({ error: "No single mailbox this key can send from has this \"from\" address. Check the address or add mailboxId." }, { status: 400 });
+	}
+	if (auth.mailboxIds && !auth.mailboxIds.includes(mailboxId)) {
 		return NextResponse.json({ error: "Mailbox not found" }, { status: 404 });
 	}
 
@@ -35,6 +43,7 @@ export async function POST(request: Request) {
 		const result = await sendEmail(env, {
 			userId: auth.userId,
 			...fields,
+			mailboxId,
 			publicOrigin: new URL(request.url).origin,
 			attachments: attachments?.map((attachment) => ({
 				filename: attachment.filename,

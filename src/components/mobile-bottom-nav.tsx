@@ -1,42 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
-import { FileText, Inbox, Megaphone, Pencil, Send } from "@/components/icons";
-import type { LucideIcon } from "@/components/icons";
+import { Pencil } from "@/components/icons";
 import { useCompose } from "@/components/compose/compose-context";
-import { useSelectedMailbox } from "@/components/mailbox-provider";
-import { useMessageCounts } from "@/hooks/use-message-counts";
+import { AppIcon } from "./app-icon";
+import { getAppSection } from "./app-sections";
 import { useLanguage } from "./language-provider";
 import { useSidebar } from "./sidebar-state";
+import { useApps, type AppLink } from "./use-apps";
+import { useTappedApp } from "./use-tapped-app";
 import { isMessageReadingPath } from "./messages/reading-path";
 
-type TabProps = {
-	href: string;
-	label: string;
-	icon: LucideIcon;
-	active: boolean;
-	badge?: number;
-};
-
-function Tab({ href, label, icon: Icon, active, badge }: TabProps) {
+function Tab({ href, label, icon, solid, active, current, unread, onTap }: AppLink & { current: boolean; onTap: (event: MouseEvent, href: string) => void }) {
 	return (
 		<Link
 			href={href}
-			aria-current={active ? "page" : undefined}
-			className={clsx("relative flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-medium", active ? "text-neutral-900" : "text-neutral-600")}
+			onClick={(event) => onTap(event, href)}
+			aria-current={current ? "page" : undefined}
+			className={clsx("mailos-tab flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[10.5px] font-medium leading-tight", active ? "mailos-tab-open" : "text-neutral-500")}
 		>
-			<span className={clsx("relative flex h-8 w-16 items-center justify-center rounded-full", active && "bg-blue-100 text-blue-900")}>
-				<Icon size={22} />
-				{!!badge && badge > 0 && (
-					<span className="absolute -top-0.5 right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
-						{badge > 99 ? "99+" : badge}
-					</span>
-				)}
+			<span className="relative">
+				<AppIcon icon={icon} solid={solid} active={active} size={25} />
+				{!!unread && <span className="mailos-badge absolute -end-2.5 -top-1">{unread > 99 ? "99+" : unread}</span>}
 			</span>
-			{label}
+			<span className="max-w-full truncate">{label}</span>
 		</Link>
 	);
 }
@@ -72,19 +62,18 @@ function ComposeFab({ label, onOpen }: { label: string; onOpen: () => void }) {
 			type="button"
 			onClick={onOpen}
 			aria-label={label}
-			className="fixed right-4 z-30 flex h-14 min-w-14 items-center justify-center gap-3 rounded-2xl bg-blue-100 px-4 text-[15px] font-medium text-blue-950 hover:bg-blue-200 shadow-[0_1px_3px_rgb(0_0_0/0.3),0_4px_8px_3px_rgb(0_0_0/0.15)] md:hidden"
+			className="mailos-solid fixed end-4 z-30 flex h-14 min-w-14 items-center justify-center gap-2.5 rounded-full px-4 text-[15px] font-medium shadow-[0_6px_16px_rgb(0_0_0/0.22)] md:hidden"
 			style={{ bottom: "calc(var(--bottom-nav, 0px) + 1rem)" }}
 		>
 			<Pencil size={22} />
-			{extended && <span className="pr-1">{label}</span>}
+			{extended && <span className="pe-1">{label}</span>}
 		</button>
 	);
 }
 
 /**
- * Phone navigation: Inbox, Drafts, Sent and Campaigns at the bottom where thumbs reach,
- * with the Compose button floating above it on mail lists. The full menu (folders, Calendar,
- * Drive, settings…) is the menu button in the top bar, so it isn't repeated here.
+ * Phone navigation: MailOS's apps at the bottom where thumbs reach, on every screen, in the same
+ * order as the desktop rail. Folders are tabs above the mail list; the Compose button floats over it.
  * Hidden from tablet width up.
  */
 export function MobileBottomNav() {
@@ -92,15 +81,8 @@ export function MobileBottomNav() {
 	const pathname = usePathname() ?? "";
 	const { mobileOpen } = useSidebar();
 	const { openComposer, open: composing } = useCompose();
-	// Same count as the menu's Inbox: the selected mailbox.
-	const { selectedMailbox, isLoading } = useSelectedMailbox();
-	const { counts } = useMessageCounts(selectedMailbox?.id, !isLoading);
-
-	const inCalendar = pathname.startsWith("/calendar") || pathname.startsWith("/booking");
-	const inDrive = pathname.startsWith("/drive");
-	const inMail = !inCalendar && !inDrive;
-	const isAt = (href: string) => !mobileOpen && (pathname === href || pathname.startsWith(`${href}/`));
-	const unread = counts.folders.inbox?.unread ?? 0;
+	const { tapped, onTap } = useTappedApp();
+	const apps = useApps();
 
 	const [typing, setTyping] = useState(false);
 	// An open message is full screen on phones, with Reply, Reply all and Forward at the bottom instead.
@@ -133,24 +115,16 @@ export function MobileBottomNav() {
 	// the bar comes back when either ends.
 	if (hidden) return null;
 
-	// The mail places people open most, and Campaigns; everything else is in the top bar's menu.
-	const tabs = [
-		<Tab key="inbox" href="/inbox" label={t("navigation.inbox")} icon={Inbox} active={isAt("/inbox")} badge={unread} />,
-		<Tab key="drafts" href="/drafts" label={t("navigation.drafts")} icon={FileText} active={isAt("/drafts")} />,
-		<Tab key="sent" href="/sent" label={t("navigation.sent")} icon={Send} active={isAt("/sent")} />,
-		<Tab key="campaigns" href="/campaigns" label={t("navigation.campaigns")} icon={Megaphone} active={isAt("/campaigns")} />,
-	];
-
 	return (
 		<>
-			{inMail && !mobileOpen && !isReadingOrComposing(pathname) && <ComposeFab label={t("navigation.compose")} onOpen={openComposer} />}
+			{getAppSection(pathname) === "mail" && !mobileOpen && !isReadingOrComposing(pathname) && <ComposeFab label={t("navigation.compose")} onOpen={openComposer} />}
 			<nav
 				aria-label={t("bottomNav.label")}
-				className="shrink-0 border-t border-neutral-200 bg-white md:hidden"
+				className="mailos-tab-bar shrink-0 border-t border-neutral-200 bg-white md:hidden"
 				style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
 			>
-				<div className="grid h-16 items-center" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-					{tabs}
+				<div className="grid h-14 items-center" style={{ gridTemplateColumns: `repeat(${apps.length}, minmax(0, 1fr))` }}>
+					{apps.map((app) => <Tab key={app.id} {...app} active={tapped ? app.href === tapped : app.active} current={app.active} onTap={onTap} />)}
 				</div>
 			</nav>
 		</>

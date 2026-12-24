@@ -3,7 +3,7 @@ MailOS apps for every device. Each app opens your own MailOS server: enter your 
 | Device | File |
 |---|---|
 | **Windows 10 and 11** | `MailOS-Windows-Setup.exe` (also ARM PCs) · no install: `MailOS-Windows-Portable.exe` |
-| **Mac** (macOS 12+, Apple silicon and Intel) | `MailOS-macOS.dmg` (or `.zip`) |
+| **Mac** (macOS 13+, Apple silicon and Intel) | `MailOS-macOS.dmg` (or `.zip`) |
 | **Linux** | AppImage (any distribution), `.deb` (Ubuntu, Debian), `.rpm` (Fedora), x64 and arm64 |
 | **Android 8+** | `MailOS-Android.apk` (version 1.0.15) |
 | **iPhone and iPad** | Open your MailOS address in Safari → Share → **Add to Home Screen** (push notifications on iOS 16.4+). Developers: `MailOS-iPhone-unsigned.ipa` for sideloading. |

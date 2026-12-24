@@ -1,7 +1,7 @@
 import { isMessageReadingPath } from "./messages/reading-path";
 
-/** The phone's bottom tabs. Switching between them is instant, like iPhone's tab bar. */
-const TAB_ROOTS = new Set(["/inbox", "/drafts", "/sent", "/campaigns"]);
+/** The phone's bottom tabs and the folder tabs above the mail list. Switching between them is instant, like iPhone's tab bar. */
+const TAB_ROOTS = new Set(["/inbox", "/starred", "/sent", "/drafts", "/snoozed", "/calendar", "/contacts", "/campaigns", "/drive"]);
 
 export type ScreenMotion = "push" | "pop" | null;
 

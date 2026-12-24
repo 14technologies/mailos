@@ -14,10 +14,14 @@ export function resolveAgentBaseUrl(preset: AgentProviderPreset, customUrl: stri
 	return url.toString().replace(/\/$/, "");
 }
 
+/** Whether the plan in effect includes the AI assistant. */
+export async function isAgentLicensed(env: CloudflareEnv): Promise<boolean> {
+	return (await getLicenseEntitlements(env)).plan !== "community";
+}
+
 /** The AI assistant is a Pro and Team feature; on those plans the admin can still turn it off. */
 export async function getAgentEnabled(env: CloudflareEnv): Promise<boolean> {
-	const { plan } = await getLicenseEntitlements(env);
-	if (plan !== "pro" && plan !== "team") return false;
+	if (!(await isAgentLicensed(env))) return false;
 	const [saved] = await getDb(env).select({ enabled: appSettings.agentEnabled }).from(appSettings).where(eq(appSettings.id, AGENT_SETTINGS_ID)).limit(1);
 	return saved?.enabled ?? true;
 }

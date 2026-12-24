@@ -7,6 +7,7 @@ import { newId } from "@/lib/ids";
 import { normalizeTimeZone, zonedDateFields } from "@/lib/time/utils";
 import { normalizeCalendarColor } from "./colors";
 import { DEFAULT_REPEAT_DAYS, normalizeCalendarRepeatDays, parseCalendarOccurrenceId } from "./recurrence";
+import { hasOccurrenceAt } from "./ics";
 import { expandToolEvents } from "./tool-occurrences";
 import { CONFIRMED_CALENDAR_TOOLS, createCalendarConfirmation } from "./confirmation";
 import type { CalendarToolContext, CalendarToolName } from "./tool-types";
@@ -130,7 +131,7 @@ export async function runCalendarTool(context: CalendarToolContext, name: Calend
 			const startsAt = item.startsAt ? new Date(item.startsAt) : row.startsAt;
 			const endsAt = item.endsAt ? new Date(item.endsAt) : row.endsAt;
 			const timeZone = item.timeZone ? normalizeTimeZone(item.timeZone) : normalizeTimeZone(row.timeZone);
-			await db.update(calendarEvents).set({ title: item.title ?? row.title, description: item.description ?? row.description, location: item.location ?? row.location, startsAt, endsAt, timeZone, color: item.color ? normalizeCalendarColor(item.color) : row.color, repeat: item.repeat ?? row.repeat, repeatDays: item.repeatDays ? JSON.stringify(normalizeCalendarRepeatDays(item.repeatDays)) : row.repeatDays, repeatAnchorDay: (item.repeat ?? row.repeat) === "monthly" ? zonedDateFields(startsAt, timeZone).getUTCDate() : null, attendees: item.attendees ? JSON.stringify(item.attendees) : row.attendees, updatedAt: new Date() }).where(and(eq(calendarEvents.id, row.id), eq(calendarEvents.userId, context.user.id)));
+			await db.update(calendarEvents).set({ title: item.title ?? row.title, description: item.description ?? row.description, location: item.location ?? row.location, startsAt, endsAt, timeZone, color: item.color ? normalizeCalendarColor(item.color) : row.color, repeat: item.repeat ?? row.repeat, repeatDays: item.repeatDays ? JSON.stringify(normalizeCalendarRepeatDays(item.repeatDays)) : row.repeatDays, repeatAnchorDay: (item.repeat ?? row.repeat) === "monthly" ? zonedDateFields(startsAt, timeZone).getUTCDate() : null, attendees: item.attendees ? JSON.stringify(item.attendees) : row.attendees, lastRemindedStart: hasOccurrenceAt(row, startsAt) ? row.lastRemindedStart : null, updatedAt: new Date() }).where(and(eq(calendarEvents.id, row.id), eq(calendarEvents.userId, context.user.id)));
 		}
 		return { eventIds: ids, status: "updated" };
 	}

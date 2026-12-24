@@ -7,11 +7,11 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
+  ChevronDown,
   Archive,
   CalendarClock,
   Clock,
   FileText,
-  Megaphone,
   Folder,
   FolderPlus,
   Inbox,
@@ -22,7 +22,6 @@ import {
   ShieldAlert,
   Star,
   Trash2,
-  Users,
 } from "@/components/icons";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { Button } from "@/components/ui/button";
@@ -60,7 +59,6 @@ import { readStorage, writeStorage } from "./reorderable-list-utils";
 import { SidebarFooter } from "./sidebar-footer";
 import { SidebarHeader } from "./sidebar-header";
 import { SidebarScaffold } from "./sidebar-scaffold";
-import { AppSwitcherLinks } from "./app-switcher-links";
 import { useSidebar } from "./sidebar-state";
 
 const links = [
@@ -73,8 +71,6 @@ const links = [
   { href: "/sent", labelKey: "navigation.sent", icon: Send, preloadMessages: true },
   { href: "/scheduled", labelKey: "navigation.scheduled", icon: CalendarClock, preloadMessages: true },
   { href: "/drafts", labelKey: "navigation.drafts", icon: FileText, preloadMessages: true },
-  { href: "/contacts", labelKey: "navigation.contacts", icon: Users },
-  { href: "/campaigns", labelKey: "navigation.campaigns", icon: Megaphone },
   {
     href: "/archived",
     labelKey: "navigation.archived",
@@ -99,8 +95,9 @@ function NavToggle({ expanded, onClick, collapsedLabel, expandedLabel }: { expan
       type="button"
       onClick={onClick}
       aria-expanded={expanded}
-      className="flex h-9 w-full items-center rounded-r-full pl-[52px] text-left text-sm text-neutral-700 transition-colors hover:bg-stone-200/60 max-md:min-h-11 max-md:pl-14 max-md:text-base"
+      className="mailos-nav-item flex h-9 w-full items-center gap-3 rounded-[10px] ps-3 text-start text-sm text-neutral-700 max-md:min-h-11 max-md:text-base"
     >
+      <ChevronDown aria-hidden className={cn("h-4 w-4 shrink-0 transition-transform", expanded && "rotate-180")} />
       {expanded ? (expandedLabel ?? t("navigation.less")) : (collapsedLabel ?? t("navigation.more"))}
     </button>
   );
@@ -265,8 +262,6 @@ export function DashboardNav({ className }: { className?: string }) {
           },
         ]}
       />
-      <hr className="mx-6 my-2 border-neutral-200/70" />
-      <AppSwitcherLinks current="mail" />
       {minimal && <hr className="mx-6 my-2 border-neutral-200/70" />}
       {!minimal && (
         <NavSectionHeader label={t("navigation.folders")} open={foldersSectionOpen} onToggle={toggleFoldersSection}>
@@ -275,7 +270,7 @@ export function DashboardNav({ className }: { className?: string }) {
               <DialogTrigger asChild>
                 <button
                   type="button"
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-neutral-500 hover:bg-blue-50 hover:text-blue-700"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-800"
                   aria-label={t("navigation.createFolder")}
                 >
                   <Plus className="h-4 w-4" />
@@ -315,7 +310,7 @@ export function DashboardNav({ className }: { className?: string }) {
                           aria-label={t(folderColorKeys[option.value])}
                           title={t(folderColorKeys[option.value])}
                           onClick={() => setNewFolderColor(option.value)}
-                          className={`h-8 w-8 rounded-full border-2 transition-transform hover:scale-110 ${
+                          className={`h-8 w-8 rounded-full border-2 ${
                             newFolderColor === option.value
                               ? "border-neutral-900 ring-2 ring-neutral-300 ring-offset-2"
                               : "border-transparent"
@@ -342,13 +337,13 @@ export function DashboardNav({ className }: { className?: string }) {
         <button
           type="button"
           onClick={() => setFolderDialogOpen(true)}
-          className="flex h-9 w-full items-center gap-3 rounded-r-full pl-6 text-sm text-neutral-500 transition-colors hover:bg-neutral-200/60 hover:text-neutral-800 max-md:min-h-11"
+          className="mailos-nav-item flex h-9 w-full items-center gap-3 rounded-[10px] ps-3 text-sm text-neutral-500 hover:text-neutral-800 max-md:min-h-11"
         >
           <FolderPlus className="h-[18px] w-[18px]" />
           {t("navigation.createFolder")}
         </button>
       ) : (
-        <p className="py-1.5 pl-6 text-xs text-neutral-500">{t("navigation.noFolders")}</p>
+        <p className="py-1.5 ps-3 text-xs text-neutral-500">{t("navigation.noFolders")}</p>
       ))}
       {(minimal || foldersSectionOpen) && <ReorderableList
         storageKey="mailos:nav:layout:folders"

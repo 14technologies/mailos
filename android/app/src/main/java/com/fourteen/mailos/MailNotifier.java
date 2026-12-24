@@ -61,6 +61,23 @@ final class MailNotifier {
         showSummary(context, manager, origin);
     }
 
+    /** A calendar reminder: its own notification, outside the new-mail group and without mail actions. */
+    static void showReminder(Context context, String origin, String reminderId, String title, String text, String url) {
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null || !manager.areNotificationsEnabled() || reminderId == null) return;
+        // Only pages of the server this app is connected to may open from a notification.
+        String target = url != null && (origin == null || url.startsWith(origin + "/")) ? url : origin == null ? null : origin + "/calendar";
+        if (target == null) return;
+        manager.notify(notificationId(reminderId), base(context)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setContentIntent(openIntent(context, target, notificationId(reminderId)))
+                .setPublicVersion(base(context).setContentTitle("MailOS").setContentText("Calendar reminder").build())
+                .build());
+    }
+
     /**
      * Builds the notification for one email. {@code status} replaces the preview (for example
      * "Sending reply…"); {@code sentReply} shows what was sent under the email, like Gmail.

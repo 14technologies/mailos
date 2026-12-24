@@ -1,6 +1,6 @@
-# Preferred: scoped API token.
+# Optional. MailOS asks for its Cloudflare token when you open it for the first time; set it here only to manage it yourself.
 # This is an app runtime token, not the Cloudflare deploy/build token.
-CF_TOKEN=your_api_token_with_zone_email_permissions
+# CF_TOKEN=
 # Optional: lets the admin dashboard trigger the GitHub update workflow.
 # GITHUB_UPDATE_TOKEN=github_pat_with_actions_write
 # GITHUB_UPDATE_REPO=owner/repo

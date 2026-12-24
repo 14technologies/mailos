@@ -21,6 +21,16 @@ export const STANDARD_KEY_SCOPES: { value: ApiKeyScope; labelKey: TranslationKey
 	{ value: "calendar:write", labelKey: "apiKeys.calendarWrite.label", descriptionKey: "apiKeys.calendarWrite.description" },
 ];
 
+/** Permissions of an MCP key that let the AI send email without asking. */
+export const FULL_CONTROL_KEY_SCOPES: McpKeyScope[] = ["mcp:send", "mcp:campaigns"];
+
+const SCOPE_LABELS = new Map<string, TranslationKey>([...MCP_KEY_SCOPES, ...STANDARD_KEY_SCOPES, { value: "jmap", labelKey: "apiKeys.allowJmap" as TranslationKey }].map((scope) => [scope.value, scope.labelKey]));
+
+/** The name the create dialog uses for a permission; undefined for one it does not offer. */
+export function permissionLabelKey(scope: string): TranslationKey | undefined {
+	return SCOPE_LABELS.get(scope);
+}
+
 async function responseData(response: Response): Promise<{ error?: unknown; key?: string; apiKeys?: ManagedApiKey[] }> {
 	return response.json().catch(() => ({})) as Promise<{ error?: unknown; key?: string; apiKeys?: ManagedApiKey[] }>;
 }

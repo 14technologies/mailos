@@ -50,6 +50,9 @@ export function RegisterClient() {
   const [loading, setLoading] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [usePasskey, setUsePasskey] = useState(false);
+  // A passkey works only on the address it was made on, and an installation moves from workers.dev to its own domain.
+  const [passkeyOffered, setPasskeyOffered] = useState(false);
+  useEffect(() => setPasskeyOffered(!window.location.hostname.endsWith(".workers.dev")), []);
 
   useEffect(() => {
     void runPreparation();
@@ -452,6 +455,7 @@ export function RegisterClient() {
               </span>
             </div>
           </div>
+          {passkeyOffered && (
           <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-neutral-50 px-4 py-3">
             <Checkbox
               name="usePasskey"
@@ -464,6 +468,7 @@ export function RegisterClient() {
               <span className="mt-1 block text-xs leading-5 text-neutral-500">{t("auth.usePasskeyInsteadHint")}</span>
             </span>
           </label>
+          )}
           {!usePasskey && (
             <div className="space-y-2">
               <Label htmlFor="password">{t("auth.password")}</Label>

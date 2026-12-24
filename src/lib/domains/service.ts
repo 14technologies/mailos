@@ -20,6 +20,7 @@ import type { DomainProvisioningChanges } from "@/lib/domains/types";
 import { findSendingSubdomain } from "@/lib/domains/sending-status";
 import { preflightDomain } from "@/lib/domains/preflight";
 import { hasCloudflareCredentials } from "@/lib/runtime";
+import { PlanLimitError } from "@/lib/licenses/errors";
 import { getDomainLimitError } from "@/lib/licenses/seats";
 import { ensureWebmailDomain, type WebmailDomainResult } from "@/lib/domains/webmail-domain";
 
@@ -58,7 +59,7 @@ export async function addDomainForUser(
 	}
 	if (!claimedHostname) {
 		const domainLimitError = await getDomainLimitError(env);
-		if (domainLimitError) throw new Error(domainLimitError);
+		if (domainLimitError) throw new PlanLimitError(domainLimitError);
 	}
 	if (!options?.skipDns && hasCloudflareCredentials(env)) {
 		const { zone } = await preflightDomain(env, normalizedHostname);

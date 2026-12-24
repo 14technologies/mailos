@@ -8,7 +8,7 @@ import type { B2Config, B2HttpMetadata } from "@/lib/storage/b2-types";
  * served by Backblaze B2 over its S3-compatible API. Signing reuses the SigV4 client, so it runs on Workers and Node.
  */
 type PutValue = ArrayBuffer | ArrayBufferView | string | ReadableStream | Blob | null;
-type PutOptions = { httpMetadata?: B2HttpMetadata | Headers; customMetadata?: Record<string, string> };
+type PutOptions = { httpMetadata?: B2HttpMetadata | Headers; customMetadata?: Record<string, string>; onlyIf?: Headers };
 
 const META_PREFIX = "x-amz-meta-";
 
@@ -120,9 +120,22 @@ export class B2Bucket {
 		catch (error) { if (error instanceof AwsError && error.status === 404) return null; throw error; }
 	}
 
-	async put(key: string, value: PutValue, options?: PutOptions): Promise<B2Object> {
+	/** With `onlyIf` set to `If-None-Match: *` the object is only created, never replaced: null when it already exists, like R2. */
+	async put(key: string, value: PutValue, options?: PutOptions): Promise<B2Object | null> {
 		const body = await toBuffer(value);
-		const response = await this.request(key, { method: "PUT", body, headers: this.metadataHeaders(options) });
+		const headers = this.metadataHeaders(options);
+		const createOnly = options?.onlyIf?.get("If-None-Match") === "*";
+		let response: Response;
+		try {
+			response = await this.request(key, { method: "PUT", body, headers: createOnly ? { ...headers, "If-None-Match": "*" } : headers });
+		} catch (error) {
+			if (!createOnly || !(error instanceof AwsError)) throw error;
+			if (error.status === 412 || error.status === 409) return null;
+			// Not every S3-compatible service knows conditional writes: check first, then write.
+			if (error.status !== 501 && error.status !== 400) throw error;
+			if (await this.head(key)) return null;
+			response = await this.request(key, { method: "PUT", body, headers });
+		}
 		return new B2Object(key, new Response(null, { headers: response.headers }), body.byteLength);
 	}
 

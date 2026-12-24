@@ -24,7 +24,7 @@ import { McpAgentInstructions } from "@/components/settings/mcp-agent-instructio
 import { authFetch } from "@/lib/auth/client";
 import type { AdminApiKeyScope } from "@/lib/api/scopes-types";
 import type { ApiKey } from "./types";
-import { ADMIN_KEY_PERMISSIONS, parseApiKeyScopes } from "./utils";
+import { ADMIN_KEY_PERMISSIONS, parseApiKeyScopes, worksWithMcp } from "./utils";
 
 export default function ApiKeysPage() {
 	const { t } = useLanguage();
@@ -36,6 +36,8 @@ export default function ApiKeysPage() {
 	const [newKey, setNewKey] = useState<string | null>(null);
 	const [copied, setCopied] = useState(false);
 	const [createOpen, setCreateOpen] = useState(false);
+
+	const chosenScopes = mcpAllowed ? scopes.filter(worksWithMcp) : scopes;
 
 	const { data, isLoading } = useQuery({
 		queryKey: ["admin-api-keys"],
@@ -51,7 +53,7 @@ export default function ApiKeysPage() {
 			const res = await authFetch("/api/admin/api-keys", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ name: name.trim(), scopes, mcpAllowed }),
+				body: JSON.stringify({ name: name.trim(), scopes: chosenScopes, mcpAllowed }),
 			});
 			const json = (await res.json()) as { key?: string; error?: string };
 			if (!res.ok || !json.key) throw new Error(typeof json.error === "string" ? json.error : t("apiKeys.createFailed"));
@@ -98,10 +100,12 @@ export default function ApiKeysPage() {
 						<fieldset className="space-y-2">
 							<legend className="text-sm font-medium">{t("apiKeys.permissions")}</legend>
 							<div className="space-y-2">
-								{ADMIN_KEY_PERMISSIONS.map((scope) => (
-									<label key={scope.value} className="flex items-start gap-3 text-sm">
+								{ADMIN_KEY_PERMISSIONS.map((scope) => {
+									const unavailable = mcpAllowed && !worksWithMcp(scope.value);
+									return <label key={scope.value} className={`flex items-start gap-3 text-sm ${unavailable ? "opacity-50" : ""}`}>
 										<Checkbox
-											checked={scopes.includes(scope.value)}
+											checked={chosenScopes.includes(scope.value)}
+											disabled={unavailable}
 											className="mt-1"
 											onChange={(event) =>
 												setScopes((current) =>
@@ -111,22 +115,23 @@ export default function ApiKeysPage() {
 												)
 											}
 										/>
-										<span><strong>{t(scope.labelKey)}</strong><span className="block text-neutral-500">{t(scope.descriptionKey)}</span></span>
-									</label>
-								))}
+										<span><strong>{t(scope.labelKey)}</strong><span className="block text-neutral-500">{t(unavailable ? "adminKeys.contactsNeedStandard" : scope.descriptionKey)}</span></span>
+									</label>;
+								})}
 							</div>
 						</fieldset>
 						{create.isError && (
 							<p role="alert" className="text-sm text-red-600">{(create.error as Error).message}</p>
 						)}
 						<Button
+							className="max-md:h-11"
 							onClick={() => create.mutate()}
-							disabled={!name.trim() || scopes.length === 0 || create.isPending}
+							disabled={!name.trim() || chosenScopes.length === 0 || create.isPending}
 						>
 							{create.isPending ? t("accounts.creating") : t("adminKeys.createKey")}
 						</Button>
 						</div>}
-						{newKey && <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4"><code className="block break-all rounded bg-white p-2 text-xs">{newKey}</code>{createdMcpAllowed && <McpAgentInstructions mode="admin" apiKey={newKey} />}<div className="flex gap-2"><Button type="button" size="sm" variant="outline" onClick={() => void navigator.clipboard.writeText(newKey).then(() => setCopied(true))}><Copy className="h-4 w-4" />{copied ? t("common.copied") : t("apiKeys.copyKey")}</Button><Button type="button" size="sm" variant="ghost" onClick={() => { setCreateOpen(false); setNewKey(null); setCopied(false); }}>{t("common.done")}</Button></div></div>}
+						{newKey && <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4"><code className="block break-all rounded bg-white p-2 text-xs">{newKey}</code>{createdMcpAllowed && <McpAgentInstructions mode="admin" apiKey={newKey} />}<div className="flex gap-2"><Button type="button" size="sm" variant="outline" className="max-md:h-11" onClick={() => void navigator.clipboard.writeText(newKey).then(() => setCopied(true))}><Copy className="h-4 w-4" />{copied ? t("common.copied") : t("apiKeys.copyKey")}</Button><Button type="button" size="sm" variant="ghost" className="max-md:h-11" onClick={() => { setCreateOpen(false); setNewKey(null); setCopied(false); }}>{t("common.done")}</Button></div></div>}
 					</DialogContent>
 				</Dialog>
 			</div>
@@ -153,14 +158,13 @@ export default function ApiKeysPage() {
 								<span className="flex min-w-0 flex-wrap items-center gap-2"><strong className="truncate text-sm font-semibold text-neutral-900">{key.name}</strong>{key.kind === "mcp" && <Badge variant="outline">MCP</Badge>}</span>
 								<span className="block truncate no-font-mono text-sm text-neutral-500">{key.prefix}...</span>
 								<span className="flex flex-wrap gap-1">
-									{parseApiKeyScopes(key.scopes).map((scope) => (
-										<Badge key={scope} variant="outline">
-											{scope}
-										</Badge>
-									))}
+									{parseApiKeyScopes(key.scopes).map((scope) => {
+										const permission = ADMIN_KEY_PERMISSIONS.find((item) => item.value === scope);
+										return <Badge key={scope} variant="outline" className="text-xs font-medium normal-case">{permission ? t(permission.labelKey) : scope}</Badge>;
+									})}
 								</span>
 							</span>
-						<Button type="button" size="sm" variant="outline" disabled={revoke.isPending} onClick={() => { if (window.confirm(t("apiKeys.revokeConfirm", { name: key.name }))) revoke.mutate(key.id); }}><Trash2 className="h-4 w-4" />{t("common.revoke")}</Button>
+						<Button type="button" size="sm" variant="outline" className="max-md:h-11" disabled={revoke.isPending} onClick={() => { if (window.confirm(t("apiKeys.revokeConfirm", { name: key.name }))) revoke.mutate(key.id); }}><Trash2 className="h-4 w-4" />{t("common.revoke")}</Button>
 						</ListRow>
 					))}
 				</List>

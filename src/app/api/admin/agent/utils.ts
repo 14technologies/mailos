@@ -5,7 +5,7 @@ import { agentJobs, agentSendApprovals, appSettings } from "@/db/schema";
 import { getEnv } from "@/lib/cloudflare";
 import { requireSessionUser } from "@/lib/api/auth";
 import { isPrimaryAdmin } from "@/lib/auth/admin";
-import { getAgentEnabled, getAgentProviderConfig, getAgentProviderPublicConfig, resolveAgentBaseUrl } from "@/lib/agent/provider";
+import { getAgentEnabled, getAgentProviderConfig, getAgentProviderPublicConfig, isAgentLicensed, resolveAgentBaseUrl } from "@/lib/agent/provider";
 import { AGENT_SETTINGS_ID } from "@/lib/agent/provider-constants";
 import { parseAgentModelIds } from "@/lib/agent/model-ids";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
@@ -31,13 +31,14 @@ async function authorize(request: Request) {
 export async function GET(request: Request) {
 	const access = await authorize(request);
 	if (access.error) return access.error;
-	return Response.json({ config: await getAgentProviderPublicConfig(access.env), assistantEnabled: await getAgentEnabled(access.env), cloudflareAvailable: !!access.env.AI }, { headers: { "Cache-Control": "no-store" } });
+	return Response.json({ licensed: await isAgentLicensed(access.env), config: await getAgentProviderPublicConfig(access.env), assistantEnabled: await getAgentEnabled(access.env), cloudflareAvailable: !!access.env.AI }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PUT(request: Request) {
 	const access = await authorize(request);
 	if (access.error) return access.error;
 	if (!hasValidSessionMutationOrigin(request)) return Response.json({ error: "Invalid origin" }, { status: 403 });
+	if (!(await isAgentLicensed(access.env))) return Response.json({ error: "A Pro or Team license is required for the AI assistant", code: "PLAN_LIMIT" }, { status: 403 });
 	const body = await request.json().catch(() => null);
 	const enabled = enabledSchema.safeParse(body);
 	if (enabled.success && Object.keys(body as object).length === 1) {

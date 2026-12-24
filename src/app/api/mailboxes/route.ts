@@ -44,7 +44,7 @@ export async function POST(request: Request) {
 	if (mailboxType === "shared") {
 		const entitlements = await getLicenseEntitlements(env);
 		if (user.role !== "admin" || !entitlements.canShareMailboxes) {
-			return NextResponse.json({ error: "A Team license is required to create shared inboxes" }, { status: 403 });
+			return NextResponse.json({ error: "A Team license is required to create shared inboxes", code: "PLAN_LIMIT" }, { status: 403 });
 		}
 	}
 	const ownerUserId = mailboxType === "shared" ? user.id : parsed.data.ownerUserId ?? user.id;
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
 	}
 	const mailboxLimitError = await getMailboxLimitError(env);
 	if (mailboxLimitError) {
-		return NextResponse.json({ error: mailboxLimitError, code: "MAILBOX_LIMIT" }, { status: 403 });
+		return NextResponse.json({ error: mailboxLimitError, code: "PLAN_LIMIT" }, { status: 403 });
 	}
 	const [existingAlias] = await db
 		.select({ id: mailboxAliases.id })

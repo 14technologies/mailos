@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getEnv } from "@/lib/cloudflare";
 import { deactivateLicense } from "@/lib/licenses/service";
-import { getLicenseErrorResponse, requireLicenseAdmin } from "../utils";
+import { getLicenseErrorResponse, parseOptionalLicenseKey, requireLicenseAdmin } from "../utils";
 
 export async function POST(request: Request) {
 	const env = getEnv();
@@ -9,11 +9,9 @@ export async function POST(request: Request) {
 	if (forbidden) return forbidden;
 
 	try {
-		// Polar needs the key to release this installation's activation; without it the
-		// license is only removed here and can be freed in the Polar customer portal.
-		const body = (await request.json().catch(() => ({}))) as { licenseKey?: unknown };
-		const licenseKey = typeof body.licenseKey === "string" ? body.licenseKey.trim() : "";
-		const license = await deactivateLicense(env, licenseKey);
+		// The store needs the key to free it for another address; with no key here and none saved,
+		// the license is only removed from this server and can be freed under My Account on 14technologies.com.
+		const license = await deactivateLicense(env, await parseOptionalLicenseKey(request));
 		return NextResponse.json({ license });
 	} catch (error) {
 		return getLicenseErrorResponse(error);

@@ -1,5 +1,7 @@
 export type DomainRuleAction = "store" | "forward" | "reject";
-export type DomainRuleField = "recipient" | "sender" | "title" | "content";
+export type DomainRuleField = "recipient" | "sender" | "title";
+/** Rules saved before body matching was removed still carry "content"; they never match. */
+export type StoredDomainRuleField = DomainRuleField | "content";
 export type DomainRuleOperator = "contains" | "exact" | "starts_with" | "ends_with" | "regex";
 
 export type DomainRule = {
@@ -7,7 +9,7 @@ export type DomainRule = {
 	domainId: string;
 	name: string | null;
 	enabled: boolean;
-	matchField: DomainRuleField;
+	matchField: StoredDomainRuleField;
 	matchOperator: DomainRuleOperator;
 	matchValue: string;
 	action: DomainRuleAction;
@@ -31,7 +33,7 @@ export type DomainRuleInput = {
 	domainId: string;
 	name?: string;
 	enabled: boolean;
-	matchField: DomainRuleField;
+	matchField: StoredDomainRuleField;
 	matchOperator: DomainRuleOperator;
 	matchValue: string;
 	action: DomainRuleAction;

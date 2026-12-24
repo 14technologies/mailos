@@ -3,9 +3,10 @@ import { eq } from "drizzle-orm";
 import { getEnv } from "@/lib/cloudflare";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
-import { authenticateAdminApiKey, canManageAdminAccounts } from "@/lib/api/admin-auth";
-import { isPrimaryAdmin } from "@/lib/auth/admin";
+import { authenticateAdminApiKey } from "@/lib/api/admin-auth";
+import { canManageUsers, isPrimaryAdmin } from "@/lib/auth/admin";
 import { updateManagedAccountSchema } from "@/lib/validators";
+import { getAccountSeatError } from "@/lib/licenses/seats";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { AccountSecurityChangedError, PasskeyOnlyPasswordError, selectAccountById, updateAccountCredentials } from "@/app/api/accounts/[id]/utils";
 import { deleteUserSessions } from "@/lib/auth/session";
@@ -16,7 +17,6 @@ export async function GET(request: Request, { params }: AdminAccountRouteParams)
 	const env = getEnv();
 	const auth = await authenticateAdminApiKey(env, request, "accounts");
 	if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-	if (!(await canManageAdminAccounts(env))) return NextResponse.json({ error: "A Pro or Team license is required to manage accounts" }, { status: 403 });
 	const { id } = await params;
 	const account = await selectAccountById(getDb(env), id);
 	if (!account || (account.id !== auth.userId && account.createdByUserId !== auth.userId)) return NextResponse.json({ error: "Account not found" }, { status: 404 });
@@ -32,7 +32,8 @@ export async function PATCH(request: Request, { params }: AdminAccountRouteParam
 	const env = getEnv();
 	const auth = await authenticateAdminApiKey(env, request, "accounts");
 	if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-	if (!(await canManageAdminAccounts(env))) return NextResponse.json({ error: "A Pro or Team license is required to manage accounts" }, { status: 403 });
+	// The key outlives its owner's rights, for example after the primary admin role was handed over.
+	if (!canManageUsers(auth.user)) return NextResponse.json({ error: "You do not have permission to manage users" }, { status: 403 });
 	const { id } = await params;
 	const db = getDb(env);
 	const account = await selectAccountById(db, id);
@@ -42,8 +43,28 @@ export async function PATCH(request: Request, { params }: AdminAccountRouteParam
 	if (!isPrimaryAdmin(auth.user) && (account.isPrimaryAdmin || account.role === "admin" || parsed.data.role !== account.role)) {
 		return NextResponse.json({ error: "Only the primary admin can manage admin accounts" }, { status: 403 });
 	}
+	// Resetting an administrator's password takes over the whole installation, so a key is never enough.
+	if (parsed.data.password && (account.isPrimaryAdmin || account.role === "admin")) {
+		return NextResponse.json({ error: "The API cannot change an administrator's password. Change it in MailOS." }, { status: 403 });
+	}
+	// Demoting an administrator first would get around the rule above with a second request.
+	if (account.role === "admin" && !account.isPrimaryAdmin && parsed.data.role !== "admin") {
+		return NextResponse.json({ error: "The API cannot take away an administrator's role. Change it in MailOS." }, { status: 403 });
+	}
+	if (account.role !== "admin" && parsed.data.role === "admin") {
+		return NextResponse.json({ error: "The API cannot make someone an administrator. Do it in MailOS." }, { status: 403 });
+	}
+	// Forwarding hands over a copy of every email, which an accounts key may not read.
+	if ((account.isPrimaryAdmin || account.role === "admin") && parsed.data.forwardingEmail && parsed.data.forwardingEmail !== account.forwardingEmail) {
+		return NextResponse.json({ error: "The API cannot forward an administrator's email. Set it up in MailOS." }, { status: 403 });
+	}
 	const canForwardEmail = (await getLicenseEntitlements(env)).canForwardEmail;
 	if (!canForwardEmail && parsed.data.forwardingEmail && parsed.data.forwardingEmail !== account.forwardingEmail) return NextResponse.json({ error: "A Pro or Team license is required for email forwarding" }, { status: 403 });
+	if (account.deletedAt) return NextResponse.json({ error: "This account is deleted. Restore it first" }, { status: 409 });
+	if (account.disabled && !parsed.data.disabled) {
+		const seatError = await getAccountSeatError(env);
+		if (seatError) return NextResponse.json({ error: seatError, code: "PLAN_LIMIT" }, { status: 403 });
+	}
 	try {
 		await updateAccountCredentials(db, id, { name: parsed.data.name, password: parsed.data.password ?? null });
 	} catch (error) {

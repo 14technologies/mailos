@@ -109,28 +109,35 @@ export function accountListItemFromUser(user: {
 
 /** Admin session on an installation licensed for Team-only mailbox sharing. */
 export async function requireTeamSharingAdmin(request: Request) {
-	const access = await requireTeamAdmin(request);
+	const access = await requireAccountsAdmin(request);
 	if (access.error) return access;
 	if (!(await getLicenseEntitlements(access.env)).canShareMailboxes) {
-		return { ...access, error: NextResponse.json({ error: "A Team license is required to share inboxes" }, { status: 403 }) };
+		return { ...access, error: NextResponse.json({ error: "A Team license is required to share inboxes", code: "PLAN_LIMIT" }, { status: 403 }) };
 	}
 	return access;
 }
 
-export async function requireTeamAdmin(request: Request) {
+/**
+ * Admin session. No license is asked for: when a plan ends the logins keep working, so an admin must always be
+ * able to list, disable, delete, sign out and reset them.
+ */
+export async function requireAccountsAdmin(request: Request) {
 	const env = getEnv();
 	try {
 		const user = await requireUser(env, request);
 		assertAdmin(user);
-		if (!(await getLicenseEntitlements(env)).canManageAccounts) {
-			return {
-				env,
-				user,
-				error: NextResponse.json({ error: "A Pro or Team license is required to manage accounts" }, { status: 403 }),
-			};
-		}
 		return { env, user, error: null };
 	} catch {
 		return { env, user: null, error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
 	}
+}
+
+/** Admin session on an installation whose plan allows adding logins (Pro or Team). */
+export async function requireTeamAdmin(request: Request) {
+	const access = await requireAccountsAdmin(request);
+	if (access.error) return access;
+	if (!(await getLicenseEntitlements(access.env)).canManageAccounts) {
+		return { ...access, error: NextResponse.json({ error: "A Pro or Team license is required to add accounts", code: "PLAN_LIMIT" }, { status: 403 }) };
+	}
+	return access;
 }

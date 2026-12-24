@@ -1,24 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { Menu } from "@/components/icons";
+import { PanelLeft, X } from "@/components/icons";
 import { useBranding } from "./branding-provider";
 import { useSidebar } from "./sidebar-state";
 import type { SidebarHeaderProps } from "./sidebar-state-types";
 import { Tooltip } from "./ui/tooltip";
 import { useLanguage } from "./language-provider";
 
+/** The name over a section's side column, with the button that narrows it (or, on phones, closes the menu). */
 export function SidebarHeader({ href, label }: SidebarHeaderProps) {
 	const { t } = useLanguage();
 	const branding = useBranding();
-	const { minimal, toggle } = useSidebar();
-	const toggleButton = <button type="button" onClick={toggle} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200" aria-label={minimal ? t("navigation.expandMenu") : t("navigation.collapseMenu")}>
-		<Menu size={24} />
+	const { minimal, mobile, toggle } = useSidebar();
+	const toggleLabel = mobile ? t("navigation.close") : minimal ? t("navigation.expandMenu") : t("navigation.collapseMenu");
+	const toggleButton = <button type="button" onClick={toggle} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200 max-md:h-11 max-md:w-11" aria-label={toggleLabel}>
+		{mobile ? <X size={22} /> : <PanelLeft size={20} className="rtl:-scale-x-100" />}
 	</button>;
 	return (
-		<div className={`mb-3 flex h-10 items-center ${minimal ? "" : "gap-2 px-1"}`}>
-			{minimal ? <Tooltip label={t("navigation.expandMenu")} placement="right">{toggleButton}</Tooltip> : toggleButton}
-			{!minimal && <Link href={href} className="flex min-w-0 items-center gap-2.5">{/* The installation’s icon: the MailOS mark unless an admin uploaded their own. */}<img src="/api/branding/icon" alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-lg" /><span className="truncate text-lg font-semibold text-neutral-800">{label ?? branding.appName}</span></Link>}
+		<div className={`mb-3 flex h-10 items-center ${minimal ? "justify-center" : "justify-between gap-2 ps-1"}`}>
+			{!minimal && <Link href={href} className="min-w-0 truncate rounded text-xl font-semibold tracking-tight text-neutral-900">{label ?? branding.appName}</Link>}
+			{mobile ? toggleButton : <Tooltip label={toggleLabel} placement="right">{toggleButton}</Tooltip>}
 		</div>
 	);
 }

@@ -15,5 +15,7 @@ export type CachedMessageDetail = {
 	unsubscribeUrl?: string | null;
 	unsubscribeViaBody?: string | null;
 	scheduledAt?: string | null;
+	/** The daily sending limit was reached, so the message waits until `scheduledAt`. */
+	heldForLimit?: boolean;
 	error?: string;
 };

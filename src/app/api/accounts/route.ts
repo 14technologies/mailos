@@ -6,16 +6,17 @@ import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { countUsedAccountSeats } from "@/lib/licenses/seats";
 import { deleteAccounts } from "@/lib/accounts/deletion";
 import { createAccountResponse } from "./create";
-import { accountListItemFromUser, listAccountsForAdmin, requireTeamAdmin } from "./utils";
+import { accountListItemFromUser, listAccountsForAdmin, requireAccountsAdmin, requireTeamAdmin } from "./utils";
 
 export async function GET(request: Request) {
-	const access = await requireTeamAdmin(request);
+	const access = await requireAccountsAdmin(request);
 	if (access.error) return access.error;
 	const rows = await listAccountsForAdmin(getDb(access.env));
-	const [{ accountSeatLimit }, seatsUsed] = await Promise.all([getLicenseEntitlements(access.env), countUsedAccountSeats(access.env)]);
+	const [{ accountSeatLimit, canManageAccounts }, seatsUsed] = await Promise.all([getLicenseEntitlements(access.env), countUsedAccountSeats(access.env)]);
 	return NextResponse.json({
 		accounts: rows.map((row) => accountListItemFromUser(row)),
 		seats: { limit: accountSeatLimit, used: seatsUsed },
+		canCreate: canManageAccounts,
 	});
 }
 
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-	const access = await requireTeamAdmin(request);
+	const access = await requireAccountsAdmin(request);
 	if (access.error) return access.error;
 	const body = (await request.json().catch(() => null)) as { ids?: unknown; transferToId?: unknown } | null;
 	const ids = Array.isArray(body?.ids) ? body.ids.filter((id): id is string => typeof id === "string" && !!id) : [];

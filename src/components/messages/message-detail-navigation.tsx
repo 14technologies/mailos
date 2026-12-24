@@ -143,7 +143,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 						if (previousId) router.push(`${hrefPrefix}/${previousId}`);
 					}}
 				>
-					<ChevronLeft size={18} />
+					<ChevronLeft size={18} className="rtl:rotate-180" />
 				</Button>
 			</Tooltip>
 			<Tooltip label={t("message.nav.older")}>
@@ -161,7 +161,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 						if (nextId) router.push(`${hrefPrefix}/${nextId}`);
 					}}
 				>
-					<ChevronRight size={18} />
+					<ChevronRight size={18} className="rtl:rotate-180" />
 				</Button>
 			</Tooltip>
 		</div>

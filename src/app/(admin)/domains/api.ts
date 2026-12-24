@@ -39,6 +39,10 @@ export function isMxConflictError(error: unknown): boolean {
 	return code === "MX_CONFLICT" || code === "MX_RECORDS_CONFLICT";
 }
 
+export function isPlanLimitError(error: unknown): boolean {
+	return error instanceof ApiError && (error.data as { code?: unknown } | null)?.code === "PLAN_LIMIT";
+}
+
 /**
  * Runs a receiving provider's setup. Other MX records would shadow the new one,
  * so the server refuses (409) until the user agrees to replace them.

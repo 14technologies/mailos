@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
-import { webhookDeliveries, webhooks } from "@/db/schema";
+import { users, webhookDeliveries, webhooks } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import { assertResolvesPublic, isPublicHttpsUrl, PUBLIC_HTTPS_URL_MESSAGE } from "@/lib/security/public-url";
 
@@ -41,6 +41,10 @@ export function parseWebhookEvents(events: string): string[] {
 	}
 }
 
+/**
+ * Runs the webhooks for one event in `userId`'s mail. Only the primary admin can add webhooks, and
+ * those cover the whole installation, so they receive the events of every login.
+ */
 export async function dispatchWebhooks(
 	env: CloudflareEnv,
 	userId: string,
@@ -48,11 +52,18 @@ export async function dispatchWebhooks(
 	payload: Record<string, unknown>,
 ): Promise<void> {
 	const db = getDb(env);
-	const hooks = await db.select().from(webhooks).where(eq(webhooks.userId, userId));
+	const hooks = await db
+		.select()
+		.from(webhooks)
+		.where(or(
+			eq(webhooks.userId, userId),
+			inArray(webhooks.userId, db.select({ id: users.id }).from(users).where(and(eq(users.role, "admin"), eq(users.isPrimaryAdmin, true)))),
+		));
 
-	for (const hook of hooks) {
-		if (!hook.enabled) continue;
-		if (!parseWebhookEvents(hook.events).includes(eventType)) continue;
+	// All at once: the mail waits for this, so a slow endpoint must not add its wait to that of the others.
+	await Promise.all(hooks.map(async (hook) => {
+		if (!hook.enabled) return;
+		if (!parseWebhookEvents(hook.events).includes(eventType)) return;
 
 		try {
 			const body = JSON.stringify({ type: eventType, data: payload });
@@ -61,7 +72,7 @@ export async function dispatchWebhooks(
 		} catch (error) {
 			console.error(`Webhook dispatch failed for ${hook.id}`, error);
 		}
-	}
+	}));
 }
 
 type PendingDelivery = Pick<DeliveryRow, "id" | "payload" | "eventType" | "attempts">;

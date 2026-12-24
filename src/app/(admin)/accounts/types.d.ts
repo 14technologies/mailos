@@ -45,6 +45,9 @@ export type Account = {
 export type AccountResponse = {
 	accounts?: Account[];
 	seats?: { limit: number | null; used: number };
+	/** Whether the license allows adding accounts; managing the existing ones never needs one. */
+	canCreate?: boolean;
 	account?: Account;
 	error?: string;
+	code?: string;
 };

@@ -9,7 +9,7 @@ import { getImportMessageUserId } from "@/lib/import/destination";
 import { createFileImportJob } from "@/lib/import/jobs";
 import { importMessagesToMailbox } from "@/lib/import/service";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
-import { parseImportForm } from "./utils";
+import { ImportUploadError, parseImportForm } from "./utils";
 
 export async function POST(request: Request) {
 	const env = getEnv();
@@ -18,8 +18,11 @@ export async function POST(request: Request) {
 	try {
 		input = await parseImportForm(request);
 	} catch (error) {
-		const status = error instanceof RequestBodyTooLargeError ? 413 : 400;
-		return NextResponse.json({ error: "Invalid import upload" }, { status });
+		if (error instanceof ImportUploadError) return NextResponse.json({ error: error.message }, { status: error.status });
+		if (error instanceof RequestBodyTooLargeError) {
+			return NextResponse.json({ error: "One upload can be up to 25 MB. Nothing was imported. Send it in smaller parts." }, { status: 413 });
+		}
+		return NextResponse.json({ error: "Invalid import upload" }, { status: 400 });
 	}
 
 	if (!input.mailboxId || input.messages.length === 0) {

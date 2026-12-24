@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useState } from 
 import { usePathname, useRouter } from "next/navigation";
 import { fetchCurrentUser } from "@/hooks/use-current-user";
 import { readColumnWidth, readInitialColumnWidth, saveColumnWidth } from "./column-width-preferences";
-import { isMobileViewport, useIsMobile } from "./sidebar-mobile-utils";
+import { isMobileViewport, useIsMobile, useIsTablet } from "./sidebar-mobile-utils";
 import { readInitialSidebarMinimal, saveInitialSidebarMinimal, syncInitialSidebarWidth } from "./sidebar-state-utils";
 import type { SidebarProviderProps, SidebarState } from "./sidebar-state-types";
 
@@ -21,6 +21,10 @@ export function SidebarProvider({ children, expandedWidth = 260, mobileOverlay =
 	const pathname = usePathname();
 	const mobile = useIsMobile();
 	const [mobileOpen, setMobileOpen] = useState(false);
+	// On a tablet the menu starts as icons; opening it there does not change the choice saved for wider windows.
+	const tablet = useIsTablet();
+	const [tabletOpen, setTabletOpen] = useState(false);
+	const narrow = forcedMinimal || (tablet ? !tabletOpen : minimal);
 	// Overlay layouts have no minified rail on phones: the menu is either fully shown over the page or hidden.
 	const overlay = mobileOverlay && mobile;
 
@@ -53,8 +57,8 @@ export function SidebarProvider({ children, expandedWidth = 260, mobileOverlay =
 	}, [expandedWidth]);
 
 	useLayoutEffect(() => {
-		syncInitialSidebarWidth(width, minimal);
-	}, [width, minimal]);
+		syncInitialSidebarWidth(width, narrow);
+	}, [width, narrow]);
 
 	useEffect(() => {
 		// The sidebar preference is cosmetic, so every failure here degrades to the default.
@@ -87,6 +91,11 @@ export function SidebarProvider({ children, expandedWidth = 260, mobileOverlay =
 			setMobileOpen((current) => !current);
 			return;
 		}
+		if (tablet) {
+			setForcedMinimal(false);
+			setTabletOpen(narrow);
+			return;
+		}
 		if (forcedMinimal) {
 			setForcedMinimal(false);
 			setMinimal(false);
@@ -107,8 +116,8 @@ export function SidebarProvider({ children, expandedWidth = 260, mobileOverlay =
 	}
 
 	return (
-		<SidebarContext.Provider value={{ minimal: !overlay && (minimal || forcedMinimal), width, userId, toggle, setWidth, setForcedMinimal, mobile: overlay, mobileOpen }}>
-			<div className="h-full" style={{ "--sidebar-width": widthReady ? `${minimal || forcedMinimal ? 72 : width}px` : `var(--persisted-sidebar-width, ${expandedWidth}px)`, "--sidebar-transition-duration": widthReady ? "200ms" : "0ms" } as React.CSSProperties}>
+		<SidebarContext.Provider value={{ minimal: !overlay && narrow, width, userId, toggle, setWidth, setForcedMinimal, mobile: overlay, mobileOpen }}>
+			<div className="h-full" style={{ "--sidebar-width": widthReady ? `${narrow ? 72 : width}px` : `var(--persisted-sidebar-width, ${expandedWidth}px)`, "--sidebar-transition-duration": widthReady ? "200ms" : "0ms" } as React.CSSProperties}>
 				{children}
 			</div>
 		</SidebarContext.Provider>

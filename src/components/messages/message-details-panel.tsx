@@ -137,6 +137,7 @@ export function MessageDetailsPanel({ message, onClose, className }: MessageDeta
 								</>
 							) : original.address}
 						</DetailRow>
+						{message.sentByName && <DetailRow label={t("message.sentByLabel")}>{message.sentByName}</DetailRow>}
 						{showContactName && <DetailRow label={t("message.detailsContact")}>{contactName}</DetailRow>}
 						{replyToEntries.length > 0 && (
 							<DetailRow

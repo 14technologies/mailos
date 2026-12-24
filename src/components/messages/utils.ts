@@ -58,6 +58,7 @@ export function getUnreadFlipCount(message: Message, readValue: boolean): number
 }
 
 export function getMessagePreview(message: Message, folder: MessageFolderConfig["folder"], t: Translator = defaultTranslator) {
+	if (message.heldForLimit) return t("schedule.limitHeld");
 	if (folder === "drafts") return message.snippet || message.toAddr || t("list.noContent");
 	return message.snippet || t("thread.noPreview");
 }

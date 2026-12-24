@@ -30,6 +30,11 @@ public final class MailPushService extends FirebaseMessagingService {
         ensureChannel(manager);
 
         java.util.Map<String, String> data = message.getData();
+        if ("calendar_reminder".equals(data.get("kind"))) {
+            MailNotifier.showReminder(this, getSharedPreferences(MailCheckJob.PREFS, MODE_PRIVATE).getString(MailCheckJob.SERVER_KEY, null),
+                    data.get("reminderId"), first(data.get("title"), "MailOS"), first(data.get("body"), "Calendar reminder"), data.get("url"));
+            return;
+        }
         String messageId = data.get("messageId");
         if (messageId == null || messageId.isEmpty()) return;
         String origin = getSharedPreferences(MailCheckJob.PREFS, MODE_PRIVATE).getString(MailCheckJob.SERVER_KEY, null);

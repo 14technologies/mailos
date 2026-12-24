@@ -1,4 +1,4 @@
-import { and, eq, exists, isNotNull } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messages, outboundJobs } from "@/db/schema";
@@ -27,12 +27,27 @@ export async function getScheduledTime(db: ReturnType<typeof getDb>, messageId: 
 	return job?.scheduledAt ?? null;
 }
 
+/** Which of these waiting messages are held because the daily sending limit was reached. */
+export async function getHeldSends(db: ReturnType<typeof getDb>, messageIds: string[]): Promise<Map<string, Date>> {
+	const held = new Map<string, Date>();
+	for (let i = 0; i < messageIds.length; i += 90) {
+		const jobs = await db
+			.select({ messageId: outboundJobs.messageId, scheduledAt: outboundJobs.scheduledAt })
+			.from(outboundJobs)
+			// `error` on a waiting job is only ever the limit message of the attempt that was held.
+			.where(and(inArray(outboundJobs.messageId, messageIds.slice(i, i + 90)), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt), isNotNull(outboundJobs.error)));
+		for (const job of jobs) if (job.messageId && job.scheduledAt) held.set(job.messageId, job.scheduledAt);
+	}
+	return held;
+}
+
 /** Moves a still-queued scheduled send to a new time. Returns the job id so the caller can
  * wake the queue at the new time, or null when the send already left the queue. */
 export async function rescheduleScheduledSend(db: ReturnType<typeof getDb>, messageId: string, scheduledAt: Date): Promise<string | null> {
 	const [job] = await db
 		.update(outboundJobs)
-		.set({ scheduledAt, updatedAt: new Date() })
+		// A new time chosen by the user replaces the reason the message was held.
+		.set({ scheduledAt, error: null, updatedAt: new Date() })
 		.where(and(eq(outboundJobs.messageId, messageId), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt)))
 		.returning({ id: outboundJobs.id });
 	return job?.id ?? null;

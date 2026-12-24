@@ -1,4 +1,4 @@
-import type { LicensePlan, LicenseStatus } from "@/lib/licenses/types";
+import type { LicensePlan, LicenseStatus, PlanUsage } from "@/lib/licenses/types";
 
 export type LicenseKeyRequest = {
 	licenseKey: string;
@@ -7,5 +7,6 @@ export type LicenseKeyRequest = {
 
 export type LicenseApiResponse = {
 	license?: LicenseStatus;
+	usage?: PlanUsage;
 	error?: string;
 };

@@ -4,14 +4,14 @@ import { users } from "@/db/schema";
 import { getEmailAddress } from "@/lib/email/address";
 import { resolveInboundAddress } from "@/lib/email/routing";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
-import { isStoredCloudflareToken } from "@/lib/setup/stored-cloudflare-token";
+import { getDeploymentCloudflareToken } from "@/lib/setup/stored-cloudflare-token";
 
 export const MAILOS_FORWARDED_HEADER = "X-MailOS-Forwarded";
 
 /** Server-only secrets the loop-guard marker can be keyed with, in order of preference. */
 function markerSecret(env: CloudflareEnv): string | null {
 	// A token pasted in the app can be replaced, which would orphan markers already sent.
-	return (isStoredCloudflareToken(env) ? undefined : env.CF_TOKEN) || env.CF_API_KEY || env.INBOUND_WEBHOOK_SECRET || null;
+	return getDeploymentCloudflareToken(env) || env.CF_API_KEY || env.INBOUND_WEBHOOK_SECRET || null;
 }
 
 async function markerMac(secret: string): Promise<string> {
@@ -45,10 +45,12 @@ export async function isForwardedMarkerValid(env: CloudflareEnv, value: string |
 export async function getAccountForwardingDestination(
 	env: CloudflareEnv,
 	recipient: string,
+	/** Sender and subject, so a rule that picks the mailbox by them picks the same one here. */
+	message: { from?: string | null; subject?: string | null } = {},
 ): Promise<string | null> {
 	if (!(await getLicenseEntitlements(env)).canForwardEmail) return null;
 	const db = getDb(env);
-	const decision = await resolveInboundAddress(db, recipient);
+	const decision = await resolveInboundAddress(db, recipient, message.from, { subject: message.subject });
 	if (!decision?.mailbox) return null;
 	const [account] = await db
 		.select({ forwardingEmail: users.forwardingEmail })

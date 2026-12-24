@@ -1,9 +1,11 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { campaignRecipients, campaigns, campaignSuppressions, mailboxes, messages, outboundJobs } from "@/db/schema";
+import { campaignRecipients, campaigns, campaignSuppressions, mailboxes, outboundJobs } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { sendEmail } from "@/lib/email/send";
+import { schemaDialect } from "@/db/dialect";
+import { takeBackQueued } from "./delivery";
 import { normalizeDesign } from "./design";
 import { cleanEmail, isValidRecipientEmail, renderMessage } from "./merge";
 import { localDayStart, normalizeSchedule, planNextSend } from "./schedule";
@@ -21,7 +23,10 @@ export const MAX_CAMPAIGN_RECIPIENTS = 10_000;
 /** The cron runs every five minutes; messages due a little past the next run are queued now. */
 const DISPATCH_HORIZON_MS = 6 * 60_000;
 const MAX_DISPATCH_PER_RUN = 150;
-const INSERT_CHUNK = 10;
+/** Rows and characters of one insert. D1 allows 2 MB in a bound value and limits the queries of one request. */
+const INSERT_ROWS = 1000;
+const INSERT_CHARS = 400_000;
+const EXTERNAL_INSERT_ROWS = 200;
 
 export class CampaignError extends Error {
 	constructor(public code: string, message: string, public status = 400) {
@@ -179,6 +184,40 @@ export function prepareRecipients(rows: CampaignInputRow[], columns: CampaignSet
 	});
 }
 
+type NewRecipient = { id: string; position: number; email: string; name: string | null; fields: string; status: "pending" | "skipped"; error: string | null; unsubscribeToken: string };
+
+/** The rows split so that no part passes the row or character limit. A single large row gets its own part. */
+export function chunkRecipients<T extends { fields: string }>(rows: T[], maxRows = INSERT_ROWS, maxChars = INSERT_CHARS): T[][] {
+	const parts: T[][] = [];
+	let chars = 0;
+	for (const row of rows) {
+		const part = parts.at(-1);
+		if (!part || part.length >= maxRows || chars + row.fields.length > maxChars) {
+			parts.push([row]);
+			chars = row.fields.length;
+		} else {
+			part.push(row);
+			chars += row.fields.length;
+		}
+	}
+	return parts;
+}
+
+/**
+ * The statements that store a campaign's recipients. On SQLite and D1 a whole part travels as one JSON value,
+ * because D1 binds at most 100 values per statement: 10,000 rows are a few dozen queries instead of 1,000.
+ */
+function recipientInserts(db: ReturnType<typeof getDb>, campaignId: string, rows: NewRecipient[]) {
+	if (schemaDialect() !== "sqlite") {
+		return chunkRecipients(rows, EXTERNAL_INSERT_ROWS).map((part) => db.insert(campaignRecipients).values(part.map((row) => ({ campaignId, ...row }))));
+	}
+	// The selected values follow the order of the table's columns, which is how drizzle lists them.
+	const empty: Record<string, null> = Object.fromEntries(Object.keys(getTableColumns(campaignRecipients)).map((key) => [key, null]));
+	const columns = sql.join(Object.keys(empty).map((key) => sql`json_extract(value, ${sql.raw(`'$.${key}'`)})`), sql`, `);
+	return chunkRecipients(rows).map((part) => db.insert(campaignRecipients)
+		.select(sql`select ${columns} from json_each(${JSON.stringify(part.map((row) => ({ ...empty, campaignId, ...row })))})`));
+}
+
 export async function createCampaign(env: CloudflareEnv, userId: string, input: CreateCampaignInput, publicOrigin: string | null): Promise<CampaignSummary> {
 	const name = input.name?.trim().slice(0, 200);
 	if (!name) throw new CampaignError("nameRequired", "Give the campaign a name");
@@ -198,7 +237,7 @@ export async function createCampaign(env: CloudflareEnv, userId: string, input: 
 	const db = getDb(env);
 	const id = newId("cmp");
 	const now = new Date();
-	await db.insert(campaigns).values({
+	const campaign = db.insert(campaigns).values({
 		id,
 		userId,
 		mailboxId: sender.mailboxId,
@@ -213,18 +252,24 @@ export async function createCampaign(env: CloudflareEnv, userId: string, input: 
 		createdAt: now,
 		updatedAt: now,
 	});
-	for (let i = 0; i < prepared.length; i += INSERT_CHUNK) {
-		await db.insert(campaignRecipients).values(prepared.slice(i, i + INSERT_CHUNK).map((r) => ({
-			id: newId("cr"),
-			campaignId: id,
-			position: r.position,
-			email: r.email,
-			name: r.name,
-			fields: JSON.stringify(r.fields),
-			status: r.error ? "skipped" as const : "pending" as const,
-			error: r.error,
-			unsubscribeToken: randomToken(),
-		})));
+	const recipients = recipientInserts(db, id, prepared.map((r) => ({
+		id: newId("cr"),
+		position: r.position,
+		email: r.email,
+		name: r.name,
+		fields: JSON.stringify(r.fields),
+		status: r.error ? "skipped" as const : "pending" as const,
+		error: r.error,
+		unsubscribeToken: randomToken(),
+	})));
+	try {
+		// One transaction: either the whole list is saved or nothing is.
+		await db.batch([campaign, ...recipients] as never);
+	} catch (error) {
+		// A database driver without transactions can leave part of the list behind.
+		await db.delete(campaigns).where(eq(campaigns.id, id)).catch(() => undefined);
+		console.error("Campaign list not saved", error);
+		throw new CampaignError("saveFailed", "The list could not be saved, so no campaign was created. Try again.", 500);
 	}
 	return getCampaign(env, userId, id);
 }
@@ -240,11 +285,15 @@ export async function updateCampaign(
 		throw new CampaignError("locked", "Pause the campaign before changing it", 409);
 	}
 	const current = parseSettings(row.settings);
+	const subject = typeof patch.subjectTemplate === "string" ? patch.subjectTemplate.trim() : row.subjectTemplate;
+	const body = typeof patch.bodyTemplate === "string" ? patch.bodyTemplate.trim() : row.bodyTemplate;
+	if (!subject && !current.columns.subject) throw new CampaignError("subjectRequired", "Write a subject or choose a subject column");
+	if (!body && !current.columns.body) throw new CampaignError("bodyRequired", "Write a message or choose a message column");
 	const next = patch.settings ? normalizeSettings({ ...current, ...patch.settings, columns: current.columns, publicOrigin: current.publicOrigin }) : current;
 	await getDb(env).update(campaigns).set({
 		...(patch.name?.trim() ? { name: patch.name.trim().slice(0, 200) } : {}),
-		...(typeof patch.subjectTemplate === "string" ? { subjectTemplate: patch.subjectTemplate.trim().slice(0, 998) } : {}),
-		...(typeof patch.bodyTemplate === "string" ? { bodyTemplate: patch.bodyTemplate.trim().slice(0, 100_000) } : {}),
+		subjectTemplate: subject.slice(0, 998),
+		bodyTemplate: body.slice(0, 100_000),
 		settings: JSON.stringify(next),
 		// A changed plan is worked out again on the next run.
 		nextSendAt: null,
@@ -283,16 +332,8 @@ async function unqueueWaiting(env: CloudflareEnv, campaignId: string): Promise<v
 		.select({ id: campaignRecipients.id, messageId: campaignRecipients.messageId })
 		.from(campaignRecipients)
 		.where(and(eq(campaignRecipients.campaignId, campaignId), eq(campaignRecipients.status, "queued"), isNotNull(campaignRecipients.messageId)));
-	const { cancelScheduledSend } = await import("@/lib/email/scheduled");
 	for (const recipient of waiting) {
-		const cancelled = await cancelScheduledSend(db, recipient.messageId as string).catch(() => false);
-		if (cancelled) {
-			// cancelScheduledSend returns the message to Drafts; a campaign message is rebuilt when it is sent, so drop it.
-			await db.delete(messages).where(and(eq(messages.id, recipient.messageId as string), eq(messages.status, "draft")));
-			await db.update(campaignRecipients)
-				.set({ status: "pending", messageId: null, scheduledFor: null })
-				.where(and(eq(campaignRecipients.id, recipient.id), eq(campaignRecipients.status, "queued")));
-		}
+		await takeBackQueued(db, { id: recipient.id, messageId: recipient.messageId as string }, { status: "pending" }).catch(() => false);
 	}
 }
 
@@ -381,10 +422,12 @@ async function reconcile(env: CloudflareEnv, campaign: CampaignRow, settings: Ca
 		.limit(500);
 	if (!queued.length) return { paused: false };
 	const messageIds = queued.map((q) => q.messageId).filter((id): id is string => !!id);
-	const jobs = messageIds.length
-		? await db.select({ messageId: outboundJobs.messageId, status: outboundJobs.status, error: outboundJobs.error, updatedAt: outboundJobs.updatedAt }).from(outboundJobs).where(inArray(outboundJobs.messageId, messageIds))
-		: [];
-	const byMessage = new Map(jobs.map((job) => [job.messageId, job]));
+	const byMessage = new Map<string | null, { status: string; error: string | null; updatedAt: Date }>();
+	// D1 binds at most 100 values per statement.
+	for (let i = 0; i < messageIds.length; i += 90) {
+		const jobs = await db.select({ messageId: outboundJobs.messageId, status: outboundJobs.status, error: outboundJobs.error, updatedAt: outboundJobs.updatedAt }).from(outboundJobs).where(inArray(outboundJobs.messageId, messageIds.slice(i, i + 90)));
+		for (const job of jobs) byMessage.set(job.messageId, job);
+	}
 	let sent = 0;
 	let failed = 0;
 	let streak = campaign.consecutiveFailures;
@@ -492,6 +535,7 @@ export async function runCampaign(env: CloudflareEnv, campaignId: string, now: D
 				headers: message.headers,
 				trackOpens: settings.trackOpens,
 				publicOrigin: origin ?? undefined,
+				campaignRecipientId: recipient.id,
 				scheduledAt: planned,
 			});
 			await db.update(campaignRecipients).set({ messageId: result.messageId }).where(eq(campaignRecipients.id, recipient.id));
@@ -545,7 +589,10 @@ export async function runCampaignSends(env: CloudflareEnv, now: Date): Promise<v
 	}
 }
 
-/** Public unsubscribe: records the address against the sending account and stops any pending mail to it. */
+/**
+ * Public unsubscribe: records the address against the sending account and stops all campaign mail to it that
+ * has not left yet, including emails already waiting in the outbound queue.
+ */
 export async function unsubscribeByToken(env: CloudflareEnv, token: string): Promise<{ email: string; from: string } | null> {
 	if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
 	const db = getDb(env);
@@ -559,10 +606,19 @@ export async function unsubscribeByToken(env: CloudflareEnv, token: string): Pro
 	const email = recipient.email.toLowerCase();
 	await db.insert(campaignSuppressions).values({ id: newId("sup"), userId: recipient.userId, email, reason: "unsubscribed", createdAt: new Date() }).onConflictDoNothing();
 	const own = await db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.userId, recipient.userId));
-	if (own.length) {
-		await db.update(campaignRecipients)
-			.set({ status: "unsubscribed", error: "Unsubscribed" })
-			.where(and(inArray(campaignRecipients.campaignId, own.map((c) => c.id)), eq(campaignRecipients.email, recipient.email), eq(campaignRecipients.status, "pending")));
+	// D1 binds at most 100 values per statement.
+	for (let i = 0; i < own.length; i += 90) {
+		const mine = and(inArray(campaignRecipients.campaignId, own.slice(i, i + 90).map((c) => c.id)), eq(campaignRecipients.email, recipient.email));
+		await db.update(campaignRecipients).set({ status: "unsubscribed", error: "Unsubscribed" }).where(and(mine, eq(campaignRecipients.status, "pending")));
+		const waiting = await db
+			.select({ id: campaignRecipients.id, messageId: campaignRecipients.messageId })
+			.from(campaignRecipients)
+			.where(and(mine, eq(campaignRecipients.status, "queued"), isNotNull(campaignRecipients.messageId)));
+		for (const item of waiting) {
+			// An email that is already being sent stays "queued" and is counted as sent.
+			await takeBackQueued(db, { id: item.id, messageId: item.messageId as string }, { status: "unsubscribed", error: "Unsubscribed" })
+				.catch((error) => console.error("Queued campaign email not withdrawn", error));
+		}
 	}
 	return { email: recipient.email, from: recipient.fromAddress };
 }

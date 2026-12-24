@@ -408,10 +408,10 @@
         "ALTER TABLE \"contacts\" ADD COLUMN \"origin\" text;",
         "ALTER TABLE \"contacts\" ADD COLUMN \"external_id\" text;",
         "ALTER TABLE \"contacts\" ADD COLUMN \"updated_at\" bigint;",
-        "CREATE TABLE \"contact_tags\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"user_id\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"name_key\" text NOT NULL,\n\t\"style\" text DEFAULT 'default' NOT NULL,\n\t\"created_at\" bigint NOT NULL\n);",
-        "CREATE TABLE \"contact_tag_links\" (\n\t\"contact_id\" text NOT NULL,\n\t\"tag_id\" text NOT NULL,\n\t\"created_at\" bigint NOT NULL\n);",
-        "CREATE TABLE \"contact_lists\" (\n\t\"id\" text PRIMARY KEY NOT NULL,\n\t\"user_id\" text NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"name_key\" text NOT NULL,\n\t\"created_at\" bigint NOT NULL,\n\t\"updated_at\" bigint NOT NULL\n);",
-        "CREATE TABLE \"contact_list_members\" (\n\t\"list_id\" text NOT NULL,\n\t\"contact_id\" text NOT NULL,\n\t\"created_at\" bigint NOT NULL\n);",
+        "CREATE TABLE \"contact_tags\" (\r\n\t\"id\" text PRIMARY KEY NOT NULL,\r\n\t\"user_id\" text NOT NULL,\r\n\t\"name\" text NOT NULL,\r\n\t\"name_key\" text NOT NULL,\r\n\t\"style\" text DEFAULT 'default' NOT NULL,\r\n\t\"created_at\" bigint NOT NULL\r\n);",
+        "CREATE TABLE \"contact_tag_links\" (\r\n\t\"contact_id\" text NOT NULL,\r\n\t\"tag_id\" text NOT NULL,\r\n\t\"created_at\" bigint NOT NULL\r\n);",
+        "CREATE TABLE \"contact_lists\" (\r\n\t\"id\" text PRIMARY KEY NOT NULL,\r\n\t\"user_id\" text NOT NULL,\r\n\t\"name\" text NOT NULL,\r\n\t\"name_key\" text NOT NULL,\r\n\t\"created_at\" bigint NOT NULL,\r\n\t\"updated_at\" bigint NOT NULL\r\n);",
+        "CREATE TABLE \"contact_list_members\" (\r\n\t\"list_id\" text NOT NULL,\r\n\t\"contact_id\" text NOT NULL,\r\n\t\"created_at\" bigint NOT NULL\r\n);",
         "ALTER TABLE \"contact_tags\" ADD CONSTRAINT \"contact_tags_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE cascade ON UPDATE no action;",
         "ALTER TABLE \"contact_tag_links\" ADD CONSTRAINT \"contact_tag_links_contact_id_contacts_id_fk\" FOREIGN KEY (\"contact_id\") REFERENCES \"public\".\"contacts\"(\"id\") ON DELETE cascade ON UPDATE no action;",
         "ALTER TABLE \"contact_tag_links\" ADD CONSTRAINT \"contact_tag_links_tag_id_contact_tags_id_fk\" FOREIGN KEY (\"tag_id\") REFERENCES \"public\".\"contact_tags\"(\"id\") ON DELETE cascade ON UPDATE no action;",
@@ -424,6 +424,12 @@
         "CREATE UNIQUE INDEX \"contact_lists_user_name_idx\" ON \"contact_lists\" USING btree (\"user_id\",\"name_key\");",
         "CREATE UNIQUE INDEX \"contact_list_members_list_contact_idx\" ON \"contact_list_members\" USING btree (\"list_id\",\"contact_id\");",
         "CREATE INDEX \"contact_list_members_contact_idx\" ON \"contact_list_members\" USING btree (\"contact_id\");"
+      ]
+    },
+    {
+      "name": "0016_license_key.sql",
+      "statements": [
+        "ALTER TABLE \"license_settings\" ADD COLUMN \"license_key_encrypted\" text;"
       ]
     }
   ]

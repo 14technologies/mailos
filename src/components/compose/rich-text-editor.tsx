@@ -15,6 +15,7 @@ import {
 	Underline,
 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
+import { useShortcutText } from "@/hooks/use-is-mac";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { EmailHtmlRenderer } from "@/components/messages/email-html-renderer";
@@ -50,6 +51,7 @@ export function RichTextEditor({
 	footerContent,
 }: RichTextEditorProps) {
 	const { t } = useLanguage();
+	const shortcutText = useShortcutText();
 	const editorRef = useRef<HTMLDivElement | null>(null);
 	const [active, setActive] = useState<Record<string, boolean>>({});
 	const [linkOpen, setLinkOpen] = useState(false);
@@ -185,10 +187,10 @@ export function RichTextEditor({
 	const formatButtons = (
 		<>
 		{COMMANDS.map((item) => (
-			<Tooltip key={item.command} label={t(item.labelKey)}>
+			<Tooltip key={item.command} label={shortcutText(t(item.labelKey))}>
 				<button
 					type="button"
-					aria-label={t(item.labelKey)}
+					aria-label={shortcutText(t(item.labelKey))}
 					aria-pressed={!!active[item.command]}
 					disabled={disabled}
 					onMouseDown={(event) => event.preventDefault()}
@@ -202,7 +204,7 @@ export function RichTextEditor({
 				</button>
 			</Tooltip>
 		))}
-		<Tooltip label={t("editor.insertLinkHint")}>
+		<Tooltip label={shortcutText(t("editor.insertLinkHint"))}>
 			<button
 				type="button"
 				aria-label={t("editor.insertLink")}

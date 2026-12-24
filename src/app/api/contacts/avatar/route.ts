@@ -5,6 +5,7 @@ import { contacts } from "@/db/schema";
 import { requireUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { deleteAvatarImages, getAvatarImageResponse, getOptimizedAvatarFiles, storeAvatarImages } from "@/lib/avatar-images";
+import { getGravatarResponse } from "@/lib/contacts/gravatar";
 import { getContactId } from "@/lib/contacts/utils";
 import { normalizeEmailAddress } from "@/lib/email/address";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
@@ -30,17 +31,9 @@ export async function GET(request: Request) {
 		.where(and(eq(contacts.userId, access.mailbox.userId), eq(contacts.email, email)))
 		.limit(1);
 	const avatarKey = account ? account.avatarKey : contact?.avatarKey;
-	// No uploaded photo: try the person's public Gravatar (only the address's SHA-256
-	// hash is shared). Gravatar answers 404 when there is none and the initial shows.
-	// Uploading an avatar changes the URL's version, so a cached miss never hides a new one.
-	if (!avatarKey) {
-		const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.trim().toLowerCase()));
-		const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-		return new Response(null, {
-			status: 302,
-			headers: { Location: `https://gravatar.com/avatar/${hash}?s=160&d=404`, "Cache-Control": "private, max-age=86400" },
-		});
-	}
+	// No uploaded photo: try the person's public Gravatar. There is a 404 when they have none and the
+	// initial shows. Uploading an avatar changes the URL's version, so a cached miss never hides it.
+	if (!avatarKey) return getGravatarResponse(email);
 
 	return getAvatarImageResponse(request, env.BUCKET, avatarKey);
 }

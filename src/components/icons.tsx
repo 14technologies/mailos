@@ -93,6 +93,7 @@ import {
 	CollapseIcon as HugeMinimize02Icon,
 	MinusIcon as HugeMinusIcon,
 	MoreHorizontalIcon as HugeMoreHorizontalIcon,
+	PanelLeftIcon as HugePanelLeftIcon,
 	MoreVerticalIcon as HugeMoreVerticalIcon,
 	MusicIcon as HugeMusicIcon,
 	PaletteIcon as HugePaletteIcon,
@@ -158,7 +159,7 @@ export type IconNode = LucideIcon;
 
 function createIcon(icon: IconSvgElement, displayName: string): LucideIcon {
 	const Icon = forwardRef<SVGSVGElement, IconProps>((props, ref) => (
-		<HugeiconsIcon ref={ref} icon={icon} strokeWidth={2} {...props} />
+		<HugeiconsIcon ref={ref} icon={icon} strokeWidth={1.75} {...props} />
 	));
 	Icon.displayName = displayName;
 	return Icon;
@@ -278,6 +279,7 @@ export const Reply = createIcon(HugeReplyIcon, "Reply");
 export const ReplyAll = createIcon(HugeReplyAllIcon, "ReplyAll");
 export const RotateCcw = createIcon(HugeRotateCcwIcon, "RotateCcw");
 export const RotateCw = createIcon(HugeRotateCwIcon, "RotateCw");
+export const PanelLeft = createIcon(HugePanelLeftIcon, "PanelLeft");
 export const Route = createIcon(HugeRouteIcon, "Route");
 export const Save = createIcon(HugeSaveIcon, "Save");
 export const Search = createIcon(HugeSearchIcon, "Search");

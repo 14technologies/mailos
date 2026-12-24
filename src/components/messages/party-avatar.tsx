@@ -27,7 +27,7 @@ export function PartyAvatar({ mailboxId, address, name, className }: { mailboxId
 			address={address}
 			name={name}
 			managedAvatarUrl={mailboxId ? getManagedContactAvatarUrl(mailboxId, address) : undefined}
-			className={cn("h-7 w-7 text-[11px] transition-transform duration-200 group-hover:scale-105", className)}
+			className={cn("h-7 w-7 text-[11px]", className)}
 		/>
 	);
 }

@@ -31,6 +31,7 @@ export function useCompose() { return { showNotice() {}, openComposer() {} }; }
 `],
   ["@/lib/auth/client", `
 export function authFetch(...args) { return globalThis.__reviewTestFetch(...args); }
+export function getClientSessionToken() { return null; }
 `],
   ["@/lib/messages/detail-cache", `
 export function clearMessageDetailCache() {}

@@ -14,7 +14,6 @@ interface __BaseEnv_CloudflareEnv {
 	IMAGES: ImagesBinding;
 	ASSETS: Fetcher;
 	REALTIME: DurableObjectNamespace<import("./worker").RealtimeHub>;
-	WORKER_SELF_REFERENCE: Service<typeof import("./worker").default>;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

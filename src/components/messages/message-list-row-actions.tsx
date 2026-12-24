@@ -37,25 +37,25 @@ export function MessageListRowActions({ message, onAction }: MessageListRowActio
 
 	return (
 		<>
-			<div className="pointer-events-none absolute right-6 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 pl-3 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 bg-[#f2f2f2] dark:bg-[#f2f2f2]">
+			<div className="pointer-events-none absolute mailos-row-actions end-4 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 ps-10 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
 				{message.hasUnsubscribe && <MessageUnsubscribeButton key={message.id} messageId={message.id} variant="row" />}
 				<Tooltip label={t("common.archive")}>
-					<Button type="button" variant="ghost" size="sm" onClick={() => void onAction("archive")} aria-label={t("common.archive")}>
+					<Button type="button" variant="ghost" size="icon" className="mailos-row-action" onClick={() => void onAction("archive")} aria-label={t("common.archive")}>
 						<Archive className="h-4 w-4" />
 					</Button>
 				</Tooltip>
 				<Tooltip label={t("common.trash")}>
-					<Button type="button" variant="ghost" size="sm" onClick={() => void onAction("trash")} aria-label={t("common.trash")}>
+					<Button type="button" variant="ghost" size="icon" className="mailos-row-action" onClick={() => void onAction("trash")} aria-label={t("common.trash")}>
 						<Trash2 className="h-4 w-4" />
 					</Button>
 				</Tooltip>
 				<Tooltip label={readAction === "read" ? t("common.markRead") : t("common.markUnread")}>
-					<Button type="button" variant="ghost" size="sm" onClick={() => void onAction(readAction)} aria-label={readAction === "read" ? t("common.markRead") : t("common.markUnread")}>
+					<Button type="button" variant="ghost" size="icon" className="mailos-row-action" onClick={() => void onAction(readAction)} aria-label={readAction === "read" ? t("common.markRead") : t("common.markUnread")}>
 						{readAction === "read" ? <MailOpen className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
 					</Button>
 				</Tooltip>
 				<Tooltip label={snoozed ? t("common.unsnooze") : t("common.snooze")}>
-					<Button type="button" variant="ghost" size="sm" onClick={() => {
+					<Button type="button" variant="ghost" size="icon" className="mailos-row-action" onClick={() => {
 						if (snoozed) {
 							void unsnoozeMessage(message.id);
 							return;
@@ -76,8 +76,9 @@ export function MessageListRowActions({ message, onAction }: MessageListRowActio
 					<div className="space-y-4">
 						<div className="grid gap-2 sm:grid-cols-3">
 							{snoozePresets.map((preset) => (
-								<Button key={preset.labelKey} type="button" variant="outline" size="sm" aria-pressed={snoozedUntil === preset.value} onClick={() => setSnoozedUntil(preset.value)}>
-									{t(preset.labelKey)}
+								<Button key={preset.labelKey} type="button" variant="outline" size="sm" className="h-auto min-h-11 flex-col gap-0 py-1.5" aria-pressed={snoozedUntil === preset.value} onClick={() => setSnoozedUntil(preset.value)}>
+									<span className="block">{t(preset.labelKey)}</span>
+								<span className="block text-xs font-normal opacity-75">{preset.time}</span>
 								</Button>
 							))}
 						</div>

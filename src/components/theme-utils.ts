@@ -3,15 +3,16 @@ export type ThemePreference = "light" | "dark" | "system";
 export const THEME_STORAGE_KEY = "mailos-theme";
 export const THEME_CHANGED_EVENT = "mailos:theme-changed";
 
-/** Accent colours each person can pick (Settings → Inbox → Accent colour). The CSS lives at the end
+/** Accent colours each person can pick (Settings → Inbox). The CSS lives at the end
  * of globals.css; "blue" is the original palette and needs no override. */
 export const ACCENTS = [
-	{ id: "mailos", label: "MailOS Classic (black & white)", swatch: "#111111" },
-	{ id: "blue", label: "Ocean Blue", swatch: "#2563eb" },
-	{ id: "emerald", label: "Emerald", swatch: "#059669" },
-	{ id: "violet", label: "Violet", swatch: "#7c3aed" },
-	{ id: "orange", label: "Sunset Orange", swatch: "#ea580c" },
-	{ id: "rose", label: "Rose", swatch: "#e11d48" },
+	{ id: "mailos", labelKey: "accent.mailos", swatch: "#111111" },
+	{ id: "teal", labelKey: "accent.teal", swatch: "#0d9488" },
+	{ id: "blue", labelKey: "accent.blue", swatch: "#2563eb" },
+	{ id: "emerald", labelKey: "accent.emerald", swatch: "#059669" },
+	{ id: "violet", labelKey: "accent.violet", swatch: "#7c3aed" },
+	{ id: "orange", labelKey: "accent.orange", swatch: "#ea580c" },
+	{ id: "rose", labelKey: "accent.rose", swatch: "#e11d48" },
 ] as const;
 export type AccentId = (typeof ACCENTS)[number]["id"] | "custom";
 const ACCENT_IDS: string[] = [...ACCENTS.map((accent) => accent.id), "custom"];

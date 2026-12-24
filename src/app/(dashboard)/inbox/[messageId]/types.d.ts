@@ -13,6 +13,8 @@ export type MessageDetailResponse = {
 	unsubscribeViaBody?: string | null;
 	/** ISO time a queued message is waiting to be sent, when it is a scheduled send. */
 	scheduledAt?: string | null;
+	/** The daily sending limit was reached, so the message waits until `scheduledAt`. */
+	heldForLimit?: boolean;
 	error?: string;
 };
 

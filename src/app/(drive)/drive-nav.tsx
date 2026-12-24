@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PoweredBy } from "@/components/sidebar-footer";
-import { AppSwitcherLinks } from "@/components/app-switcher-links";
 import { useSidebar } from "@/components/sidebar-state";
 import { authFetch } from "@/lib/auth/client";
 import { formatDriveSize } from "@/lib/drive/utils";
@@ -133,10 +132,10 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="min-h-0 flex-1 overflow-y-auto px-3 pt-1">
+			<div className={clsx("min-h-0 flex-1 overflow-y-auto pt-1", "px-3")}>
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger asChild>
-						<button type="button" aria-label={t("drive.new")} className={clsx("mb-4 flex h-14 items-center gap-3 rounded-2xl bg-white text-sm font-medium text-neutral-800 shadow-md transition-shadow hover:shadow-lg", compact ? "w-14 justify-center" : "w-fit px-5")}>
+						<button type="button" aria-label={t("drive.new")} className={clsx("mailos-solid mb-4 flex h-11 items-center justify-center gap-3 rounded-full text-sm font-medium", compact ? "w-11" : "w-full px-5")}>
 							<Plus size={22} />{!compact && t("drive.new")}
 						</button>
 					</DropdownMenu.Trigger>
@@ -155,8 +154,8 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 						// Attachments takes trashed attachments back.
 						const target: DriveDropTarget | null = key === "my" ? { kind: "folder", id: null } : key === "trash" ? { kind: "trash" } : key === "attachments" ? { kind: "attachments" } : null;
 						return (
-							<Link key={key} href={href} onClick={onNavigate} {...(target ? dropProps(key, target) : {})} aria-current={active ? "page" : undefined} title={compact ? label : undefined} className={clsx("flex h-10 items-center gap-3 rounded-full text-sm", compact ? "w-10 justify-center" : "px-4", dropKey === key ? dropHighlight : active ? "bg-blue-100 font-medium text-blue-900" : "text-neutral-700 hover:bg-neutral-200/60")}>
-								<Icon size={16} />{!compact && label}
+							<Link key={key} href={href} onClick={onNavigate} {...(target ? dropProps(key, target) : {})} aria-current={active ? "page" : undefined} title={compact ? label : undefined} className={clsx("flex h-9 items-center gap-3 rounded-[10px] text-sm max-md:h-11 max-md:text-base", compact ? "w-11 justify-center" : "px-3", dropKey === key ? dropHighlight : active ? "mailos-nav-item mailos-nav-active font-semibold" : "mailos-nav-item text-neutral-700")}>
+								<Icon size={18} />{!compact && label}
 							</Link>
 						);
 					})}
@@ -164,17 +163,17 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 				{!compact && (
 					<div className="mt-3">
 						<div className="flex items-center gap-1">
-							<button type="button" onClick={toggleFolders} aria-expanded={foldersOpen} aria-label={t("drive.foldersToggle")} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full px-4 text-xs font-semibold uppercase tracking-wide text-neutral-500 hover:bg-neutral-200/60">
+							<button type="button" onClick={toggleFolders} aria-expanded={foldersOpen} aria-label={t("drive.foldersToggle")} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-neutral-500 hover:text-neutral-800">
 								<ChevronRight size={14} className={clsx("transition-transform", foldersOpen && "rotate-90")} />{t("drive.folders")}
 							</button>
 							<button type="button" onClick={() => { setFolderName(""); setCreating(true); }} aria-label={t("drive.newFolder")} title={t("drive.newFolder")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-800"><Plus size={16} /></button>
 						</div>
 						{foldersOpen && (
 							<ul className="mt-0.5 space-y-0.5">
-								{rows.length === 0 && <li className="px-4 py-1.5 text-xs text-neutral-500">{t("drive.noFolders")}</li>}
+								{rows.length === 0 && <li className="px-3 py-1.5 text-xs text-neutral-500">{t("drive.noFolders")}</li>}
 								{rows.map((folder) => (
 									<li key={folder.id}>
-										<Link href={`/drive?folder=${encodeURIComponent(folder.id)}`} onClick={onNavigate} {...dropProps(folder.id, { kind: "folder", id: folder.id })} aria-current={activeFolder === folder.id ? "page" : undefined} style={{ paddingLeft: 16 + folder.depth * 14 }} className={clsx("flex h-8 items-center gap-2 rounded-full pr-3 text-sm", dropKey === folder.id ? dropHighlight : activeFolder === folder.id ? "bg-blue-100 font-medium text-blue-900" : "text-neutral-700 hover:bg-neutral-200/60")}>
+										<Link href={`/drive?folder=${encodeURIComponent(folder.id)}`} onClick={onNavigate} {...dropProps(folder.id, { kind: "folder", id: folder.id })} aria-current={activeFolder === folder.id ? "page" : undefined} style={{ paddingInlineStart: 12 + folder.depth * 14 }} className={clsx("flex h-8 items-center gap-2 rounded-[10px] pe-3 text-sm max-md:h-11", dropKey === folder.id ? dropHighlight : activeFolder === folder.id ? "mailos-nav-item mailos-nav-active font-semibold" : "mailos-nav-item text-neutral-700")}>
 											<Folder size={14} className="shrink-0 text-amber-500" /><span className="truncate">{folder.name}</span>
 										</Link>
 									</li>
@@ -196,7 +195,6 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 							</div>
 						) : <p className="mb-2 text-xs text-neutral-600">{t("drive.storageUsed", { size: formatDriveSize(storage.used) })}</p>
 					)}
-					<AppSwitcherLinks current="drive" className="-mx-3 mb-3 border-t border-neutral-200/70 pt-2" />
 					<PoweredBy className="" />
 				</div>
 			)}

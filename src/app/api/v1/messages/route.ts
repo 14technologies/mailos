@@ -3,6 +3,7 @@ import { eq, desc, and, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { getEnv } from "@/lib/cloudflare";
 import { authenticateApiKey, requireScope } from "@/lib/api/auth";
+import { parseListLimit } from "@/lib/api/list-limit";
 import { getDb } from "@/db";
 import { messages, users } from "@/db/schema";
 import { getMailboxAccessLevel, listAccessibleMailboxIds } from "@/lib/mailboxes/access";
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
 	const mailboxId = url.searchParams.get("mailboxId");
 	const direction = url.searchParams.get("direction");
 	const query = url.searchParams.get("q")?.trim();
-	const limit = Math.min(Number(url.searchParams.get("limit") ?? 50), 100);
+	const limit = parseListLimit(url.searchParams.get("limit"), 50, 100);
 
 	const db = getDb(env);
 	const [user] = await db.select().from(users).where(eq(users.id, auth.userId)).limit(1);

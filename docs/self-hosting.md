@@ -19,21 +19,24 @@ container): the SQLite database, raw messages, attachments and backups.
 
 Behind a reverse proxy, set `APP_URL=https://mail.example.com` so links in
 password-reset mail and the JMAP session point at the public address, and
-forward WebSocket upgrades for `/api/realtime`. Passkeys also bind to this
+forward WebSocket upgrades for `/api/realtime`. Without `APP_URL` the proxy must
+pass the original `Host` (or `X-Forwarded-Host`); otherwise saving anything
+answers "Invalid origin". Set `TRUST_PROXY=1` only when every request comes
+through your proxy: MailOS then takes the visitor's address from
+`X-Forwarded-For` for sign-in limits and the activity log. Passkeys also bind to this
 origin, so they need `APP_URL` (or a direct HTTPS connection) to work.
 
 ### PWA and push notifications
 
-MailOS can be installed as a PWA and can deliver new-mail notifications
-after the browser is closed. Generate one VAPID key pair for the installation:
+MailOS can be installed as a PWA and can deliver notifications for new mail and
+calendar reminders after the browser is closed. It creates the key pair for this
+the first time it is needed and keeps it with the stored files
+(`config/web-push-keys`), so there is nothing to set up. Several servers that
+share a store use the same pair.
 
-```bash
-npm run push:keys
-```
-
-Set the printed `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` values in the
-runtime environment, plus `VAPID_SUBJECT` as either a `mailto:` contact or the
-public HTTPS URL of the installation. Keep the private key secret. Browsers
+To use your own keys, run `npm run push:keys` and set `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` contact or the public HTTPS
+URL) in the runtime environment. They win over the stored pair. Browsers
 require HTTPS for service workers and Web Push (localhost is the development
 exception). Users can then enable push under **Settings → Inbox → Notifications**.
 
@@ -97,6 +100,7 @@ and the DNS page shows what to set by hand.
 | `DATABASE_URL` | unset | Use PostgreSQL, MySQL or libSQL instead of the SQLite file in `DATA_DIR`; see [Databases](databases.md). Migrations are applied on start. |
 | `DATABASE_DRIVER` | inferred | Only to override the driver inferred from `DATABASE_URL` |
 | `APP_URL` | request origin | Public URL behind a proxy |
+| `TRUST_PROXY` | unset | `1` takes the visitor's address from the proxy's headers |
 | `SMTP_INBOUND_PORT` | `25` | Inbound SMTP; `0` disables |
 | `MAIL_HOSTNAME` | `mail.<domain>` | Host the MX record points at; SMTP banner |
 | `SMTP_MAX_SIZE` | 36 MiB | Largest raw inbound message; allows for encoding overhead on up to 25 MB of attachments. Oversized mail receives an SMTP rejection, which the sender's mail provider can report as a delivery failure. |
@@ -104,16 +108,16 @@ and the DNS page shows what to set by hand.
 | `SMTP_URL` | unset | Outbound relay |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` | Trust self-signed relay certificates when `false` |
 | `CF_ACCOUNT_ID`, `CF_TOKEN` | unset | Cloudflare Email Sending, and zone management if the token allows |
-| `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_ENDPOINT` | unset | Store blobs in Backblaze B2 (all four required) instead of files under `/data/blobs`; see [Deployment](deployment.md#object-storage-r2-or-backblaze-b2) |
+| `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_ENDPOINT` | unset | Store blobs in Backblaze B2 (all four required) instead of files under `/data/blobs`; see [Deployment](deployment.md#object-storage-r2-backblaze-b2-or-aws-s3) |
 | `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | unset | Store blobs in AWS S3; the keys fall back to `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Backblaze wins if both are set |
 | `RESEND_API_KEY` | unset | Resend key, used when none is saved in the app |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | unset | Amazon SES credentials, used when none are saved in the app |
 | `INBOUND_WEBHOOK_SECRET` | unset | Enables `/api/inbound` for the relay Worker |
 | `INBOUND_REQUIRE_SIGNED_HEADERS` | unset | Set to `1` once the relay Worker is updated: refuses relays that do not sign the header map with a timestamp (older relays stay accepted without it, and their requests can be replayed) |
 | `TURNSTILE_SECRET_KEY` | unset | Bot protection on login and reset forms (`NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build time) |
-| `VAPID_PUBLIC_KEY` | unset | Public Web Push application-server key |
-| `VAPID_PRIVATE_KEY` | unset | Secret Web Push application-server key |
-| `VAPID_SUBJECT` | unset | Web Push contact URI (`mailto:` or HTTPS) |
+| `VAPID_PUBLIC_KEY` | unset | Your own public Web Push key; MailOS makes a pair when unset |
+| `VAPID_PRIVATE_KEY` | unset | The private key that belongs to it |
+| `VAPID_SUBJECT` | unset | Web Push contact (`mailto:` or HTTPS); taken from `APP_URL` or the first domain when unset |
 | `AI_BASE_URL` | unset | OpenAI-compatible model API base URL for the assistant |
 | `AI_API_KEY` | unset | Server-only key for that model API |
 | `AI_MODEL` | `gpt-4o-mini` | Model ID supported by the configured API |
@@ -134,7 +138,7 @@ and the DNS page shows what to set by hand.
 
 Set `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the container environment to configure the built-in assistant. These values stay on the server. Assistant chat is available by default when a provider is configured; a mailbox manager can change its writing instructions and availability through the settings button in the assistant panel. Automatic reply drafts remain off until enabled there. Auto-draft work is recorded in SQLite and retried after a restart by the local scheduler. AI failure does not reject inbound mail. Out-of-office auto-replies and AI auto-drafts are separate features; turn off out-of-office replies before enabling auto-drafts for a mailbox.
 
-The MCP endpoint is `/mcp`. Create a dedicated mailbox-scoped Bearer key in **Assistant → MCP** and give the key to a client that supports custom HTTP headers. The endpoint uses Streamable HTTP; `request_send` gives the client a review URL, and only an authenticated MailOS browser session can confirm delivery. MCP read and draft tools remain available when no AI model is configured.
+The MCP endpoint is `/mcp`. Connect an AI app by signing in, or create a key in **Settings → API keys** with **Allow MCP access**. Every permission starts ticked, including sending without asking; untick what the AI should not do. See [Email assistant and MCP](email-assistant-and-mcp.md). MCP works without an AI model.
 
 ## Running without Docker
 

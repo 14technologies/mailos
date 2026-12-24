@@ -4,6 +4,14 @@ import type { ImportDestination } from "@/lib/import/destination-types";
 import { splitMboxMessages } from "@/lib/import/mbox";
 import type { ImportMessageInput } from "@/lib/import/types";
 
+/** Says what is wrong with an upload in words the user can act on. Nothing of it is imported. */
+export class ImportUploadError extends Error {
+	constructor(message: string, readonly status = 400) {
+		super(message);
+		this.name = "ImportUploadError";
+	}
+}
+
 const MAX_IMPORT_REQUEST_SIZE = 25 * 1024 * 1024;
 /** Without `background`, the request imports inline (the Takeout uploader), so it stays small. */
 const MAX_INLINE_IMPORT_MESSAGES = 100;
@@ -61,6 +69,7 @@ export async function parseImportForm(request: Request): Promise<{
 	const background = form.get("background") === "1";
 	const files = form.getAll("files").filter((value): value is File => value instanceof File && value.size > 0);
 	const messages: ImportMessageInput[] = [];
+	const unsupported: string[] = [];
 
 	for (const file of files) {
 		if (isMboxFile(file.name, file.type)) {
@@ -74,7 +83,17 @@ export async function parseImportForm(request: Request): Promise<{
 
 		if (isEmlFile(file.name, file.type) || file.type === "") {
 			messages.push({ filename: file.name, raw: await file.arrayBuffer(), ...getMessageFlags(flags, file.name) });
+		} else {
+			unsupported.push(file.name);
 		}
+	}
+	if (unsupported.length) {
+		throw new ImportUploadError(`Only .eml and .mbox files can be imported. Remove these files and try again: ${unsupported.slice(0, 5).join(", ")}`);
+	}
+	const maxMessages = background ? MAX_BACKGROUND_IMPORT_MESSAGES : MAX_INLINE_IMPORT_MESSAGES;
+	if (messages.length > maxMessages) {
+		// 413 like an upload that is too big, so the .mbox reader splits its batch.
+		throw new ImportUploadError(`One upload can hold ${maxMessages} messages and this one has ${messages.length}. Nothing was imported. Send it in smaller parts.`, 413);
 	}
 
 	return {
@@ -83,6 +102,6 @@ export async function parseImportForm(request: Request): Promise<{
 		destinationValue,
 		filenames: files.map((file) => file.name),
 		background,
-		messages: messages.slice(0, background ? MAX_BACKGROUND_IMPORT_MESSAGES : MAX_INLINE_IMPORT_MESSAGES),
+		messages,
 	};
 }

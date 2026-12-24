@@ -33,6 +33,10 @@ export type Message = {
 	hasUnsubscribe?: boolean;
 	/** When a scheduled send will go out; set on rows in the Scheduled list. */
 	scheduledAt?: string | null;
+	/** The daily sending limit was reached, so the message waits until `scheduledAt`. */
+	heldForLimit?: boolean;
+	/** On mail sent from a shared inbox: the person who sent it. */
+	sentByName?: string | null;
 	/** Opens counted by the read-receipt pixel; absent when the message was sent without one. */
 	openCount?: number;
 	threadId: string | null;

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import type { GeneralSettings } from "./types";
 import { loadGeneralSettings, saveGeneralSettings } from "./utils";
 
 export default function GeneralSettingsPage() {
@@ -15,15 +16,22 @@ export default function GeneralSettingsPage() {
 	const [loaded, setLoaded] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [status, setStatus] = useState("");
-	const [unlimited, setUnlimited] = useState(true);
-	const [limitGb, setLimitGb] = useState(10);
+	const [usePlanLimit, setUsePlanLimit] = useState(true);
+	const [planLimitGb, setPlanLimitGb] = useState(1);
+	const [limitGb, setLimitGb] = useState(1);
 	const [driveSaving, setDriveSaving] = useState(false);
 	const [driveStatus, setDriveStatus] = useState("");
+
+	function showDriveLimit(settings: GeneralSettings) {
+		setUsePlanLimit(settings.driveStorageLimitGb === null);
+		setPlanLimitGb(settings.drivePlanLimitGb);
+		setLimitGb(settings.driveStorageLimitGb ?? settings.drivePlanLimitGb);
+	}
 
 	useEffect(() => {
 		let active = true;
 		void loadGeneralSettings().then((settings) => {
-			if (active) { setMaxMb(settings.outboundAttachmentMaxMb); setUnlimited(settings.driveStorageLimitGb === null); if (settings.driveStorageLimitGb !== null) setLimitGb(settings.driveStorageLimitGb); setLoaded(true); }
+			if (active) { setMaxMb(settings.outboundAttachmentMaxMb); showDriveLimit(settings); setLoaded(true); }
 		}).catch((error) => { if (active) setStatus(error instanceof Error ? error.message : t("general.loadFailed")); });
 		return () => { active = false; };
 	}, [t]);
@@ -46,9 +54,8 @@ export default function GeneralSettingsPage() {
 		setDriveSaving(true);
 		setDriveStatus("");
 		try {
-			const settings = await saveGeneralSettings({ driveStorageLimitGb: unlimited ? null : limitGb });
-			setUnlimited(settings.driveStorageLimitGb === null);
-			if (settings.driveStorageLimitGb !== null) setLimitGb(settings.driveStorageLimitGb);
+			const settings = await saveGeneralSettings({ driveStorageLimitGb: usePlanLimit ? null : limitGb });
+			showDriveLimit(settings);
 			setDriveStatus(t("general.driveSaved"));
 		} catch (error) {
 			setDriveStatus(error instanceof Error ? error.message : t("general.saveFailed"));
@@ -69,11 +76,11 @@ export default function GeneralSettingsPage() {
 		<Card className="rounded-3xl border-0 bg-white p-6">
 			<CardHeader className="py-0"><CardTitle>{t("general.drive")}</CardTitle></CardHeader>
 			<CardContent className="pt-6"><form onSubmit={saveDrive} className="space-y-4">
-				<div className="flex items-center gap-3"><Switch id="drive-unlimited" checked={unlimited} onCheckedChange={setUnlimited} disabled={!loaded || driveSaving} /><Label htmlFor="drive-unlimited">{t("general.driveUnlimited")}</Label></div>
-				{!unlimited && <div className="space-y-2"><Label htmlFor="drive-limit">{t("general.driveLimit")}</Label><Input id="drive-limit" type="number" min="0.01" max="1000000" step="any" value={limitGb} onChange={(event) => setLimitGb(Number(event.target.value))} disabled={!loaded || driveSaving} className="max-w-40" required /></div>}
+				<div className="flex items-center gap-3"><Switch id="drive-plan-limit" checked={usePlanLimit} onCheckedChange={setUsePlanLimit} disabled={!loaded || driveSaving} /><Label htmlFor="drive-plan-limit">{loaded ? t("general.driveUsePlan", { limit: planLimitGb }) : t("common.loading")}</Label></div>
+				{!usePlanLimit && <div className="space-y-2"><Label htmlFor="drive-limit">{t("general.driveLimit")}</Label><Input id="drive-limit" type="number" min="0.01" max={planLimitGb} step="any" value={limitGb} onChange={(event) => setLimitGb(Number(event.target.value))} disabled={!loaded || driveSaving} className="max-w-40 max-md:h-11" required /></div>}
 				<p className="text-sm text-neutral-500">{t("general.driveHint")}</p>
 				{driveStatus && <p role="status" className="text-sm text-neutral-700">{driveStatus}</p>}
-				<Button type="submit" disabled={!loaded || driveSaving || (!unlimited && !(limitGb > 0))}>{driveSaving ? t("common.saving") : t("general.save")}</Button>
+				<Button type="submit" disabled={!loaded || driveSaving || (!usePlanLimit && !(limitGb > 0 && limitGb <= planLimitGb))}>{driveSaving ? t("common.saving") : t("general.save")}</Button>
 			</form></CardContent>
 		</Card>
 	</div>;

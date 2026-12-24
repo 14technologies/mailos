@@ -5,6 +5,7 @@ import { getContactAvatarMap, getContactDisplayNameMap } from "@/lib/contacts/se
 import { getSenderDisplayName } from "@/lib/contacts/utils";
 import { getFirstEmailAddressEntry, normalizeEmailAddress } from "@/lib/email/address";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
+import { getSentByNames } from "@/lib/mailboxes/sent-by";
 import type { SessionUser } from "@/lib/auth/types";
 
 /**
@@ -81,6 +82,8 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 		rows.map((row) => row.fromAddr),
 	);
 
+	const sentByNames = await getSentByNames(db, message.mailboxId, rows.filter((row) => row.direction === "outbound").map((row) => row.id));
+
 	return {
 		threadId: message.threadId,
 		messages: rows.map((row) => ({
@@ -89,6 +92,7 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 			fromContactHasAvatar: contactAvatarMap.get(normalizeEmailAddress(row.fromAddr)) ?? false,
 			toContactName:
 				contactMap.get(normalizeEmailAddress(getFirstEmailAddressEntry(row.toAddr)))?.displayName ?? null,
+			sentByName: sentByNames.get(row.id) ?? null,
 			attachments: attachmentsByMessage.get(row.id) ?? [],
 		})),
 	};

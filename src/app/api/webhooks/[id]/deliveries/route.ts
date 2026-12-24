@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { webhookDeliveries } from "@/db/schema";
+import { parseListLimit } from "@/lib/api/list-limit";
 import { loadOwnedWebhook } from "../utils";
 import type { WebhookRouteParams } from "../types";
 
@@ -12,7 +13,7 @@ export async function GET(request: Request, { params }: WebhookRouteParams) {
 	if (loaded.error) return loaded.error;
 
 	const url = new URL(request.url);
-	const limit = Math.min(Number(url.searchParams.get("limit") ?? 25), 100);
+	const limit = parseListLimit(url.searchParams.get("limit"), 25, 100);
 	const status = url.searchParams.get("status");
 
 	const rows = await loaded.db
@@ -20,7 +21,7 @@ export async function GET(request: Request, { params }: WebhookRouteParams) {
 		.from(webhookDeliveries)
 		.where(eq(webhookDeliveries.webhookId, id))
 		.orderBy(desc(webhookDeliveries.createdAt))
-		.limit(Number.isFinite(limit) && limit > 0 ? limit : 25);
+		.limit(limit);
 
 	const filtered = status ? rows.filter((row) => row.status === status) : rows;
 

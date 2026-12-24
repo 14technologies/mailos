@@ -138,6 +138,28 @@ test("when every service is full the send fails with a clear message", async () 
 	);
 });
 
+test("a message with more recipients than any service's limit is refused instead of waiting forever", async () => {
+	const attempts = [
+		{ key: "resend", dailyLimit: 20, send: ok("resend") },
+		{ key: "mailgun", dailyLimit: 0, monthlyLimit: 30, send: ok("mailgun") },
+	];
+	await assert.rejects(overflow.runOverflow(env, attempts, 40), (error) => /40 recipients/.test(error.message) && !overflow.isDailyLimitError(error));
+	assert.equal((await overflow.runOverflow(env, attempts, 25)).provider, "mailgun");
+	// Too many for today only: this one can wait.
+	await assert.rejects(overflow.runOverflow(env, attempts, 25), overflow.isDailyLimitError);
+});
+
+test("Amazon SES at its daily quota holds or moves the mail like the others", async () => {
+	const error = new Error("Daily message quota exceeded.");
+	assert.equal(overflow.isDailyLimitError(error), true);
+	assert.equal(overflow.isDailyLimitError(new Error("Maximum sending rate exceeded.")), false);
+	const result = await overflow.runOverflow(env, [
+		{ key: "ses", dailyLimit: 0, send: async () => { throw error; } },
+		{ key: "brevo", dailyLimit: 300, send: ok("brevo") },
+	], 1);
+	assert.equal(result.provider, "brevo");
+});
+
 test("Mailjet drops headers it sets itself and keeps inline images inline", () => {
 	const payload = overflow.mailjetPayload({
 		from: "\"Acme Sales\" <sales@acme.test>",
