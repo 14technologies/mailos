@@ -16,6 +16,7 @@ await build({
 			export { getDb } from "./src/db/index.ts";
 			export { resolveThreadId } from "./src/lib/email/threading.ts";
 			export { joinLooseReplies } from "./src/lib/email/loose-replies.ts";
+			export { getMessageThreadForUser } from "./src/lib/email/thread-view.ts";
 			export { answersSubject, baseSubject } from "./src/lib/email/reply-subject.ts";
 		`,
 		resolveDir: root,
@@ -26,7 +27,7 @@ await build({
 	alias: { "next/headers": "next/headers.js", "next/server": "next/server.js", "cloudflare:workers": "./server/runtime/cloudflare-workers.ts" },
 	logLevel: "silent",
 });
-const { SqliteDatabase, applyMigrations, getDb, resolveThreadId, joinLooseReplies, answersSubject, baseSubject } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
+const { SqliteDatabase, applyMigrations, getDb, resolveThreadId, joinLooseReplies, getMessageThreadForUser, answersSubject, baseSubject } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 
 const NOW = new Date("2026-12-25T10:00:00Z");
 const ago = (days) => Math.floor(NOW.getTime() / 1000) - days * 86400;
@@ -38,7 +39,7 @@ async function open(t) {
 	database.db.exec("PRAGMA foreign_keys = OFF");
 	const insert = database.db.prepare("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, status, provider_message_id, in_reply_to, thread_id, created_at) VALUES (?, 'u', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
 	const add = (id, row) => insert.run(id, row.mailbox ?? "mine", row.direction, row.from, row.to, row.subject, row.status ?? (row.direction === "outbound" ? "sent" : "received"), `<${id}@own>`, row.inReplyTo ?? null, row.thread, row.at);
-	return { env: { DB: database, MAILOS_RUNTIME: "node" }, add, thread: (id) => database.db.prepare("SELECT thread_id AS t FROM messages WHERE id = ?").get(id).t };
+	return { env: { DB: database, MAILOS_RUNTIME: "node" }, sql: (text) => database.db.exec(text), add, thread: (id) => database.db.prepare("SELECT thread_id AS t FROM messages WHERE id = ?").get(id).t };
 }
 
 test("subjects match across reply prefixes and automatic replies, not across different topics", () => {
@@ -87,4 +88,21 @@ test("a conversation that opens with a reply is joined once, with what followed,
 	// "pair" answers the newest offer sent before it; the user's own answer moves along.
 	assert.deepEqual(["loose", "spam", "fresh", "pair1", "pair2", "answer"].map(thread), ["t-sent", "t-spam", "t-fresh", "t-whole", "t-whole", "t-whole"]);
 	assert.equal(await joinLooseReplies(env, NOW), 0);
+});
+
+test("opening a received reply shows the email it answers first", async (t) => {
+	const { env, sql, add } = await open(t);
+	const recent = (days) => Math.floor(Date.now() / 1000) - days * 86400;
+	sql("INSERT INTO users (id, email, name, password_hash, role, created_at) VALUES ('u', 'me@own', 'Me', 'x', 'user', 1)");
+	sql("INSERT INTO domains (id, user_id, hostname, zone_id, created_at) VALUES ('d', 'u', 'own', 'z', 1)");
+	sql("INSERT INTO mailboxes (id, user_id, domain_id, local_part, created_at) VALUES ('mine', 'u', 'd', 'me', 1)");
+	add("sent", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Offer", thread: "t-sent", at: recent(5) });
+	add("reply", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<x@amazonses.com>", thread: "t-reply", at: recent(4) });
+	add("mine-again", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Re: Offer", inReplyTo: "<reply@own>", thread: "t-reply", at: recent(3) });
+
+	const user = { id: "u", email: "me@own", name: "Me", role: "user" };
+	const { threadId, messages } = await getMessageThreadForUser(env, user, "mine-again");
+	assert.equal(threadId, "t-sent");
+	assert.deepEqual(messages.map((message) => message.id), ["sent", "reply", "mine-again"]);
+	assert.equal(await getMessageThreadForUser(env, { ...user, id: "someone-else" }, "reply"), null);
 });
