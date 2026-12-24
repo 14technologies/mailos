@@ -40,11 +40,11 @@ export async function findSentOriginal(db: Db, input: SentOriginalInput): Promis
 	return original ? { id: original.id, threadId: original.threadId } : null;
 }
 
-type LooseReply = Pick<typeof messages.$inferSelect, "id" | "mailboxId" | "threadId" | "providerMessageId" | "fromAddr" | "subject" | "spamVerdict" | "createdAt">;
+type LooseReply = Pick<typeof messages.$inferSelect, "id" | "mailboxId" | "threadId" | "providerMessageId" | "fromAddr" | "subject" | "spamVerdict" | "spamAnalysisError" | "createdAt">;
 
 /** A forged sender and a guessed subject must not get mail into a private conversation, so doubtful mail stays apart. */
-export function trustedForSubjectMatch(verdict: string | null | undefined): boolean {
-	return !verdict || verdict === "inbox";
+export function trustedForSubjectMatch(verdict: string | null | undefined, analysisError?: string | null): boolean {
+	return !analysisError && (!verdict || verdict === "inbox");
 }
 
 /**
@@ -52,7 +52,7 @@ export function trustedForSubjectMatch(verdict: string | null | undefined): bool
  * it, into the conversation of that email. A reply with something before it is left where it is.
  */
 export async function joinLooseReply(db: Db, reply: LooseReply): Promise<string | null> {
-	if (!reply.mailboxId || !reply.threadId || !trustedForSubjectMatch(reply.spamVerdict)) return null;
+	if (!reply.mailboxId || !reply.threadId || !trustedForSubjectMatch(reply.spamVerdict, reply.spamAnalysisError)) return null;
 	// Any other thread id means the answered email was known once and has been deleted since: that is not a loose reply.
 	if (reply.threadId !== normalizeMessageId(reply.providerMessageId)) return null;
 	const [before] = await db
@@ -75,7 +75,7 @@ export async function joinLooseReplies(env: CloudflareEnv, now = new Date()): Pr
 	const replies = await db
 		.select({
 			id: messages.id, mailboxId: messages.mailboxId, threadId: messages.threadId, providerMessageId: messages.providerMessageId,
-			fromAddr: messages.fromAddr, subject: messages.subject, spamVerdict: messages.spamVerdict, createdAt: messages.createdAt,
+			fromAddr: messages.fromAddr, subject: messages.subject, spamVerdict: messages.spamVerdict, spamAnalysisError: messages.spamAnalysisError, createdAt: messages.createdAt,
 		})
 		.from(messages)
 		.where(and(

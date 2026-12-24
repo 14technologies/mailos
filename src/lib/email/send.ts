@@ -115,7 +115,7 @@ export async function sendEmail(
 	let input = request;
 	if (input.inReplyTo) {
 		// The answered email decides the conversation: the id a page or a draft holds may be from before that email moved.
-		const parent = await findReplyParent(db, sender.mailboxId, { inReplyTo: input.inReplyTo });
+		const parent = await findReplyParent(db, sender.mailboxId, { inReplyTo: input.inReplyTo, threadId: input.threadId });
 		if (parent && input.threadId) input = { ...input, threadId: parent.threadId ?? input.threadId };
 		else if (parent) input = { ...input, threadId: parent.threadId, inReplyTo: parent.inReplyTo ?? input.inReplyTo, references: input.references?.length ? input.references : parent.references };
 	}

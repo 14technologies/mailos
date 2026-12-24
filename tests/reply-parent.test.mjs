@@ -46,6 +46,16 @@ test("a reply joins the conversation of the email it answers, however that email
 	assert.equal(await findReplyParent(db, "mine", { inReplyTo: "nine@x" }), null);
 	assert.equal(await findReplyParent(db, "mine", { threadId: "thread-9" }), null);
 	assert.equal(await findReplyParent(db, "mine", {}), null);
+
+	// One email sent to two addresses of the mailbox is stored twice: the copy being answered decides.
+	add.run("copy_1", "mine", "inbound", "received", "<twice@x>", null, "twice@x", 5);
+	add.run("copy_2", "mine", "inbound", "received", "<twice@x>", null, "thr_2", 6);
+	add.run("copy_3", "mine", "inbound", "trash", "<twice@x>", null, "thr_3", 7);
+	const conversation = async (reply) => (await findReplyParent(db, "mine", { inReplyTo: "twice@x", ...reply })).threadId;
+	assert.equal(await conversation({ threadId: "twice@x" }), "twice@x");
+	assert.equal(await conversation({ threadId: "thr_2" }), "thr_2");
+	// An id that is gone falls back to the newest copy that was not thrown away.
+	assert.equal(await conversation({ threadId: "gone" }), "thr_2");
 });
 
 function REFERENCES(database) {

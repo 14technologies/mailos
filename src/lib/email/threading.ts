@@ -69,6 +69,9 @@ export async function resolveThreadId(db: Db, input: ResolveThreadInput): Promis
 			return newId("thr");
 		}
 		if (input.senderAddress && input.subject) {
+			// The answered email may be deleted while its conversation, which carries its id, is still here.
+			const [rest] = await db.select({ threadId: messages.threadId }).from(messages).where(and(eq(messages.mailboxId, input.mailboxId), inArray(messages.threadId, candidates))).limit(1);
+			if (rest?.threadId) return await isThreadParticipant(db, input.mailboxId, rest.threadId, input.senderAddress) ? rest.threadId : newId("thr");
 			const original = await findSentOriginal(db, { mailboxId: input.mailboxId, senderAddress: input.senderAddress, subject: input.subject, receivedAt: input.receivedAt ?? new Date() });
 			if (original?.threadId) return original.threadId;
 		}
@@ -88,6 +91,7 @@ export type ReplyParent = { inReplyTo: string | null; references: string[]; thre
 /**
  * The stored message a reply answers, within one mailbox. An AI app or the API may name it by its
  * Message-ID, by its MailOS id, or only by the conversation; then the newest message there counts.
+ * A mailbox can hold the same email twice (sent to two of its addresses): the copy in the given conversation wins.
  */
 export async function findReplyParent(db: Db, mailboxId: string, reply: { inReplyTo?: string | null; threadId?: string | null }): Promise<ReplyParent | null> {
 	const id = normalizeMessageId(reply.inReplyTo);
@@ -95,12 +99,15 @@ export async function findReplyParent(db: Db, mailboxId: string, reply: { inRepl
 		? or(eq(messages.id, id), inArray(messages.providerMessageId, [id, `<${id}>`]))
 		: reply.threadId ? eq(messages.threadId, reply.threadId) : null;
 	if (!match) return null;
-	const [parent] = await db
-		.select({ providerMessageId: messages.providerMessageId, references: messages.references, threadId: messages.threadId })
+	const copies = await db
+		.select({ providerMessageId: messages.providerMessageId, references: messages.references, threadId: messages.threadId, status: messages.status })
 		.from(messages)
 		.where(and(eq(messages.mailboxId, mailboxId), notInArray(messages.status, ["draft", "template", "queued", "failed"]), match))
 		.orderBy(desc(messages.createdAt))
-		.limit(1);
+		.limit(id ? 20 : 1);
+	const parent = copies.find((copy) => reply.threadId && copy.threadId === reply.threadId)
+		?? copies.find((copy) => copy.status !== "spam" && copy.status !== "trash")
+		?? copies[0];
 	if (!parent) return null;
 	const inReplyTo = normalizeMessageId(parent.providerMessageId);
 	return {

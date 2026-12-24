@@ -182,7 +182,7 @@ export async function processInboundMessage(
 			inReplyTo: parsed.inReplyTo,
 			references: parsed.references,
 			senderAddress: getEmailAddress(fromAddr) || null,
-			subject: status !== "spam" && status !== "trash" && trustedForSubjectMatch(spamAnalysis?.verdict) ? parsed.subject : null,
+			subject: status !== "spam" && status !== "trash" && trustedForSubjectMatch(spamAnalysis?.verdict, spamAnalysisError) ? parsed.subject : null,
 		});
 	} catch (error) {
 		console.error("Inbound thread lookup failed", {

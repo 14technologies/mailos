@@ -119,8 +119,15 @@ test("joins stop at deleted originals, doubtful mail and nothing else", async (t
 	add("relayed", { direction: "outbound", from: "me@own", to: `Shop <${long}>`, subject: "Order 7", thread: "t-order", at: ago(3) });
 	add("relay-reply", { direction: "inbound", from: long.toUpperCase(), to: "me@own", subject: "Re: Order 7", inReplyTo: "<b@ses>", thread: "relay-reply@own", at: ago(2) });
 
+	add("unchecked", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<c@ses>", thread: "unchecked@own", at: ago(4) });
+	sql("UPDATE messages SET spam_analysis_error = 'timeout' WHERE id = 'unchecked'");
+
 	assert.equal(await joinLooseReplies(env, NOW), 1);
-	assert.deepEqual(["orphan", "doubtful", "relay-reply"].map(thread), ["gone@own", "doubtful@own", "t-order"]);
+	assert.deepEqual(["orphan", "doubtful", "unchecked", "relay-reply"].map(thread), ["gone@own", "doubtful@own", "unchecked@own", "t-order"]);
+	// Her next answer to the deleted email stays with her first one, not with the other offer; strangers stay out.
+	const next = (senderAddress) => resolveThreadId(getDb(env), { mailboxId: "mine", messageId: "<n@x.org>", inReplyTo: "<gone@own>", senderAddress, subject: "Re: Offer", receivedAt: NOW });
+	assert.equal(await next("ann@x.org"), "gone@own");
+	assert.notEqual(await next("bob@x.org"), "gone@own");
 	// Mail apps that sync over JMAP hear about the conversation that no longer exists.
 	assert.equal(env.DB.db.prepare("SELECT count(*) AS n FROM jmap_changes WHERE thread_id = 'relay-reply@own' AND change = 'updated'").get().n, 1);
 });
