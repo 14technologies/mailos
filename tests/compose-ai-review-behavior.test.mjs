@@ -29,6 +29,8 @@ export function useSelectedMailbox() { return globalThis.__reviewTestMailboxes; 
   ["@/components/compose/compose-context", `
 export function useCompose() { return { showNotice() {}, openComposer() {} }; }
 `],
+  // The card with the answered email has its own tests.
+  ["@/components/compose/reply-context-card", `export function ReplyContextCard() { return null; }`],
   ["@/lib/auth/client", `
 export function authFetch(...args) { return globalThis.__reviewTestFetch(...args); }
 export function getClientSessionToken() { return null; }
@@ -110,6 +112,7 @@ await build({
           "./utils": "@/components/compose/utils",
           "./rich-text-editor": "@/components/compose/rich-text-editor",
           "./recipient-input": "@/components/compose/recipient-input",
+          "./reply-context-card": "@/components/compose/reply-context-card",
           "./schedule-send-menu": "@/components/compose/schedule-send-menu",
           "./use-sheet-viewport": "@/components/compose/use-sheet-viewport",
         };

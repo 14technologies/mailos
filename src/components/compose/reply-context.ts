@@ -1,3 +1,5 @@
+import type { ThreadMessage } from "@/hooks/types";
+import { normalizeMessageId } from "@/lib/email/thread-lookup";
 import { htmlToPlainText } from "./rich-text-utils";
 
 /** Who wrote the message being answered, when, and its first words, read from the reply's quoted text. */
@@ -28,4 +30,13 @@ export function replyContext(quotedHtml: string | null | undefined): ReplyContex
 		when: attribution?.[1].trim() ?? "",
 		preview: body,
 	};
+}
+
+/** The message a draft answers: the one its In-Reply-To names, or else the newest received one of the conversation. */
+export function answeredMessage(messages: ThreadMessage[], inReplyTo: string | null | undefined): ThreadMessage | null {
+	const parent = normalizeMessageId(inReplyTo);
+	if (!parent) return null;
+	return messages.find((message) => normalizeMessageId(message.providerMessageId) === parent)
+		?? messages.filter((message) => message.direction === "inbound").at(-1)
+		?? null;
 }

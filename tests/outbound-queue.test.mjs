@@ -398,3 +398,27 @@ test("a draft campaign can be changed, but not emptied", async (t) => {
 	await app.setCampaignState(env, "u1", campaign.id, "start");
 	await assert.rejects(app.updateCampaign(env, "u1", campaign.id, { subjectTemplate: "Later" }), (error) => error.code === "locked");
 });
+
+test("an answer follows the email it answers when that email has moved to another conversation", async (t) => {
+	const { env, raw, message } = await createFixture(t);
+	raw.prepare("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, status, provider_message_id, thread_id, created_at) VALUES ('in1', 'u1', 'mb1', 'inbound', 'anna@example.org', 'kevin@example.com', 'Re: Offer', 'received', '<in1@example.org>', 'moved-to', 1)").run();
+	const input = { userId: "u1", mailboxId: "mb1", from: "kevin@example.com", to: "anna@example.org", subject: "Re: Offer", text: "Thanks" };
+
+	// The open page still holds the conversation the email was in when it loaded.
+	const stale = await app.sendEmail(env, { ...input, inReplyTo: "in1@example.org", references: ["first@x", "in1@example.org"], threadId: "in1@example.org" });
+	assert.equal(message(stale.messageId).status, "sent");
+	assert.equal(message(stale.messageId).thread_id, "moved-to");
+	assert.equal(message(stale.messageId).in_reply_to, "in1@example.org");
+	// Without a stored parent the given conversation stands, and a new email still starts its own.
+	const unknown = await app.sendEmail(env, { ...input, inReplyTo: "elsewhere@x", threadId: "given" });
+	assert.equal(message(unknown.messageId).thread_id, "given");
+	const fresh = await app.sendEmail(env, input);
+	assert.equal(message(fresh.messageId).thread_id, message(fresh.messageId).provider_message_id.replace(/[<>]/g, ""));
+
+	// A scheduled answer is moved along while it waits, and delivery leaves it there.
+	const waiting = await app.sendEmail(env, { ...input, inReplyTo: "in1@example.org", threadId: "in1@example.org", scheduledAt: new Date(Date.now() + 60 * MINUTE).toISOString() });
+	raw.prepare("UPDATE messages SET thread_id = 'moved-again' WHERE thread_id = 'moved-to'").run();
+	await app.sendScheduledMessageNow(env, waiting.messageId);
+	assert.equal(message(waiting.messageId).status, "sent");
+	assert.equal(message(waiting.messageId).thread_id, "moved-again");
+});

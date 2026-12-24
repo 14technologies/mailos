@@ -15,6 +15,7 @@ import { listMessageAttachments, storeMessageAttachments } from "@/lib/email/att
 import { inboundAttachmentLimitReason } from "@/lib/email/inbound-attachments";
 import { inboundMessageId } from "@/lib/email/inbound-id";
 import { extractUnsubscribeLinkFromBody, extractUnsubscribeUrlFromRaw, getUnsubscribeUrlFromRawR2Key } from "@/lib/email/unsubscribe";
+import { trustedForSubjectMatch } from "@/lib/email/loose-replies";
 import { resolveThreadId } from "@/lib/email/threading";
 import { normalizeMessageId } from "@/lib/email/thread-lookup";
 import type { SessionUser } from "@/lib/auth/types";
@@ -181,6 +182,7 @@ export async function processInboundMessage(
 			inReplyTo: parsed.inReplyTo,
 			references: parsed.references,
 			senderAddress: getEmailAddress(fromAddr) || null,
+			subject: status !== "spam" && status !== "trash" && trustedForSubjectMatch(spamAnalysis?.verdict, spamAnalysisError) ? parsed.subject : null,
 		});
 	} catch (error) {
 		console.error("Inbound thread lookup failed", {

@@ -23,6 +23,8 @@ export type ConversationMessageCardProps = {
 	ownAddress?: string | null;
 	ownAddresses?: string[];
 	defaultExpanded?: boolean;
+	/** The email right before the open one, so the one it answers: its closed card shows more text. */
+	answered?: boolean;
 	showFullRecipientAddresses?: boolean;
 };
 

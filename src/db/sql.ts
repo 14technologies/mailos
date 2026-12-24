@@ -29,6 +29,14 @@ export function charIndex(haystack: AnyColumn | SQL, needle: string): SQL {
 	return dialect === "postgres" ? sql`strpos(${haystack}, ${needle})` : sql`instr(${haystack}, ${needle})`;
 }
 
+/**
+ * Whether a column contains an address, ignoring case. Not `LIKE`: D1 refuses patterns over 50 bytes, and
+ * relay addresses are longer than that.
+ */
+export function containsAddress(column: AnyColumn, address: string): SQL {
+	return sql`${charIndex(sql`lower(${column})`, address.trim().toLowerCase())} > 0`;
+}
+
 /** String concatenation; `||` is logical OR on MySQL. String arguments are SQL literals, so pass constants only. */
 export function concatText(...parts: Array<SQL | string>): SQL {
 	const list = parts.map((part) => (typeof part === "string" ? sql.raw(`'${part.replace(/'/g, "''")}'`) : part));

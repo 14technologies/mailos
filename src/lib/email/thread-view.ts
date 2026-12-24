@@ -4,6 +4,7 @@ import { messageAttachments, messages } from "@/db/schema";
 import { getContactAvatarMap, getContactDisplayNameMap } from "@/lib/contacts/service";
 import { getSenderDisplayName } from "@/lib/contacts/utils";
 import { getFirstEmailAddressEntry, normalizeEmailAddress } from "@/lib/email/address";
+import { joinLooseReply } from "@/lib/email/loose-replies";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
 import { getSentByNames } from "@/lib/mailboxes/sent-by";
 import type { SessionUser } from "@/lib/auth/types";
@@ -32,14 +33,15 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 	const access = await getMailboxAccessLevel(db, user, message.mailboxId, { adminView: true });
 	if (!access?.canRead) return null;
 
-	const rows = message.threadId
-		? await db
+	const mailboxId = message.mailboxId;
+	const loadThread = (threadId: string | null) => threadId
+		? db
 				.select()
 				.from(messages)
 				.where(
 					and(
-						eq(messages.mailboxId, message.mailboxId),
-						eq(messages.threadId, message.threadId),
+						eq(messages.mailboxId, mailboxId),
+						eq(messages.threadId, threadId),
 						notInArray(messages.status, ["draft", "trash"]),
 						// Spam stays out of a conversation unless it is the message being opened.
 						or(ne(messages.status, "spam"), eq(messages.id, messageId)),
@@ -47,7 +49,15 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 				)
 				.orderBy(asc(messages.createdAt))
 				.limit(200)
-		: await db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
+		: db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
+	let threadId = message.threadId;
+	let rows = await loadThread(threadId);
+	const first = rows[0];
+	if (first?.direction === "inbound" && first.inReplyTo && first.status !== "spam") {
+		// A conversation that opens with a reply misses the email it answers. Reading still works if this fails.
+		const joined = await joinLooseReply(db, first).catch(() => null);
+		if (joined) rows = await loadThread(threadId = joined);
+	}
 
 	const ids = rows.map((row) => row.id);
 	const attachmentRows = ids.length
@@ -85,7 +95,7 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 	const sentByNames = await getSentByNames(db, message.mailboxId, rows.filter((row) => row.direction === "outbound").map((row) => row.id));
 
 	return {
-		threadId: message.threadId,
+		threadId,
 		messages: rows.map((row) => ({
 			...withoutRawKey(row),
 			fromContactName: getSenderDisplayName(row.fromAddr, contactMap.get(normalizeEmailAddress(row.fromAddr))),

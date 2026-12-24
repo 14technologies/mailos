@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, notInArray, or } from "drizzle-orm";
 import type { getDb } from "@/db";
 import { messages } from "@/db/schema";
-import { insensitiveLike } from "@/db/sql";
+import { containsAddress } from "@/db/sql";
 import { newId } from "@/lib/ids";
 import type { ResolveThreadInput } from "@/lib/email/threading-types";
+import { findSentOriginal } from "@/lib/email/loose-replies";
 import { normalizeMessageId, selectThreadLookupIds } from "@/lib/email/thread-lookup";
 
 export { normalizeMessageId } from "@/lib/email/thread-lookup";
@@ -44,7 +45,8 @@ export function buildReplyReferences(parentReferences: string[], parentMessageId
 /**
  * Work out which conversation a message belongs to. A reply names its parent in
  * In-Reply-To or References; if that parent is stored in the same mailbox, the
- * new message joins the parent's thread. Otherwise it starts a thread keyed by
+ * new message joins the parent's thread, and failing that the thread of the email
+ * the sender was sent under the same subject. Otherwise it starts a thread keyed by
  * its own Message-ID so later replies can find it.
  */
 export async function resolveThreadId(db: Db, input: ResolveThreadInput): Promise<string> {
@@ -66,6 +68,13 @@ export async function resolveThreadId(db: Db, input: ResolveThreadInput): Promis
 			if (!input.senderAddress || await isThreadParticipant(db, input.mailboxId, threadId, input.senderAddress)) return threadId;
 			return newId("thr");
 		}
+		if (input.senderAddress && input.subject) {
+			// The answered email may be deleted while its conversation, which carries its id, is still here.
+			const [rest] = await db.select({ threadId: messages.threadId }).from(messages).where(and(eq(messages.mailboxId, input.mailboxId), inArray(messages.threadId, candidates))).limit(1);
+			if (rest?.threadId) return await isThreadParticipant(db, input.mailboxId, rest.threadId, input.senderAddress) ? rest.threadId : newId("thr");
+			const original = await findSentOriginal(db, { mailboxId: input.mailboxId, senderAddress: input.senderAddress, subject: input.subject, receivedAt: input.receivedAt ?? new Date() });
+			if (original?.threadId) return original.threadId;
+		}
 	}
 
 	const own = normalizeMessageId(input.messageId);
@@ -77,20 +86,51 @@ export async function resolveThreadId(db: Db, input: ResolveThreadInput): Promis
 	return own ?? newId("thr");
 }
 
+export type ReplyParent = { inReplyTo: string | null; references: string[]; threadId: string | null };
+
+/**
+ * The stored message a reply answers, within one mailbox. An AI app or the API may name it by its
+ * Message-ID, by its MailOS id, or only by the conversation; then the newest message there counts.
+ * A mailbox can hold the same email twice (sent to two of its addresses): the copy in the given conversation wins.
+ */
+export async function findReplyParent(db: Db, mailboxId: string, reply: { inReplyTo?: string | null; threadId?: string | null }): Promise<ReplyParent | null> {
+	const id = normalizeMessageId(reply.inReplyTo);
+	const match = id
+		? or(eq(messages.id, id), inArray(messages.providerMessageId, [id, `<${id}>`]))
+		: reply.threadId ? eq(messages.threadId, reply.threadId) : null;
+	if (!match) return null;
+	const copies = await db
+		.select({ providerMessageId: messages.providerMessageId, references: messages.references, threadId: messages.threadId, status: messages.status })
+		.from(messages)
+		.where(and(eq(messages.mailboxId, mailboxId), notInArray(messages.status, ["draft", "template", "queued", "failed"]), match))
+		.orderBy(desc(messages.createdAt))
+		.limit(id ? 20 : 1);
+	const parent = copies.find((copy) => reply.threadId && copy.threadId === reply.threadId)
+		?? copies.find((copy) => copy.status !== "spam" && copy.status !== "trash")
+		?? copies[0];
+	if (!parent) return null;
+	const inReplyTo = normalizeMessageId(parent.providerMessageId);
+	return {
+		inReplyTo,
+		references: buildReplyReferences(parseMessageIdList(parent.references), inReplyTo),
+		threadId: parent.threadId ?? inReplyTo,
+	};
+}
+
 async function isThreadParticipant(db: Db, mailboxId: string, threadId: string, address: string): Promise<boolean> {
-	// "_" in an address only widens the match to a one-character wildcard; "%" is dropped.
-	const pattern = `%${address.trim().toLowerCase().replace(/%/g, "")}%`;
 	const [match] = await db
 		.select({ id: messages.id })
 		.from(messages)
 		.where(and(
 			eq(messages.mailboxId, mailboxId),
 			eq(messages.threadId, threadId),
+			// Spam with a forged sender must not open the conversation to the address it wants answers at.
+			ne(messages.status, "spam"),
 			or(
-				insensitiveLike(messages.fromAddr, pattern),
-				insensitiveLike(messages.toAddr, pattern),
-				insensitiveLike(messages.ccAddr, pattern),
-				insensitiveLike(messages.replyTo, pattern),
+				containsAddress(messages.fromAddr, address),
+				containsAddress(messages.toAddr, address),
+				containsAddress(messages.ccAddr, address),
+				containsAddress(messages.replyTo, address),
 			),
 		))
 		.limit(1);

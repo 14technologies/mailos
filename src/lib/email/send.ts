@@ -7,7 +7,7 @@ import { dispatchWebhooks } from "@/lib/email/webhooks";
 import { upsertContactFromAddress } from "@/lib/contacts/service";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { getEmailAddressList, joinEmailAddressList, splitEmailAddressList } from "@/lib/email/address";
-import { formatMessageIdHeader, normalizeMessageId, parseMessageIdList } from "@/lib/email/threading";
+import { findReplyParent, formatMessageIdHeader, normalizeMessageId, parseMessageIdList } from "@/lib/email/threading";
 import { createAuditLog } from "@/lib/mailboxes/audit";
 import { loadMessageAttachmentContents, storeMessageAttachments, validateAttachments } from "@/lib/email/attachments";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
@@ -108,10 +108,17 @@ function toRecipientList(value: string | string[] | undefined): string[] {
 
 export async function sendEmail(
 	env: CloudflareEnv,
-	input: SendEmailInput,
+	request: SendEmailInput,
 ): Promise<SendEmailResult> {
 	const db = getDb(env);
-	const sender = await getAuthorizedSenderAddress(env, input);
+	const sender = await getAuthorizedSenderAddress(env, request);
+	let input = request;
+	if (input.inReplyTo) {
+		// The answered email decides the conversation: the id a page or a draft holds may be from before that email moved.
+		const parent = await findReplyParent(db, sender.mailboxId, { inReplyTo: input.inReplyTo, threadId: input.threadId });
+		if (parent && input.threadId) input = { ...input, threadId: parent.threadId ?? input.threadId };
+		else if (parent) input = { ...input, threadId: parent.threadId, inReplyTo: parent.inReplyTo ?? input.inReplyTo, references: input.references?.length ? input.references : parent.references };
+	}
 	const attachments = input.attachments ?? [];
 	validateAttachments(attachments);
 	const maxAttachmentMb = await getOutboundAttachmentMaxMb(env);
@@ -327,7 +334,8 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, opti
 				.set({
 					status: "sent",
 					providerMessageId: response.messageId,
-					threadId: input.threadId ?? normalizeMessageId(response.messageId) ?? messageId,
+					// A reply keeps the conversation it is in now; it may have moved while it waited to be sent.
+					...(input.threadId ? {} : { threadId: normalizeMessageId(response.messageId) ?? messageId }),
 				})
 				.where(eq(messages.id, messageId)),
 			db.update(outboundJobs).set({ status: "sent", error: null, updatedAt: new Date() }).where(eq(outboundJobs.id, jobId)),
