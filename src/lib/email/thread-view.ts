@@ -25,10 +25,7 @@ function withoutRawKey<T extends { rawR2Key: string | null }>(row: T): Omit<T, "
 export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionUser, messageId: string) {
 	const db = getDb(env);
 	const [message] = await db
-		.select({
-			mailboxId: messages.mailboxId, userId: messages.userId, threadId: messages.threadId, direction: messages.direction,
-			inReplyTo: messages.inReplyTo, fromAddr: messages.fromAddr, subject: messages.subject, createdAt: messages.createdAt,
-		})
+		.select({ mailboxId: messages.mailboxId, userId: messages.userId, threadId: messages.threadId })
 		.from(messages)
 		.where(eq(messages.id, messageId))
 		.limit(1);
@@ -36,13 +33,14 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 	const access = await getMailboxAccessLevel(db, user, message.mailboxId, { adminView: true });
 	if (!access?.canRead) return null;
 
+	const mailboxId = message.mailboxId;
 	const loadThread = (threadId: string | null) => threadId
 		? db
 				.select()
 				.from(messages)
 				.where(
 					and(
-						eq(messages.mailboxId, message.mailboxId),
+						eq(messages.mailboxId, mailboxId),
 						eq(messages.threadId, threadId),
 						notInArray(messages.status, ["draft", "trash"]),
 						// Spam stays out of a conversation unless it is the message being opened.
@@ -54,9 +52,10 @@ export async function getMessageThreadForUser(env: CloudflareEnv, user: SessionU
 		: db.select().from(messages).where(eq(messages.id, messageId)).limit(1);
 	let threadId = message.threadId;
 	let rows = await loadThread(threadId);
-	if (rows.length === 1 && message.direction === "inbound" && message.inReplyTo) {
-		// A reply that stands alone was not matched when it arrived. Reading still works if this fails.
-		const joined = await joinLooseReply(db, message).catch(() => null);
+	const first = rows[0];
+	if (first?.direction === "inbound" && first.inReplyTo && first.status !== "spam") {
+		// A conversation that opens with a reply misses the email it answers. Reading still works if this fails.
+		const joined = await joinLooseReply(db, first).catch(() => null);
 		if (joined) rows = await loadThread(threadId = joined);
 	}
 

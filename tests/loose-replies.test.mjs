@@ -71,7 +71,7 @@ test("a reply naming an id the sending service made up joins the email that was 
 	assert.equal(await reply({ inReplyTo: "<old@own>" }), "t-old");
 });
 
-test("replies stored alone are joined once, and conversations are left as they are", async (t) => {
+test("a conversation that opens with a reply is joined once, with what followed, and others stay", async (t) => {
 	const { env, add, thread } = await open(t);
 	add("sent", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Offer", thread: "t-sent", at: ago(5) });
 	add("loose", { direction: "inbound", from: "Ann <ann@x.org>", to: "me@own", subject: "Re: Offer", inReplyTo: "<x@amazonses.com>", thread: "t-loose", at: ago(4) });
@@ -80,7 +80,11 @@ test("replies stored alone are joined once, and conversations are left as they a
 	add("pair1", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<z@amazonses.com>", thread: "t-pair", at: ago(3) });
 	add("pair2", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Re: Offer", inReplyTo: "<pair1@own>", thread: "t-pair", at: ago(2) });
 
-	assert.equal(await joinLooseReplies(env, NOW), 1);
-	assert.deepEqual(["loose", "spam", "fresh", "pair1", "pair2"].map(thread), ["t-sent", "t-spam", "t-fresh", "t-pair", "t-pair"]);
+	add("begin", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Offer", thread: "t-whole", at: ago(3.5) });
+	add("answer", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<w@amazonses.com>", thread: "t-whole", at: ago(1) });
+
+	assert.equal(await joinLooseReplies(env, NOW), 2);
+	// "pair" answers the newest offer sent before it; the user's own answer moves along.
+	assert.deepEqual(["loose", "spam", "fresh", "pair1", "pair2", "answer"].map(thread), ["t-sent", "t-spam", "t-fresh", "t-whole", "t-whole", "t-whole"]);
 	assert.equal(await joinLooseReplies(env, NOW), 0);
 });

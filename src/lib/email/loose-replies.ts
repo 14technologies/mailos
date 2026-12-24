@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNotNull, lte, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messages } from "@/db/schema";
 import { insensitiveLike } from "@/db/sql";
@@ -42,9 +42,18 @@ export async function findSentOriginal(db: Db, input: SentOriginalInput): Promis
 
 type LooseReply = { mailboxId: string | null; threadId: string | null; fromAddr: string; subject: string | null; createdAt: Date };
 
-/** Moves a reply that stands alone, with the messages that already followed it, into the conversation it answers. */
+/**
+ * A reply that opens its conversation is missing the email it answers. Moves it, with everything that followed
+ * it, into the conversation of that email. A reply with something before it is left where it is.
+ */
 export async function joinLooseReply(db: Db, reply: LooseReply): Promise<string | null> {
 	if (!reply.mailboxId || !reply.threadId) return null;
+	const [before] = await db
+		.select({ id: messages.id })
+		.from(messages)
+		.where(and(eq(messages.mailboxId, reply.mailboxId), eq(messages.threadId, reply.threadId), lt(messages.createdAt, reply.createdAt)))
+		.limit(1);
+	if (before) return null;
 	const original = await findSentOriginal(db, { mailboxId: reply.mailboxId, senderAddress: reply.fromAddr, subject: reply.subject, receivedAt: reply.createdAt });
 	if (!original?.threadId || original.threadId === reply.threadId) return null;
 	await db.update(messages).set({ threadId: original.threadId }).where(and(eq(messages.mailboxId, reply.mailboxId), eq(messages.threadId, reply.threadId)));
@@ -66,19 +75,19 @@ export async function joinLooseReplies(env: CloudflareEnv, now = new Date()): Pr
 		))
 		.orderBy(desc(messages.createdAt))
 		.limit(500);
-	const sizes = new Map<string, number>();
+	const starts = new Map<string, number>();
 	const threadIds = [...new Set(replies.map((reply) => reply.threadId!))];
 	for (let index = 0; index < threadIds.length; index += 80) {
 		const rows = await db
-			.select({ mailboxId: messages.mailboxId, threadId: messages.threadId, size: sql<number>`count(*)` })
+			.select({ mailboxId: messages.mailboxId, threadId: messages.threadId, start: sql<number>`min(${messages.createdAt})`.mapWith(messages.createdAt) })
 			.from(messages)
 			.where(inArray(messages.threadId, threadIds.slice(index, index + 80)))
 			.groupBy(messages.mailboxId, messages.threadId);
-		for (const row of rows) sizes.set(`${row.mailboxId}:${row.threadId}`, Number(row.size));
+		for (const row of rows) starts.set(`${row.mailboxId}:${row.threadId}`, new Date(row.start).getTime());
 	}
 	let joined = 0;
 	for (const reply of replies) {
-		if (sizes.get(`${reply.mailboxId}:${reply.threadId}`) === 1 && await joinLooseReply(db, reply)) joined += 1;
+		if (starts.get(`${reply.mailboxId}:${reply.threadId}`) === reply.createdAt.getTime() && await joinLooseReply(db, reply)) joined += 1;
 	}
 	return joined;
 }
