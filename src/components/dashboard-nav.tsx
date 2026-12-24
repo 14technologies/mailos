@@ -5,9 +5,7 @@ import { useLanguage } from "./language-provider";
 import { folderColorKeys } from "@/lib/folders/color-keys";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import {
-  ChevronDown,
   Archive,
   CalendarClock,
   Clock,
@@ -44,7 +42,6 @@ import {
   FOLDER_COLOR_OPTIONS,
 } from "@/lib/folders/colors";
 import type { FolderColor } from "@/lib/folders/types";
-import { cn } from "@/lib/utils";
 import { NavItem } from "./components-nav";
 import type { NavLink } from "./components-nav-types";
 import type { CustomFolder } from "./dashboard-nav-types";
@@ -55,7 +52,6 @@ import {
 } from "./dashboard-nav-utils";
 import { NavSectionHeader, useSectionOpen } from "./nav-section-header";
 import { ReorderableList } from "./reorderable-list";
-import { readStorage, writeStorage } from "./reorderable-list-utils";
 import { SidebarFooter } from "./sidebar-footer";
 import { SidebarHeader } from "./sidebar-header";
 import { SidebarScaffold } from "./sidebar-scaffold";
@@ -81,34 +77,12 @@ const links = [
   { href: "/trash", labelKey: "navigation.trash", icon: Trash2, preloadMessages: true },
 ] satisfies (Omit<NavLink, "label"> & { labelKey: TranslationKey })[];
 
-
-// Archived, Spam and Trash start tucked under "More"; Drafts stays in view.
-const MORE_LINK_HREFS = ["/archived", "/spam", "/trash"];
-const MAX_VISIBLE_FOLDERS = 3;
-const MORE_OPEN_KEY = "mailos:nav:more-open";
-const FOLDERS_OPEN_KEY = "mailos:nav:folders-open";
-
-function NavToggle({ expanded, onClick, collapsedLabel, expandedLabel }: { expanded: boolean; onClick: () => void; collapsedLabel?: string; expandedLabel?: string }) {
-  const { t } = useLanguage();
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={expanded}
-      className="mailos-nav-item flex h-9 w-full items-center gap-3 rounded-[10px] ps-3 text-start text-sm text-neutral-700 max-md:min-h-11 max-md:text-base"
-    >
-      <ChevronDown aria-hidden className={cn("h-4 w-4 shrink-0 transition-transform", expanded && "rotate-180")} />
-      {expanded ? (expandedLabel ?? t("navigation.less")) : (collapsedLabel ?? t("navigation.more"))}
-    </button>
-  );
-}
+// The second half of the list. It keeps its own id because people's saved order names it.
+const LOWER_LINK_HREFS = ["/archived", "/spam", "/trash"];
 
 export function DashboardNav({ className }: { className?: string }) {
   const { t } = useLanguage();
   const { minimal, mobile } = useSidebar();
-  const pathname = usePathname();
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [foldersOpen, setFoldersOpen] = useState(false);
   const [foldersSectionOpen, toggleFoldersSection] = useSectionOpen("mailos:nav:folders-section-open");
   const { selectedMailbox, isLoading } = useSelectedMailbox();
   const { counts } = useMessageCounts(selectedMailbox?.id, !isLoading);
@@ -119,7 +93,7 @@ export function DashboardNav({ className }: { className?: string }) {
   const [addingFolder, setAddingFolder] = useState(false);
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   const currentUser = useCurrentUser();
-  const linksWithCounts: NavLink[] = links.filter((link) => (link.href !== "/scheduled" || counts.folders.scheduled.total > 0) && (link.href !== "/all-inboxes" || !!currentUser?.isPrimaryAdmin)).map(({ labelKey, ...rest }): NavLink => {
+  const linksWithCounts: NavLink[] = links.filter((link) => link.href !== "/all-inboxes" || !!currentUser?.isPrimaryAdmin).map(({ labelKey, ...rest }): NavLink => {
     const link = { ...rest, label: t(labelKey) };
     if (link.href === "/inbox") {
       return { ...link, count: getFolderNavCount("inbox", counts.folders) };
@@ -167,34 +141,14 @@ export function DashboardNav({ className }: { className?: string }) {
   });
 
   useEffect(() => {
-    setMoreOpen(readStorage(MORE_OPEN_KEY, false));
-    setFoldersOpen(readStorage(FOLDERS_OPEN_KEY, false));
-  }, []);
-
-  useEffect(() => {
     const reset = () => setFolders([]);
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, reset);
     return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, reset);
   }, []);
 
-  function toggleMore() {
-    writeStorage(MORE_OPEN_KEY, !moreOpen);
-    setMoreOpen(!moreOpen);
-  }
-
-  function toggleFolders() {
-    writeStorage(FOLDERS_OPEN_KEY, !foldersOpen);
-    setFoldersOpen(!foldersOpen);
-  }
-
-  const isActiveHref = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const composeLink = linksWithCounts.find((link) => link.href === "/compose");
-  const mainLinks = linksWithCounts.filter((link) => link.href !== "/compose" && !MORE_LINK_HREFS.includes(link.href!));
-  const moreLinks = linksWithCounts.filter((link) => MORE_LINK_HREFS.includes(link.href!));
-  // The icon rail has no room for text toggles. When collapsed, the page you are on stays listed on its own.
-  // Phones show every link: the drawer scrolls, and a "More" step is one tap too many there.
-  const showAllMoreLinks = minimal || mobile || moreOpen;
-  const foldersOverflow = !minimal && !mobile && folders.length > MAX_VISIBLE_FOLDERS;
+  const mainLinks = linksWithCounts.filter((link) => link.href !== "/compose" && !LOWER_LINK_HREFS.includes(link.href!));
+  const lowerLinks = linksWithCounts.filter((link) => LOWER_LINK_HREFS.includes(link.href!));
 
   useEffect(() => {
     if (!selectedMailbox?.id) {
@@ -256,9 +210,7 @@ export function DashboardNav({ className }: { className?: string }) {
           { id: "main", items: mainLinks.map((link) => ({ id: link.href!, node: <NavItem link={link} /> })) },
           {
             id: "more",
-            before: minimal || mobile ? undefined : <NavToggle expanded={moreOpen} onClick={toggleMore} />,
-            visibleIds: (ordered) => showAllMoreLinks ? ordered : ordered.filter((id) => isActiveHref(id)),
-            items: moreLinks.map((link) => ({ id: link.href!, node: <NavItem link={link} /> })),
+            items: lowerLinks.map((link) => ({ id: link.href!, node: <NavItem link={link} /> })),
           },
         ]}
       />
@@ -350,12 +302,6 @@ export function DashboardNav({ className }: { className?: string }) {
         enabled={!minimal}
         lists={[{
           id: "folders",
-          visibleIds: (ordered) => {
-            if (!foldersOverflow || foldersOpen) return ordered;
-            const first = ordered.slice(0, MAX_VISIBLE_FOLDERS);
-            const active = ordered.slice(MAX_VISIBLE_FOLDERS).find((id) => isActiveHref(`/folders/${id}`));
-            return active ? [...first, active] : first;
-          },
           items: folders.map((folder) => ({
             id: folder.id,
             node: (
@@ -376,7 +322,6 @@ export function DashboardNav({ className }: { className?: string }) {
           })),
         }]}
       />}
-      {foldersSectionOpen && foldersOverflow && <NavToggle expanded={foldersOpen} onClick={toggleFolders} />}
     </SidebarScaffold>
   );
 }
