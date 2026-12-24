@@ -22,6 +22,7 @@
 .mx-rail span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px;font-size:10.5px}
 .mx-rail .is-on{color:#fff}
 .mx-rail .is-on svg{fill:currentColor}
+.mx-rail .is-on path{stroke:#000}
 .mx-brand{display:flex;align-items:center;gap:10px;padding:4px 6px 10px;font-size:17px}
 .mx-brand img{border-radius:8px}
 .mx-compose{display:flex;align-items:center;gap:10px;width:max-content;padding:12px 18px;border-radius:14px;background:var(--a-soft)!important;color:var(--a)!important;font-weight:600;transition:transform .2s,box-shadow .2s}

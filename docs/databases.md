@@ -26,7 +26,7 @@ On Cloudflare Workers set them as Worker variables or secrets (`npx wrangler sec
 
 | Database | `DATABASE_URL` | Notes |
 | --- | --- | --- |
-| Cloudflare D1 | unset | Default. Apply migrations with `npm run db:migrate:remote` or from Admin → Settings. |
+| Cloudflare D1 | unset | Default. Apply migrations with `npm run db:migrate:remote` or from Admin → Overview. |
 | Turso / libSQL | `libsql://my-db.turso.io` + `DATABASE_AUTH_TOKEN` | Runs on Workers and Node. |
 | Local SQLite file | `file:./data/mailos.db` | Node only (better-sqlite3). The self-hosted default is already a SQLite file in `DATA_DIR`. |
 | Bun SQLite | `file:./mailos.db` + `DATABASE_DRIVER=bun-sqlite` | Bun only. |
@@ -47,7 +47,7 @@ The table definitions are built for the active dialect when the app starts, so o
 
 ## Migrations
 
-Migrations are plain SQL, one directory per dialect, applied by the same code everywhere (Admin → Settings, `/api/setup/prepare`, and automatically on start when self-hosted):
+Migrations are plain SQL, one directory per dialect, applied by the same code everywhere (Admin → Overview, `/api/setup/prepare`, and automatically on start when self-hosted):
 
 | Dialect | Directory | Ledger table |
 | --- | --- | --- |

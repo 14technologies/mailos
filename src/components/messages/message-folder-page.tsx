@@ -253,7 +253,7 @@ function MessageListRow({
 						<span className={clsx(unread ? "font-bold text-neutral-900" : "text-neutral-700", getMessagePartyClassName(rowMessage, config.folder), "inline-flex min-w-0 items-center text-[15px]")}>
 							{unread && <span className="sr-only">{t("list.unread")} </span>}
 							<span className="truncate">{party}</span>
-{message.mailboxLabel && <span className="ml-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
+				{message.mailboxLabel && <span className="ms-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
 
 							{(message.threadCount ?? 1) > 1 && (
 								<span className="ml-1.5 text-xs font-normal text-neutral-500">{message.threadCount}</span>
@@ -341,13 +341,13 @@ function MessageListRow({
 				{config.folder !== "drafts" && <PartyAvatar mailboxId={rowMessage.mailboxId} address={getMessagePartyAddress(rowMessage, config.folder)} name={party} />}
 				{unread && <span className="sr-only">{t("list.unread")} </span>}
 				<span className="truncate">{party}</span>
-{message.mailboxLabel && <span className="ml-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
+				{message.mailboxLabel && <span className="ms-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
 
 				{(message.threadCount ?? 1) > 1 && (
-					<span className="ml-2 text-xs text-neutral-500">{message.threadCount}</span>
+					<span className="ms-2 text-xs text-neutral-500">{message.threadCount}</span>
 				)}
 			</span>
-			<span className="truncate text-neutral-700">
+			<span dir="auto" className="truncate text-start text-neutral-700">
 				<Link
 					href={href}
 					onClick={onRowLinkClick}

@@ -87,6 +87,7 @@ export function ImportJobs({ refreshKey }: { refreshKey: number }) {
 
 	return (
 		<section className="space-y-4" aria-live="polite">
+			<h2 className="text-base font-semibold text-neutral-900">{t("importJobs.title")}</h2>
 			{hasActive && (
 				<p className="flex items-center gap-2 text-sm text-neutral-600">
 					<Loader2 className="h-4 w-4 animate-spin" aria-hidden />

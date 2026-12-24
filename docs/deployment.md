@@ -4,46 +4,22 @@ This guide covers Cloudflare deployment, runtime configuration, database backups
 
 ## Overview
 
-Set up MailOS in three steps:
+1. **Deploy the app** with the Deploy to Cloudflare button, under the name `mailos`.
+2. **Complete setup** in the deployed app: connect Cloudflare, connect your domain and create the first admin account.
+3. **Turn on sending** with Resend, Amazon SES or Cloudflare Email Sending; see [Sending and receiving providers](providers.md).
 
-1. **Deploy the app:** use the Deploy to Cloudflare button, set the app name to `mailos`, and provide the required `CF_TOKEN`.
-2. **Complete setup:** open the deployed app and follow `/setup` to check the installation and create the first admin account.
-3. **Connect your domain:** add a domain managed by the same Cloudflare account and choose which service receives its mail. MailOS configures email routing and, when available and selected, email sending before helping you create the first mailbox. Resend and Amazon SES are alternatives to Cloudflare for receiving and sending; see [Sending and receiving providers](providers.md).
+The [admin handbook](handbook.md) has the same steps with every screen explained. This page holds the technical detail.
 
+## Step 1: Deploy MailOS
 
-## Step 1: Setup CF_TOKEN
-To configure your `CF_TOKEN` (which is a scoped Cloudflare API Token with specific permissions), follow the below steps.
-
-1. In your Cloudflare account, navigate to `Manage Account` → `Account API Tokens` and create a new token.
-2. At the top of the Policy window, select `Specified Domains` for all domains that you plan to connect
-    1. Then configure these permissions
-        1. DNS & Zones > DNS > Select `Edit` Access
-            1. This allows the confirmed setup flow to replace conflicting MX records
-        2. DNS & Zones > Zone > Select `Read` Access
-        3. DNS & Zones → Zone Settings → Select `Edit` Access
-        4. Email & Messaging > Email Routing Rules > Select `Edit` Access
-        5. Workers > Workers Routes > Select `Edit` Access
-            1. Lets MailOS put the app on `mail.<your domain>` automatically (also add Account > Workers Scripts > `Edit` in the account policy below)
-3. If mailos will send emails: Add another policy and select `Entire Account`, and configure these permissions:
-    1. Email & Messaging > Email Sending > Select `Edit` Access
-4. After your token is setup, go to `Compute` → `Email Service` → `Email Sending`
-    1. You will need to purchase a paid workers plan if you don't already have one
-    2. Select On-board domain and follow the prompts
-    3. After this is done, and after you have setup MailOS, on the Admin > domains page, when you expand the domain you can then configure DKIM and DMARC records
-
-Paste only the token secret into the `CF_TOKEN` field in step 2. Do not include the word `Bearer` and do not use the token ID. The token must belong to the same Cloudflare account as the domains you connect.
-
-## Step 2: Deploy mailos
-
-1. Click **Deploy to Cloudflare** and sign in to Cloudflare if prompted.
+You need a Cloudflare account with your domain on it and with R2 turned on once (**Storage & databases → R2 → Overview**; Cloudflare may ask for a card), and a GitHub account.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/14technologies/mailos)
 
-2. Choose the Cloudflare account that owns the domain you want to use.
-3. Set the app name to exactly `mailos`. Do not rename it. 
-4. Add `CF_TOKEN` when Cloudflare asks for the app's runtime variables or secrets. This is different from the CF_TOKEN that Cloudflare uses to deploy the app.
-5. Start the deployment and wait for Cloudflare to finish provisioning and deploying the Worker.
-
+1. Click the button and sign in.
+2. Choose the Cloudflare account that owns your domain and connect GitHub. Cloudflare makes your own copy of the repository there.
+3. Leave the app name as `mailos`: Email Routing sends incoming mail to a Worker with that name.
+4. Deploy, and wait until Cloudflare has created the database, bucket and queues.
 
 ### Web Push
 
@@ -58,33 +34,44 @@ installation. These values win over the stored pair. After a change of keys,
 each browser subscribes again the next time its user opens the notification
 settings.
 
-## Step 3: Complete mailos setup
+## Step 2: Complete setup
 
-1. Open the URL of the deployed `mailos` Worker.
-2. Go to `/setup` if MailOS does not take you there automatically.
-3. Let MailOS check the required Cloudflare configuration and initialize the empty D1 database.
-4. Create the first admin account when prompted.
+Open the deployed Worker's address. MailOS opens `/setup` by itself.
 
-Setup applies the committed migrations through the Worker's D1 binding before creating the first admin account.
+1. **System.** Press **Open Cloudflare with MailOS’s permissions filled in**, create the token, paste it and press **Connect**. MailOS lists what the token can do. It then creates the tables in the empty D1 database.
+2. **Domain.** Enter a domain that uses Cloudflare DNS on the same account. MailOS turns on Email Routing and writes the DNS records.
+3. **Account.** Choose the first address, a password or passkey, and a recovery email. This is the first admin account.
 
-To store data in PostgreSQL, MySQL, Turso/libSQL or another database instead of D1, set `DATABASE_URL` (and `DATABASE_DRIVER` when it cannot be inferred) as a Worker variable or secret before running setup. The same setup and **Update database** flow then applies that database's migrations. See [Databases](databases.md).
+To keep the data in PostgreSQL, MySQL, Turso/libSQL or another database instead of D1, set `DATABASE_URL` (and `DATABASE_DRIVER` when it cannot be inferred) as a Worker variable or secret before running setup. See [Databases](databases.md).
 
-## Step 4: Connect your primary domain and create an account
+### Token permissions
 
-1. Enter a domain that already uses Cloudflare DNS on the same account as your `CF_TOKEN`.
-2. Continue while MailOS enables Email Routing and configures the required routing and sending DNS.
-3. Choose the address for your first mailbox and finish setup.
-4. Open the inbox and send a test message to the new address.
+The link in setup fills these in. Use the list to check a token, or to make one by hand under **Manage Account → Account API Tokens**.
 
-To connect more domains later, open **Admin → Domains**, select **New domain**, enter the hostname and choose the receiving service. With Cloudflare, MailOS configures Email Routing and Email Sending automatically. With Resend or Amazon SES, add the provider's credentials and run its setup from the domain page; see [Sending and receiving providers](providers.md). The `CF_TOKEN` is still needed in every case, because Cloudflare manages the domain's DNS.
+| Permission | Access | Needed for |
+| --- | --- | --- |
+| Zone → Zone | Read | Finding your domain |
+| Zone → DNS | Edit | Mail records; replacing old MX records after you confirm |
+| Zone → Zone Settings | Edit | Turning on Email Routing |
+| Zone → Email Routing Rules | Edit | Delivering each address to MailOS |
+| Account → Email Routing Addresses | Edit | Forwarding to outside addresses |
+| Zone → Workers Routes | Edit | The sign-in address `mail.<domain>` |
+| Account → Workers Scripts | Edit | The sign-in address `mail.<domain>` |
+| Account → Email Sending | Edit | Only for Cloudflare Email Sending |
+
+You can also set the token yourself as the Worker secret `CF_TOKEN`; it then wins over the one entered in setup. Paste only the token, not its ID and not the word `Bearer`. This is a different token from the one Cloudflare uses to deploy the Worker.
+
+## Step 3: Turn on sending
+
+Receiving works after setup. To send, open **Admin → Domains → Show details → Setup sending email** and choose a service. Resend is free for 100 emails a day; Cloudflare Email Sending needs a Workers Paid plan. The steps for each are in [Sending and receiving providers](providers.md).
+
+To connect more domains later, open **Admin → Domains → New domain**, enter the domain and choose the receiving service. The Cloudflare token is needed in every case, because Cloudflare manages the domain's DNS.
 
 Resend and SES receive mail by calling your app, so set `APP_URL` to the app's public HTTPS address before setting them up for receiving.
 
-Your inbox should be ready to send and receive emails
-
 ### Sign-in address (`mail.<domain>`)
 
-When a domain is connected, MailOS attaches `mail.<domain>` to this Worker as a [Cloudflare Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), so people sign in at their own address. This needs **Zone → Workers Routes: Edit** and **Account → Workers Scripts: Edit** on `CF_TOKEN`. Without them, or when `mail.` already has a DNS record, mail setup still completes and **Admin → Domains → Sign-in address** explains what to fix, with a **Set up** button to retry. Docker/Node installs and domains with skipped DNS are not changed. Set `APP_URL` to the new address afterwards. Customer-facing steps: [handbook.md](handbook.md).
+When a domain is connected, MailOS attaches `mail.<domain>` to this Worker as a [Cloudflare Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), so people sign in at their own address. This needs **Zone → Workers Routes: Edit** and **Account → Workers Scripts: Edit** on the token. Without them, or when `mail.` already has a DNS record, mail setup still completes and **Admin → Domains → Sign-in address** explains what to fix, with a **Set up** button to retry. Docker/Node installs and domains with skipped DNS are not changed. Set `APP_URL` to the new address afterwards. Customer-facing steps: [handbook.md](handbook.md).
 
 ---
 
@@ -93,7 +80,7 @@ When a domain is connected, MailOS attaches `mail.<domain>` to this Worker as a 
 Paste the prompt below into an agent with terminal access. Give it your Cloudflare account ID and **two separate scoped API tokens** through the agent's secret input. Never put them in a public chat, repository, or committed file.
 
 - **Deployment token** (Wrangler uses it as `CLOUDFLARE_API_TOKEN`): scope it to the target account with **Workers Scripts Edit** (or **Workers Admin** if you see Cloudflare's newer roles), **D1 Edit**, **Workers R2 Storage Edit**, **Queues Edit**, and **Account Settings Read**. Add **Workers Routes Edit** for the target zone only if the agent should attach a custom domain or route. See Cloudflare's [token permissions](https://developers.cloudflare.com/fundamentals/api/reference/permissions/) and [Workers roles](https://developers.cloudflare.com/workers/authorization/workers/).
-- **Runtime token** (stored as the Worker secret `CF_TOKEN`): use the domain permissions above. Add **Email Sending Edit** to send mail. It must cover the zones you will connect in MailOS.
+- **Runtime token** (stored as the Worker secret `CF_TOKEN`): use the [token permissions](#token-permissions) above. It must cover the zones you will connect in MailOS.
 
 ```text
 Install MailOS from https://github.com/14technologies/mailos in my Cloudflare account.
@@ -172,13 +159,13 @@ After upgrading an existing installation and confirming the cron trigger is acti
 
 The assistant uses the Workers AI `AI` binding and a separate `mailos-agent` queue. Provision the queue in the Cloudflare account before deploying a configuration that declares it, and apply migration `0032_add_agentic_mail.sql` before opening the new UI on an existing database. The five-minute cron recovers pending auto-draft work; the 02:00 UTC cron still runs backups.
 
-In the inbox, open **Assistant → Settings** for a mailbox, select its reviewer, and enable the assistant. Auto-drafting is a separate opt-in. It skips spam, automated mail, and mailboxes with out-of-office replies enabled. Generated replies appear as ordinary drafts assigned to the reviewer. The reviewer must open the draft and confirm the exact content before delivery.
+With MailOS Pro or Team the assistant is on by default and uses Workers AI; **Admin → Agent** changes the provider or turns it off. In the inbox, **Assistant → Settings** sets a mailbox's reviewer and writing instructions. Auto-drafting is a separate opt-in. It skips spam, automated mail, and mailboxes with out-of-office replies enabled. Generated replies appear as ordinary drafts assigned to the reviewer. The reviewer must open the draft and confirm the exact content before delivery.
 
-The assistant panel no longer exposes MCP key management. External MCP clients can still connect to `https://<your-mailos-origin>/mcp` with a mailbox-scoped Bearer key created through the authenticated `/api/agent/mcp-keys` endpoint. Keys can be listed and revoked through that endpoint; a new key is shown only once. The server uses Streamable HTTP and accepts clients that can set a Bearer header. Its `request_send` tool returns a MailOS review URL; the MCP key cannot confirm or deliver messages directly. MCP does not require Workers AI for read and draft tools.
+AI apps connect to `https://<your-mailos-origin>/mcp`, either by signing in (Claude, ChatGPT) or with a key made in **Settings → API keys** with **Allow MCP access**. The key is shown once. What a connection may do, including sending without asking, is chosen when it is made; see [Email assistant and MCP](email-assistant-and-mcp.md). MCP does not need Workers AI.
 
 ## Updating MailOS
 
-The **Update MailOS** button in the admin dashboard dispatches `.github/workflows/deploy-update.yml` in the installation repository. The workflow replaces the installation branch's complete tracked tree with the latest upstream source, commits that replacement, and pushes it. This avoids merge conflicts between independently created installation and upstream histories. Target-only committed files and code changes are intentionally removed; repository variables, secrets, and other GitHub or Cloudflare configuration remain unchanged. A connected Cloudflare Git integration then builds and deploys the change.
+The **Update MailOS** button in the admin dashboard dispatches `.github/workflows/deploy-update.yml` in the installation repository. The workflow replaces the installation branch's complete tracked tree with the latest upstream source, commits that replacement, and pushes it. This avoids merge conflicts between independently created installation and upstream histories. Your own `wrangler.jsonc` settings are kept: the Worker name, account, address, variables, database, bucket and queues (`scripts/keep-install-config.mjs`). Other committed files and code changes that are only in your copy are removed on purpose. Repository variables, secrets and other GitHub or Cloudflare settings stay unchanged. A connected Cloudflare Git integration then builds and deploys the change.
 
 ### Auto update
 
@@ -206,7 +193,7 @@ Make sure `.github/workflows/deploy-update.yml` exists on the installation branc
 
 After the GitHub Action completes successfully, wait for the connected Cloudflare deployment to finish before refreshing MailOS or applying pending database migrations. The workflow updates the repository first; the new application version is not live until Cloudflare completes its deployment.
 
-Deployment and database migration are separate. After Cloudflare deploys a repository push or an admin-triggered update, open or refresh **Admin settings**. The application update card shows any pending database migrations. Select **Update database** to apply them through the Worker's D1 binding. The same runner initializes a new database during setup.
+Deployment and database migration are separate. After Cloudflare deploys a repository push or an admin-triggered update, open or refresh **Admin → Overview**. The **Application update** card shows any pending database migrations. Select **Update database** to apply them through the Worker's D1 binding. The same runner initializes a new database during setup.
 
 If the Cloudflare dashboard has a custom deploy command containing `wrangler d1 migrations apply DB --remote`, remove that part and use `npm run deploy`.
 
@@ -236,9 +223,9 @@ On any plan an administrator can list, disable, delete, sign out and reset the e
 
 ## Installations from before the rename (Mailflare)
 
-The product used to be called Mailflare, and `wrangler.jsonc` named the Worker, database, storage bucket and queues `mailflare`, `mailflare-raw`, `mailflare-inbound`, `mailflare-outbound` and `mailflare-agent`. New installations use `mailos`, `mailos-raw`, `mailos-inbound`, `mailos-outbound` and `mailos-agent`, as in `wrangler.jsonc.example`. The `wrangler.jsonc` in this repository is the live 14 Technologies deployment, which keeps the old names.
+The product used to be called Mailflare. Older installations named the Worker, database, storage bucket and queues `mailflare`, `mailflare-raw`, `mailflare-inbound`, `mailflare-outbound` and `mailflare-agent`. New installations use `mailos`, `mailos-raw`, `mailos-inbound`, `mailos-outbound` and `mailos-agent`.
 
-Settings, saved drafts, the language cookie, backups and the migration ledger written under the old names keep working: they are read and converted automatically. Cloudflare resources are different: **Cloudflare cannot rename a Worker, queue or bucket**, and a Worker deployed under a new name is a new Worker. If your installation still runs on the old names, either:
+Settings, saved drafts, the language cookie, backups and the migration ledger written under the old names keep working. Cloudflare resources are different: **Cloudflare cannot rename a Worker, queue or bucket**, and a Worker deployed under a new name is a new Worker. If your installation still runs on the old names:
 
-- keep them: set the old names back in your own `wrangler.jsonc` (the Worker `name`, `CF_EMAIL_WORKER_NAME`, the `WORKER_SELF_REFERENCE` service, the D1 `database_name`, the bucket and the queues). Nothing else changes; or
-- move to the new names: create the `mailos-*` queues and bucket, copy the stored mail from the old bucket, deploy the Worker as `mailos`, set its secrets again, point the custom domain, Email Routing rules and any Worker that calls it through a service binding at `mailos`, and keep the old Worker until the new one is confirmed. Do this at a quiet time; queued mail in the old queues is not carried over.
+- **Keep them (recommended).** Your own `wrangler.jsonc` must name them: the Worker `name`, `CF_EMAIL_WORKER_NAME`, the D1 `database_name` and `database_id`, the bucket and the queues. **Update MailOS** carries them over. If you update by copying files, keep your own `wrangler.jsonc`. As a safeguard the build stops when a Worker called `mailflare` is built with a config for another name; see [Troubleshooting](troubleshooting.md#the-build-stops-this-worker-is-mailflare).
+- **Move to the new names.** Create the `mailos-*` queues and bucket, copy the stored mail from the old bucket, deploy the Worker as `mailos`, set its secrets again, point the custom domain, the Email Routing rules and any Worker that calls it at `mailos`, and keep the old Worker until the new one is confirmed. Do this at a quiet time; mail waiting in the old queues is not carried over.
