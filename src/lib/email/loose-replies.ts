@@ -1,9 +1,10 @@
 import { and, desc, eq, gte, inArray, isNotNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { messages } from "@/db/schema";
-import { insensitiveLike } from "@/db/sql";
+import { jmapChanges, messages } from "@/db/schema";
+import { containsAddress } from "@/db/sql";
 import { getEmailAddress, getEmailAddressList } from "@/lib/email/address";
 import { answersSubject } from "@/lib/email/reply-subject";
+import { normalizeMessageId } from "@/lib/email/thread-lookup";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -20,7 +21,6 @@ export type SentOriginalInput = { mailboxId: string; senderAddress: string; subj
 export async function findSentOriginal(db: Db, input: SentOriginalInput): Promise<{ id: string; threadId: string | null } | null> {
 	const sender = getEmailAddress(input.senderAddress).toLowerCase();
 	if (!sender || !input.subject?.trim()) return null;
-	const pattern = `%${sender.replace(/%/g, "")}%`;
 	const rows = await db
 		.select({ id: messages.id, threadId: messages.threadId, subject: messages.subject, toAddr: messages.toAddr, ccAddr: messages.ccAddr, bccAddr: messages.bccAddr })
 		.from(messages)
@@ -31,7 +31,7 @@ export async function findSentOriginal(db: Db, input: SentOriginalInput): Promis
 			// A minute of slack: the sent copy is dated by this server, the reply by its arrival.
 			lte(messages.createdAt, new Date(input.receivedAt.getTime() + 60_000)),
 			gte(messages.createdAt, new Date(input.receivedAt.getTime() - MAX_AGE_DAYS * DAY)),
-			or(insensitiveLike(messages.toAddr, pattern), insensitiveLike(messages.ccAddr, pattern), insensitiveLike(messages.bccAddr, pattern)),
+			or(containsAddress(messages.toAddr, sender), containsAddress(messages.ccAddr, sender), containsAddress(messages.bccAddr, sender)),
 		))
 		.orderBy(desc(messages.createdAt))
 		.limit(100);
@@ -40,14 +40,21 @@ export async function findSentOriginal(db: Db, input: SentOriginalInput): Promis
 	return original ? { id: original.id, threadId: original.threadId } : null;
 }
 
-type LooseReply = { mailboxId: string | null; threadId: string | null; fromAddr: string; subject: string | null; createdAt: Date };
+type LooseReply = Pick<typeof messages.$inferSelect, "id" | "mailboxId" | "threadId" | "providerMessageId" | "fromAddr" | "subject" | "spamVerdict" | "createdAt">;
+
+/** A forged sender and a guessed subject must not get mail into a private conversation, so doubtful mail stays apart. */
+export function trustedForSubjectMatch(verdict: string | null | undefined): boolean {
+	return !verdict || verdict === "inbox";
+}
 
 /**
  * A reply that opens its conversation is missing the email it answers. Moves it, with everything that followed
  * it, into the conversation of that email. A reply with something before it is left where it is.
  */
 export async function joinLooseReply(db: Db, reply: LooseReply): Promise<string | null> {
-	if (!reply.mailboxId || !reply.threadId) return null;
+	if (!reply.mailboxId || !reply.threadId || !trustedForSubjectMatch(reply.spamVerdict)) return null;
+	// Any other thread id means the answered email was known once and has been deleted since: that is not a loose reply.
+	if (reply.threadId !== normalizeMessageId(reply.providerMessageId)) return null;
 	const [before] = await db
 		.select({ id: messages.id })
 		.from(messages)
@@ -57,6 +64,8 @@ export async function joinLooseReply(db: Db, reply: LooseReply): Promise<string 
 	const original = await findSentOriginal(db, { mailboxId: reply.mailboxId, senderAddress: reply.fromAddr, subject: reply.subject, receivedAt: reply.createdAt });
 	if (!original?.threadId || original.threadId === reply.threadId) return null;
 	await db.update(messages).set({ threadId: original.threadId }).where(and(eq(messages.mailboxId, reply.mailboxId), eq(messages.threadId, reply.threadId)));
+	// The update is logged under the new conversation only; mail apps also have to drop the old one.
+	await db.insert(jmapChanges).values({ mailboxId: reply.mailboxId, objectType: "email", objectId: reply.id, threadId: reply.threadId, change: "updated" });
 	return original.threadId;
 }
 
@@ -64,7 +73,10 @@ export async function joinLooseReply(db: Db, reply: LooseReply): Promise<string 
 export async function joinLooseReplies(env: CloudflareEnv, now = new Date()): Promise<number> {
 	const db = getDb(env);
 	const replies = await db
-		.select({ mailboxId: messages.mailboxId, threadId: messages.threadId, fromAddr: messages.fromAddr, subject: messages.subject, createdAt: messages.createdAt })
+		.select({
+			id: messages.id, mailboxId: messages.mailboxId, threadId: messages.threadId, providerMessageId: messages.providerMessageId,
+			fromAddr: messages.fromAddr, subject: messages.subject, spamVerdict: messages.spamVerdict, createdAt: messages.createdAt,
+		})
 		.from(messages)
 		.where(and(
 			eq(messages.direction, "inbound"),
@@ -87,7 +99,13 @@ export async function joinLooseReplies(env: CloudflareEnv, now = new Date()): Pr
 	}
 	let joined = 0;
 	for (const reply of replies) {
-		if (starts.get(`${reply.mailboxId}:${reply.threadId}`) === reply.createdAt.getTime() && await joinLooseReply(db, reply)) joined += 1;
+		if (starts.get(`${reply.mailboxId}:${reply.threadId}`) !== reply.createdAt.getTime()) continue;
+		// One reply that fails must not keep the others apart.
+		const threadId = await joinLooseReply(db, reply).catch((error) => {
+			console.error(`Reply matching failed for ${reply.id}`, error);
+			return null;
+		});
+		if (threadId) joined += 1;
 	}
 	return joined;
 }

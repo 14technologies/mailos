@@ -75,18 +75,18 @@ test("a reply naming an id the sending service made up joins the email that was 
 test("a conversation that opens with a reply is joined once, with what followed, and others stay", async (t) => {
 	const { env, add, thread } = await open(t);
 	add("sent", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Offer", thread: "t-sent", at: ago(5) });
-	add("loose", { direction: "inbound", from: "Ann <ann@x.org>", to: "me@own", subject: "Re: Offer", inReplyTo: "<x@amazonses.com>", thread: "t-loose", at: ago(4) });
-	add("spam", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<y@amazonses.com>", status: "spam", thread: "t-spam", at: ago(4) });
-	add("fresh", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Offer", thread: "t-fresh", at: ago(3) });
-	add("pair1", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<z@amazonses.com>", thread: "t-pair", at: ago(3) });
-	add("pair2", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Re: Offer", inReplyTo: "<pair1@own>", thread: "t-pair", at: ago(2) });
+	add("loose", { direction: "inbound", from: "Ann <ann@x.org>", to: "me@own", subject: "Re: Offer", inReplyTo: "<x@amazonses.com>", thread: "loose@own", at: ago(4) });
+	add("spam", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<y@amazonses.com>", status: "spam", thread: "spam@own", at: ago(4) });
+	add("fresh", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Offer", thread: "fresh@own", at: ago(3) });
+	add("pair1", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<z@amazonses.com>", thread: "pair1@own", at: ago(3) });
+	add("pair2", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Re: Offer", inReplyTo: "<pair1@own>", thread: "pair1@own", at: ago(2) });
 
 	add("begin", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Offer", thread: "t-whole", at: ago(3.5) });
 	add("answer", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<w@amazonses.com>", thread: "t-whole", at: ago(1) });
 
 	assert.equal(await joinLooseReplies(env, NOW), 2);
 	// "pair" answers the newest offer sent before it; the user's own answer moves along.
-	assert.deepEqual(["loose", "spam", "fresh", "pair1", "pair2", "answer"].map(thread), ["t-sent", "t-spam", "t-fresh", "t-whole", "t-whole", "t-whole"]);
+	assert.deepEqual(["loose", "spam", "fresh", "pair1", "pair2", "answer"].map(thread), ["t-sent", "spam@own", "fresh@own", "t-whole", "t-whole", "t-whole"]);
 	assert.equal(await joinLooseReplies(env, NOW), 0);
 });
 
@@ -97,12 +97,40 @@ test("opening a received reply shows the email it answers first", async (t) => {
 	sql("INSERT INTO domains (id, user_id, hostname, zone_id, created_at) VALUES ('d', 'u', 'own', 'z', 1)");
 	sql("INSERT INTO mailboxes (id, user_id, domain_id, local_part, created_at) VALUES ('mine', 'u', 'd', 'me', 1)");
 	add("sent", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Offer", thread: "t-sent", at: recent(5) });
-	add("reply", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<x@amazonses.com>", thread: "t-reply", at: recent(4) });
-	add("mine-again", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Re: Offer", inReplyTo: "<reply@own>", thread: "t-reply", at: recent(3) });
+	add("reply", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<x@amazonses.com>", thread: "reply@own", at: recent(4) });
+	add("mine-again", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Re: Offer", inReplyTo: "<reply@own>", thread: "reply@own", at: recent(3) });
 
 	const user = { id: "u", email: "me@own", name: "Me", role: "user" };
 	const { threadId, messages } = await getMessageThreadForUser(env, user, "mine-again");
 	assert.equal(threadId, "t-sent");
 	assert.deepEqual(messages.map((message) => message.id), ["sent", "reply", "mine-again"]);
 	assert.equal(await getMessageThreadForUser(env, { ...user, id: "someone-else" }, "reply"), null);
+});
+
+test("joins stop at deleted originals, doubtful mail and nothing else", async (t) => {
+	const { env, add, thread, sql } = await open(t);
+	const long = `reply+${"0123456789".repeat(6)}@relay.example.org`;
+	add("offer", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Offer", thread: "t-offer", at: ago(9) });
+	// The answered email was known (the conversation carries its id) and was deleted for good since.
+	add("orphan", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<gone@own>", thread: "gone@own", at: ago(5) });
+	add("doubtful", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<a@ses>", thread: "doubtful@own", at: ago(4) });
+	sql("UPDATE messages SET spam_verdict = 'suspicious' WHERE id = 'doubtful'");
+	// D1 refuses LIKE patterns over 50 bytes; relay addresses are longer.
+	add("relayed", { direction: "outbound", from: "me@own", to: `Shop <${long}>`, subject: "Order 7", thread: "t-order", at: ago(3) });
+	add("relay-reply", { direction: "inbound", from: long.toUpperCase(), to: "me@own", subject: "Re: Order 7", inReplyTo: "<b@ses>", thread: "relay-reply@own", at: ago(2) });
+
+	assert.equal(await joinLooseReplies(env, NOW), 1);
+	assert.deepEqual(["orphan", "doubtful", "relay-reply"].map(thread), ["gone@own", "doubtful@own", "t-order"]);
+	// Mail apps that sync over JMAP hear about the conversation that no longer exists.
+	assert.equal(env.DB.db.prepare("SELECT count(*) AS n FROM jmap_changes WHERE thread_id = 'relay-reply@own' AND change = 'updated'").get().n, 1);
+});
+
+test("a forged spam message does not open a conversation to its reply address", async (t) => {
+	const { env, sql, add } = await open(t);
+	add("private", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Salary", thread: "t-private", at: ago(3) });
+	add("forged", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Salary", inReplyTo: "<private@own>", status: "spam", thread: "t-private", at: ago(2) });
+	sql("UPDATE messages SET reply_to = 'evil@z.com' WHERE id = 'forged'");
+	const next = (senderAddress) => resolveThreadId(getDb(env), { mailboxId: "mine", messageId: "<next@z>", inReplyTo: "<forged@own>", senderAddress, subject: null });
+	assert.notEqual(await next("evil@z.com"), "t-private");
+	assert.equal(await next("ann@x.org"), "t-private");
 });

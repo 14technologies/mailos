@@ -6,6 +6,7 @@ import { messages } from "@/db/schema";
 import { requireUser } from "@/lib/auth/cookies";
 import { newId } from "@/lib/ids";
 import { buildSnippet } from "@/lib/email/parse";
+import { findReplyParent } from "@/lib/email/threading";
 import { readJsonBody } from "@/lib/http/request";
 import { copyMessageAttachments } from "@/lib/email/attachments";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
@@ -66,6 +67,8 @@ export async function POST(request: Request) {
 		forwardSourceId = source.id;
 	}
 
+	// The answered email may have moved to another conversation since the page loaded.
+	const parent = input.inReplyTo ? await findReplyParent(db, sender.mailboxId, { inReplyTo: input.inReplyTo }) : null;
 	const draftId = newId("msg");
 	const text = input.text ?? "";
 	const html = input.html ?? "";
@@ -87,7 +90,7 @@ export async function POST(request: Request) {
 		read: true,
 		inReplyTo: input.inReplyTo || null,
 		references: input.references || null,
-		threadId: input.threadId || null,
+		threadId: parent?.threadId ?? (input.threadId || null),
 	});
 
 	const attachments = forwardSourceId ? await copyMessageAttachments(env, forwardSourceId, draftId) : [];

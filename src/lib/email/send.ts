@@ -113,10 +113,11 @@ export async function sendEmail(
 	const db = getDb(env);
 	const sender = await getAuthorizedSenderAddress(env, request);
 	let input = request;
-	if (input.inReplyTo && !input.threadId) {
-		// A reply that names only the email it answers still belongs in that email's conversation.
+	if (input.inReplyTo) {
+		// The answered email decides the conversation: the id a page or a draft holds may be from before that email moved.
 		const parent = await findReplyParent(db, sender.mailboxId, { inReplyTo: input.inReplyTo });
-		if (parent) input = { ...input, threadId: parent.threadId, inReplyTo: parent.inReplyTo ?? input.inReplyTo, references: input.references?.length ? input.references : parent.references };
+		if (parent && input.threadId) input = { ...input, threadId: parent.threadId ?? input.threadId };
+		else if (parent) input = { ...input, threadId: parent.threadId, inReplyTo: parent.inReplyTo ?? input.inReplyTo, references: input.references?.length ? input.references : parent.references };
 	}
 	const attachments = input.attachments ?? [];
 	validateAttachments(attachments);
@@ -333,7 +334,8 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, opti
 				.set({
 					status: "sent",
 					providerMessageId: response.messageId,
-					threadId: input.threadId ?? normalizeMessageId(response.messageId) ?? messageId,
+					// A reply keeps the conversation it is in now; it may have moved while it waited to be sent.
+					...(input.threadId ? {} : { threadId: normalizeMessageId(response.messageId) ?? messageId }),
 				})
 				.where(eq(messages.id, messageId)),
 			db.update(outboundJobs).set({ status: "sent", error: null, updatedAt: new Date() }).where(eq(outboundJobs.id, jobId)),

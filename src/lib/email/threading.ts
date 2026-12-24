@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, inArray, notInArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, notInArray, or } from "drizzle-orm";
 import type { getDb } from "@/db";
 import { messages } from "@/db/schema";
-import { insensitiveLike } from "@/db/sql";
+import { containsAddress } from "@/db/sql";
 import { newId } from "@/lib/ids";
 import type { ResolveThreadInput } from "@/lib/email/threading-types";
 import { findSentOriginal } from "@/lib/email/loose-replies";
@@ -111,19 +111,19 @@ export async function findReplyParent(db: Db, mailboxId: string, reply: { inRepl
 }
 
 async function isThreadParticipant(db: Db, mailboxId: string, threadId: string, address: string): Promise<boolean> {
-	// "_" in an address only widens the match to a one-character wildcard; "%" is dropped.
-	const pattern = `%${address.trim().toLowerCase().replace(/%/g, "")}%`;
 	const [match] = await db
 		.select({ id: messages.id })
 		.from(messages)
 		.where(and(
 			eq(messages.mailboxId, mailboxId),
 			eq(messages.threadId, threadId),
+			// Spam with a forged sender must not open the conversation to the address it wants answers at.
+			ne(messages.status, "spam"),
 			or(
-				insensitiveLike(messages.fromAddr, pattern),
-				insensitiveLike(messages.toAddr, pattern),
-				insensitiveLike(messages.ccAddr, pattern),
-				insensitiveLike(messages.replyTo, pattern),
+				containsAddress(messages.fromAddr, address),
+				containsAddress(messages.toAddr, address),
+				containsAddress(messages.ccAddr, address),
+				containsAddress(messages.replyTo, address),
 			),
 		))
 		.limit(1);
