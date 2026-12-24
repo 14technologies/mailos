@@ -43,7 +43,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap }: Props) {
     "flex h-9 items-center gap-3 rounded-[10px] text-sm max-md:min-h-11 max-md:text-base",
     !link.primary && "mailos-nav-item text-neutral-700",
     minimal && "relative mx-auto w-11 justify-center px-0",
-    active && "mailos-nav-active font-semibold",
+    active && !link.primary && "mailos-nav-active font-semibold",
     dragOver && "bg-blue-100 text-blue-900 ring-2 ring-inset ring-blue-500",
     link.primary && "mailos-solid mb-4 h-11 justify-center rounded-full px-5 font-medium",
     !!link.count && "font-semibold",

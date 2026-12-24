@@ -4,6 +4,7 @@ One file per version, newest first. Dates are the day `package.json` was bumped 
 
 | Version | Date | Highlights |
 | --- | --- | --- |
+| [0.7.0](0.7.0.md) | 2026-12-24 | New look, AI in messages, contacts and campaigns, shared inbox permissions, clear plans, guides |
 | [0.5.6](0.5.6.md) | 2026-12-01 | Licences activate with no setup, menu button top-left, no tap animations |
 | [0.5.5](0.5.5.md) | 2026-12-01 | Gmail-style phone UI, HTML signatures, sign-in at mail.<domain>, no branding on sent mail |
 | [0.5.4](0.5.4.md) | 2026-10-30 | Inbound/rendering/webhook/AI security hardening, sender details |

@@ -21,7 +21,7 @@ import {
 
 /**
  * AI help on the conversation this message belongs to: a summary, three short replies, or a full
- * reply from the person's instruction. Uses the organisation's own AI provider; nothing is saved
+ * reply from the person's instruction. Uses the organization's own AI provider; nothing is saved
  * or sent here, the person edits the text in the composer before sending.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ messageId: string }> }) {

@@ -12,7 +12,7 @@ import { campaignAssistPrompt, campaignAssistSystemPrompt, normalizeAssistInput,
 
 /**
  * Writes a campaign's subject, message and (for designed emails) heading, preview text and button
- * from a one-line brief, using the organisation's own AI provider. Nothing is saved or sent here:
+ * from a one-line brief, using the organization's own AI provider. Nothing is saved or sent here:
  * the sender sees the result in the form and edits it before starting the campaign.
  */
 export async function POST(request: Request) {

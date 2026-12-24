@@ -7,7 +7,7 @@ export default function PrivacyPage() {
 		<article>
 			<h1>Privacy policy</h1>
 			<p className="text-sm text-muted-foreground">Last updated 16 December 2026</p>
-			<p>This policy covers MailOS at mail.14technologies.com and the MailOS apps for Windows, Mac, Linux, Android and iPhone, run by 14 Technologies. If your organisation runs MailOS on its own servers, that organisation controls your data and its own policy applies.</p>
+			<p>This policy covers MailOS at mail.14technologies.com and the MailOS apps for Windows, Mac, Linux, Android and iPhone, run by 14 Technologies. If your organization runs MailOS on its own servers, that organization controls your data and its own policy applies.</p>
 
 			<h2>What we store</h2>
 			<ul>

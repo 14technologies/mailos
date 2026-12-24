@@ -20,7 +20,7 @@ export interface SendRequestPayload {
 	undoSend?: boolean;
 	/** Add a read-receipt pixel. */
 	trackOpens?: boolean;
-	/** Wrap the HTML in the organisation's own email layout. */
+	/** Wrap the HTML in the organization's own email layout. */
 	brandLayout?: boolean;
 	/** Remind the sender after this many days without a reply. */
 	followUpDays?: number;

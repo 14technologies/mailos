@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MailOS admin handbook</title>
+<meta name="description" content="How to set up MailOS on your own domain, add your team, send campaigns and keep it running.">
+<meta property="og:title" content="MailOS admin handbook">
+<meta property="og:description" content="How to set up MailOS on your own domain, add your team, send campaigns and keep it running.">
+<meta property="og:image" content="https://14technologies.github.io/mailos/assets/og.png">
+<link rel="canonical" href="https://14technologies.github.io/mailos/guide/admin/">
+<link rel="icon" href="../../assets/logo-64.png" type="image/png">
+<link rel="stylesheet" href="../../assets/guide.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the guide</a>
+<header class="top"><div>
+  <a class="brand" href="../../"><img src="../../assets/logo-64.png" alt="" width="28" height="28">MailOS</a>
+  <nav aria-label="Guides"><a href="./" aria-current="page">Admin handbook</a><a href="../">User guide</a></nav>
+</div></header>
+<div class="page">
+  <nav class="toc" aria-label="On this page"><details open><summary>On this page</summary><ol><li><a href="#what-mailos-is">What MailOS is</a></li><li><a href="#1-before-you-start">1. Before you start</a></li><li><a href="#2-deploy-mailos">2. Deploy MailOS</a></li><li><a href="#3-connect-cloudflare-and-create-your-account">3. Connect Cloudflare and create your account</a></li><li><a href="#4-turn-on-sending-with-resend">4. Turn on sending with Resend</a></li><li><a href="#5-sign-in-at-mailyourcompanycom">5. Sign in at mail.yourcompany.com</a></li><li><a href="#6-activate-pro-or-team">6. Activate Pro or Team</a></li><li><a href="#7-add-your-team">7. Add your team</a></li><li><a href="#8-your-brand">8. Your brand</a></li><li><a href="#9-campaigns-bulk-sending">9. Campaigns (bulk sending)</a></li><li><a href="#10-apps-for-phones-and-computers">10. Apps for phones and computers</a></li><li><a href="#use-mailos-from-claude-chatgpt-or-another-ai-app">Use MailOS from Claude, ChatGPT or another AI app</a></li><li><a href="#11-moving-from-gmail-outlook-or-another-provider">11. Moving from Gmail, Outlook or another provider</a></li><li><a href="#gmail-outlook-apple-mail-and-thunderbird">Gmail, Outlook, Apple Mail and Thunderbird</a></li><li><a href="#12-run-and-update-mailos">12. Run and update MailOS</a></li><li><a href="#let-an-ai-agent-do-it-optional">Let an AI agent do it (optional)</a></li><li><a href="#troubleshooting">Troubleshooting</a></li></ol></details></nav>
+  <main id="content">
+<h1>MailOS admin handbook</h1>
+<p>For the person who sets up and runs MailOS for a company. By the end, your team signs in at <strong><code>https://mail.yourcompany.com</code></strong>, sends and receives mail at <strong><code>name@yourcompany.com</code></strong>, and has the app on their phones. Everyday use is in the <a href="../">user guide</a>; give that one to your team.</p>
+<p>Time needed: about 20 to 30 minutes. New DNS settings can take up to an hour to work everywhere.</p>
+<h2 id="what-mailos-is"><a class="anchor" href="#what-mailos-is">What MailOS is</a></h2>
+<p>MailOS is business email for your own domain that runs on your own Cloudflare account. It has mail, calendar, booking pages, contacts, campaigns and Drive in one place, on the web and in apps for Windows, Mac, Linux, Android and iPhone. The code is open source (AGPL).</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Free</th>
+<th>Pro</th>
+<th>Team</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Logins (people who sign in)</td>
+<td>1</td>
+<td>10</td>
+<td>Unlimited</td>
+</tr>
+<tr>
+<td>Mailboxes (addresses)</td>
+<td>10</td>
+<td>50</td>
+<td>Unlimited</td>
+</tr>
+<tr>
+<td>Domains</td>
+<td>1</td>
+<td>3</td>
+<td>Unlimited</td>
+</tr>
+<tr>
+<td>Drive for each person</td>
+<td>1 GB</td>
+<td>25 GB</td>
+<td>100 GB</td>
+</tr>
+<tr>
+<td>Mail, calendar, booking, contacts, campaigns, rules, apps, Claude and ChatGPT connection</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>AI summary, replies and writing</td>
+<td></td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Your app name, logo and email layout</td>
+<td></td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Forward all of a person's mail with one setting</td>
+<td></td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Shared inboxes, booking events with several hosts</td>
+<td></td>
+<td></td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>Prices and current offers are on the <a href="https://14technologies.com/products/mailos/" rel="noopener">MailOS page</a>. Cloudflare bills you directly for storage above its free allowance.</p>
+<h2 id="1-before-you-start"><a class="anchor" href="#1-before-you-start">1. Before you start</a></h2>
+<ul>
+<li><input type="checkbox" disabled="" /> <strong>Your domain</strong> (for example <code>yourcompany.com</code>) uses Cloudflare DNS. No domain yet? Buy one in Cloudflare. Bought it elsewhere? Add it to Cloudflare, then paste the two nameserver addresses Cloudflare shows into the place you bought it. Your website and existing email keep working.</li>
+<li><input type="checkbox" disabled="" /> <strong>A free Cloudflare account</strong> with R2 storage turned on once: <strong>Storage &amp; databases → R2 → Overview</strong>. It has a free allowance; Cloudflare may ask for a card.</li>
+<li><input type="checkbox" disabled="" /> <strong>A free GitHub account.</strong> Cloudflare keeps your own copy of MailOS there.</li>
+<li><input type="checkbox" disabled="" /> <strong>A free <a href="https://resend.com" rel="noopener">Resend</a> account</strong> for sending: 100 emails a day.</li>
+<li><input type="checkbox" disabled="" /> If you bought <strong>Pro or Team</strong>: the license key from your order email.</li>
+</ul>
+<h2 id="2-deploy-mailos"><a class="anchor" href="#2-deploy-mailos">2. Deploy MailOS</a></h2>
+<ol>
+<li>Press <strong>Deploy to Cloudflare</strong> in the <a href="https://github.com/14technologies/mailos/blob/main/README.md" rel="noopener">README</a> and sign in.</li>
+<li>Pick the Cloudflare account that owns your domain, and connect GitHub.</li>
+<li>Leave every setting as it is, also the name <strong><code>mailos</code></strong>.</li>
+<li>Deploy and wait until it says it is live. Open the <code>…workers.dev</code> address it shows.</li>
+</ol>
+<h2 id="3-connect-cloudflare-and-create-your-account"><a class="anchor" href="#3-connect-cloudflare-and-create-your-account">3. Connect Cloudflare and create your account</a></h2>
+<p>MailOS opens its setup by itself.</p>
+<ol>
+<li><strong>System.</strong> In <strong>Connect your Cloudflare account</strong>, press <strong>Open Cloudflare with MailOS’s permissions filled in</strong>. If Email Routing Rules or Email Routing Addresses are not ticked, add them with <strong>Edit</strong>. Choose <strong>Continue to summary → Create Token</strong>, copy the token, paste it into MailOS and press <strong>Connect</strong>. When the checks are green, press <strong>Continue</strong>.</li>
+<li><strong>Domain.</strong> Type your domain and leave the field; MailOS finds it in Cloudflare. Leave <strong>Send through Cloudflare</strong> off if you use Resend. Press <strong>Continue</strong>.</li>
+<li><strong>Account.</strong> Choose your first address, a password or a passkey, and a recovery email. If your domain still has another provider's MX records, tick <strong>Replace existing MX records</strong>; from then on new mail comes to MailOS. Press <strong>Create account</strong> and sign in.</li>
+</ol>
+<p>You can now <strong>receive</strong> mail. Sending is the next step.</p>
+<h2 id="4-turn-on-sending-with-resend"><a class="anchor" href="#4-turn-on-sending-with-resend">4. Turn on sending with Resend</a></h2>
+<ol>
+<li>Open <strong>Admin → Domains → Show details → Setup sending email</strong> and switch on <strong>Resend</strong>. The notice <strong>Turn on sending</strong> at the top of MailOS leads there too.</li>
+<li>Create a <strong>Full access</strong> key at <a href="https://resend.com/api-keys" rel="noopener">resend.com/api-keys</a>, paste it and press <strong>Save key</strong>.</li>
+<li>Press <strong>Setup domain and DNS</strong>. MailOS adds the domain to Resend and writes the DNS records.</li>
+<li>Press <strong>Check status</strong> until it says <strong>Domain verified in Resend</strong>. This can take a few minutes. Then press <strong>Send test email</strong>.</li>
+</ol>
+<p>Amazon SES and Cloudflare Email Sending (needs Workers Paid) also work; see <a href="https://github.com/14technologies/mailos/blob/main/docs/providers.md" rel="noopener">providers</a>.</p>
+<h2 id="5-sign-in-at-mailyourcompanycom"><a class="anchor" href="#5-sign-in-at-mailyourcompanycom">5. Sign in at <code>mail.yourcompany.com</code></a></h2>
+<p>MailOS puts itself on <code>mail.yourcompany.com</code> when you connect a domain. Allow a minute or two for the certificate, then check <strong>Admin → Domains → your domain → Sign-in address</strong>. It shows <strong>Ready</strong> with <strong>Open</strong> and <strong>Copy link</strong>, or <strong>Not set up</strong> with the reason and a <strong>Set up</strong> button.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Reason shown</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Needs Workers Routes permission</td>
+<td>Edit the MailOS token in Cloudflare and add <strong>Zone → Workers Routes: Edit</strong> and <strong>Account → Workers Scripts: Edit</strong>, then press <strong>Set up</strong>.</td>
+</tr>
+<tr>
+<td>Already has a DNS record</td>
+<td>Delete the old <code>mail</code> record in Cloudflare DNS (often left by a previous provider), then press <strong>Set up</strong>.</td>
+</tr>
+<tr>
+<td>Attached to another Worker</td>
+<td><code>mail.</code> is used by another app. Remove it there, or add another name in Cloudflare: <strong>Workers &amp; Pages → mailos → Settings → Domains &amp; Routes → Add → Custom domain</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Recommended: set the Worker variable <strong><code>APP_URL</code></strong> to <code>https://mail.yourcompany.com</code> (<strong>Workers &amp; Pages → mailos → Settings → Variables and Secrets</strong>), so links in emails and invitations use it.</p>
+<h2 id="6-activate-pro-or-team"><a class="anchor" href="#6-activate-pro-or-team">6. Activate Pro or Team</a></h2>
+<p>Skip this on the free plan. The key arrives by email once your payment is confirmed. It is also under <strong>My Account</strong> on 14technologies.com.</p>
+<figure><img src="../../guide/images/licenses.png" alt="The Licenses page" width="1520" height="950" loading="lazy"><figcaption>The Licenses page</figcaption></figure>
+<ol>
+<li>Open MailOS at the address you will keep, <code>https://mail.yourcompany.com</code>. A key works on one address.</li>
+<li>Go to <strong>Admin → Licenses</strong>, paste the key and press <strong>Activate</strong>. MailOS sees by itself whether it is Pro or Team.</li>
+</ol>
+<p>MailOS checks the key every day, so a renewal needs no action; <strong>Check license</strong> does it at once. When a yearly plan ends, its paid features keep working for 7 more days and then pause. Mail, mailboxes and logins stay. To move to another address, press <strong>Deactivate</strong> first; that frees the key.</p>
+<h2 id="7-add-your-team"><a class="anchor" href="#7-add-your-team">7. Add your team</a></h2>
+<p><strong>A person with their own login</strong> (Pro and Team): <strong>Admin → Accounts → New account</strong>. Choose the address, a first password of at least 8 characters and the role. This also makes their mailbox. Give them the <a href="../">user guide</a>.</p>
+<figure><img src="../../guide/images/accounts.png" alt="The Accounts page" width="1520" height="950" loading="lazy"><figcaption>The Accounts page</figcaption></figure>
+<p><strong>An extra address for yourself</strong> such as <code>info@</code>: <strong>Admin → Mailboxes → New mailbox → Personal inbox</strong>. This does not make a login.</p>
+<p><strong>A shared inbox</strong> (Team): <strong>New mailbox → Shared inbox</strong>, then open it and add people under <strong>Shared access</strong>:</p>
+<figure><img src="../../guide/images/shared.png" alt="Access to a shared inbox" width="1520" height="950" loading="lazy"><figcaption>Access to a shared inbox</figcaption></figure>
+<ul>
+<li><strong>Can read</strong>: open and read mail.</li>
+<li><strong>Can read and send</strong>: also write and answer.</li>
+<li><strong>Full access</strong>: also move and delete mail and change settings.</li>
+</ul>
+<p><strong>Someone leaves:</strong> <strong>Admin → Accounts</strong>, open the person and turn off <strong>Account enabled</strong>. They are signed out and their login becomes free for someone else. This works on every plan.</p>
+<p><strong>Forwarding:</strong> the setting <strong>Forwarding email</strong> in a person's account sends a copy of all their mail (Pro and Team). A rule that forwards only some mail is free. In both cases the address must first be confirmed in Cloudflare under <strong>Email Routing → Destination addresses</strong>.</p>
+<h2 id="8-your-brand"><a class="anchor" href="#8-your-brand">8. Your brand</a></h2>
+<p><strong>Admin → Branding</strong> (Pro and Team) sets the app name, the app icon and the email layout. People choose <strong>Company layout</strong> when they write in HTML mode; normal emails are never wrapped. MailOS never adds its own footer or logo to mail you send.</p>
+<h3 id="your-logo-in-recipients-inboxes-bimi"><a class="anchor" href="#your-logo-in-recipients-inboxes-bimi">Your logo in recipients' inboxes (BIMI)</a></h3>
+<p><strong>Admin → Domains → your domain → Sender logo.</strong> Inboxes that support BIMI show this logo next to your mail, in place of the gray initial.</p>
+<ol>
+<li><strong>Upload your logo as an SVG.</strong> MailOS converts it to the strict format inboxes require: SVG Tiny PS, square, with no scripts or outside links, under 32 KB. If a file can't be converted, the page says what to change, such as removing an embedded photo or a filter.</li>
+<li><strong>Email policy (DMARC).</strong> Logos only show for domains that quarantine or reject mail failing SPF and DKIM. Before you tap <strong>Turn on enforcement</strong>, make sure every service that sends as your domain (newsletters, invoicing, your website's contact form) is set up with SPF or DKIM, or that mail will go to spam.</li>
+<li><strong>BIMI record.</strong> When Cloudflare manages your DNS, MailOS publishes <code>default._bimi.yourcompany.com</code> for you. Otherwise, copy the record shown and add it at your DNS provider.</li>
+<li><strong>Mark certificate (optional).</strong> Yahoo Mail shows the logo with steps 1–3. Gmail and Apple Mail also need a Verified Mark Certificate (VMC, needs a registered trademark) or a Common Mark Certificate (CMC, needs the logo in public use for 12 months). Both are bought from a certificate authority such as DigiCert or Sectigo. Upload the <code>.pem</code> file they send, and MailOS adds it to the record.</li>
+</ol>
+<p>The logo and certificate are served from <code>https://mail.yourcompany.com/bimi/yourcompany.com.svg</code> and <code>.pem</code>, so MailOS must be reached over HTTPS. Inboxes cache logos, so a change can take a day or more to show.</p>
+<h2 id="9-campaigns-bulk-sending"><a class="anchor" href="#9-campaigns-bulk-sending">9. Campaigns (bulk sending)</a></h2>
+<h3 id="contacts"><a class="anchor" href="#contacts">Contacts</a></h3>
+<p><strong>Contacts</strong> in the sidebar holds the people you save: name, email, phone, company, notes, and where they came from. Addresses MailOS only saw in your mail stay out of the way; tick <strong>Include addresses from my mail</strong> to see them.</p>
+<ul>
+<li><strong>Labels</strong> are the small chips next to a name. <strong>MailOS customer</strong> and <strong>Cold lead</strong> are built in; add your own under <strong>Labels and lists</strong>. Click a label above the list to show only those people.</li>
+<li><strong>Lists</strong> group people you want to email together. Tick contacts, then <strong>Add to list</strong>. Open a list and choose <strong>Email this list</strong> to start a campaign with it. Blocked contacts are left out.</li>
+<li><strong>Import</strong> reads a CSV or <code>.xlsx</code> file with column names in the first row (Name, Email, Phone, Company, Labels, Notes). People you already have are updated, not duplicated. <strong>Export to CSV</strong> and <strong>Export to Excel</strong> save what the current filters show, up to 10,000 contacts.</li>
+<li><strong>From your website</strong>: a website can save its customers and leads here by itself. In <strong>Admin → API keys</strong>, create a key with only <strong>Save website contacts</strong> ticked (untick <strong>Manage domains</strong>) and give it to the website; see <a href="https://github.com/14technologies/mailos/blob/main/docs/api.md#website-contacts" rel="noopener">the API</a>.</li>
+</ul>
+<h3 id="sending-a-campaign"><a class="anchor" href="#sending-a-campaign">Sending a campaign</a></h3>
+<p><strong>Campaigns</strong> in the sidebar sends one personal email to every row of a spreadsheet. MailOS sends them from its server on the schedule you choose, so you can close the browser once a campaign is started.</p>
+<ol>
+<li><strong>Upload a list</strong>, or pick one of your contact lists under <strong>Or use a contact list</strong> (see <a href="#contacts">Contacts</a>). A file is a CSV or Excel <code>.xlsx</code> file, one contact per row, column names in the first row (up to 10,000 rows). Old <code>.xls</code> files can't be read: in Excel, use <strong>Save As → .xlsx or CSV</strong>. Not sure how to lay it out? Download the <strong>Excel template</strong> or <strong>CSV template</strong> under the upload box.</li>
+<li><strong>Check the columns.</strong> MailOS finds the email and name columns itself and shows them on one line, for example <em>Emails from &quot;Email&quot; · names from &quot;First name&quot;</em>. Press <strong>Change</strong> to pick others, or to choose a subject or message column if some rows should have their own text. Invalid and repeated addresses are counted and skipped.</li>
+<li><strong>Write the message.</strong> On Pro and Team, <strong>Write it with AI</strong> does the first draft: say in a line what the campaign is about, pick <strong>Friendly</strong>, <strong>Professional</strong> or <strong>Short</strong>, and press <strong>Write</strong>. It fills in the subject and message using your columns; <strong>Undo</strong> brings your own text back. MailOS sends the AI your column names and one sample row, without email addresses or phone numbers. To write it yourself: plain text; wrap words in <code>**double asterisks**</code> to make them bold. Click a column name to insert it as a field, for example <code>Hello {{First name}},</code>. Add a fallback for empty cells after a bar: <code>{{First name|there}}</code>. The preview shows the exact email for each row; use <strong>Previous / Next</strong> to check a few.
+<ul>
+<li><strong>Email style</strong>: <strong>Plain</strong> looks like a personal email, best for one-to-one outreach. <strong>Designed</strong> adds your company logo (the email logo set under <strong>Admin → Branding</strong>), a heading, inbox preview text, a button with your link and color, and a footer with your company name and postal address. Designed emails are built the way email clients expect (tables and inline styles, a layout that fits phones, a button Outlook can draw) and always include a plain-text version. Fields work in the heading, button and footer too, for example a per-row link <code>{{Link}}</code>. Most inboxes hide images until the reader allows them, so the logo shows your sender name until then.</li>
+</ul>
+</li>
+<li><strong>Choose when to send.</strong>
+<ul>
+<li><strong>Start</strong>: as soon as you start it, or at a set date and time.</li>
+<li><strong>Speed</strong>: <strong>Gentle</strong> (50 a day), <strong>Balanced</strong> (150), <strong>Fast</strong> (400), or <strong>Custom</strong> to set your own numbers.</li>
+<li><strong>Time zone, sending hours and days</strong> (under <strong>More options</strong>): for example 09:00–17:00, Monday to Friday, in the recipients' time zone. Emails due outside these hours wait for the next opening.</li>
+<li><strong>Emails per day</strong>: the most MailOS sends in one day; the rest continue the next sending day.</li>
+<li><strong>Wait between emails</strong>: a random wait between the shortest and longest you set (at least 10 seconds), so mail doesn't leave at machine-like intervals.</li>
+<li><strong>Pause after failures in a row</strong>: stops the campaign if that many emails fail one after another (default 5), so you can fix the cause.</li>
+</ul>
+</li>
+<li><strong>Review and start.</strong> The review shows when the first email will go out. Use <strong>Save and send me a test</strong> to get the first row's email in your own inbox before anything is sent, <strong>Save as draft</strong> to start later, or <strong>Start sending</strong>.</li>
+</ol>
+<p>Rows that will be skipped (an invalid or repeated address) are marked in the preview.</p>
+<p><strong>While it runs</strong>, the campaign page shows sent, scheduled, waiting, failed, skipped and unsubscribed counts, the next send time and every recipient's status. From there you can:</p>
+<ul>
+<li><strong>Pause / Resume</strong>: pausing also pulls back emails that were scheduled but not yet sent.</li>
+<li><strong>Edit</strong> (a draft or a paused campaign): change the message, the pace or the sending hours.</li>
+<li><strong>Cancel campaign</strong>: nothing more is sent. This can't be undone.</li>
+<li><strong>Send me a test</strong>: sends the first row's email to your own address with <code>[Test]</code> in the subject.</li>
+<li><strong>Download results</strong>: a CSV of every recipient with status, time and any error.</li>
+</ul>
+<p>Every campaign email appears in <strong>Sent</strong> like any other mail, and replies arrive in your inbox.</p>
+<p><strong>Unsubscribe.</strong> By default each email gets an unsubscribe link and the one-click unsubscribe header that Gmail and Yahoo require for bulk mail. Someone who unsubscribes is never emailed by any of your later campaigns either. You can turn the link off, but more of your mail may then go to spam, and many countries' laws require it for marketing email.</p>
+<p><strong>Staying out of spam folders</strong></p>
+<ul>
+<li>Only email people who expect to hear from you or whose work makes your message relevant to them.</li>
+<li>On a new address or domain, start with 20–50 emails a day and increase slowly over a few weeks.</li>
+<li>Keep the gap at 2–5 minutes or more, and send during working hours.</li>
+<li>Make sure your domain's SPF, DKIM and DMARC show green under <strong>Admin → Domains</strong>.</li>
+<li>Leave <strong>Track opens</strong> off unless you need it: the tracking image can lower delivery.</li>
+</ul>
+<h3 id="why-sending-stops-at-100-a-day-and-how-to-raise-it"><a class="anchor" href="#why-sending-stops-at-100-a-day-and-how-to-raise-it">Why sending stops at 100 a day, and how to raise it</a></h3>
+<p>MailOS and Cloudflare Email Routing set no daily limit on receiving. Cloudflare's free plan comfortably covers a small team, about 3,000 incoming emails a day. Sending does have a limit. Out of the box MailOS sends through your domain's own service (Resend's free plan: 100 a day), so campaigns stop there too. Each campaign also has its own <strong>Emails per day</strong> (up to 2,000), but the sending service's limit is reached first.</p>
+<ul>
+<li><strong>Up to about 1,050 a day, free:</strong> connect the extra services below.</li>
+<li><strong>More than that:</strong> use a paid sending plan (Resend Pro, Amazon SES, or Cloudflare Email Sending on Workers Paid), and connect it to your domain. If you also use the extra services, raise the <strong>Emails a day</strong> number on line 1 under <strong>Admin → Domains → Extra free sending → Limits and order</strong>; it is preset to 100. Without extra services MailOS adds no limit of its own.</li>
+<li>When every service is full, all emails wait in <strong>Scheduled</strong> and go out just after midnight UTC. MailOS tells the person who sent one.</li>
+</ul>
+<h3 id="more-free-emails-a-day-overflow-sending"><a class="anchor" href="#more-free-emails-a-day-overflow-sending">More free emails a day (overflow sending)</a></h3>
+<p>Free sending plans have a daily cap: Resend's free plan allows 100 emails a day. <strong>Admin → Domains → Extra free sending</strong> lets MailOS move on to other free services once your domain's own service reaches its limit, so your mail keeps going:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Order</th>
+<th>Service</th>
+<th>Free plan</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Your domain's service (for example Resend)</td>
+<td>100 a day</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Mailjet</td>
+<td>200 a day, 6,000 a month</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Brevo</td>
+<td>300 a day; free emails carry a small &quot;Sent with Brevo&quot; note</td>
+</tr>
+<tr>
+<td>4</td>
+<td>SMTP2GO</td>
+<td>1,000 a month, up to about 200 a day</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Mailtrap</td>
+<td>150 a day, 4,000 a month, one domain; Mailtrap reviews new accounts before they can send</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Mailgun</td>
+<td>100 a day for one domain; Mailgun may ask for a card to activate the account</td>
+</tr>
+</tbody>
+</table></div>
+<p>All six together give roughly 1,050 free emails on a busy day, and about 850 a day averaged over a month (some plans cap the month, not the day).</p>
+<p>Setting it up takes two steps per service:</p>
+<ol>
+<li><strong>Create a free account</strong> (the card links to each sign-up page).</li>
+<li><strong>Paste the API key and press Connect</strong> (Mailjet shows an API key and a secret key; the others one key or token). The card also links to the page where each service shows its keys.</li>
+</ol>
+<p>MailOS does the rest: it checks the key, adds every domain you send from to the service, publishes the DNS records the service asks for in your Cloudflare zone (adding the service to your SPF record without removing anything), asks the service to verify them and switches extra sending on. DNS changes can take a few minutes to an hour to be seen; MailOS checks again every 15 minutes and the card shows <strong>Setting up</strong> until each domain says <strong>Ready to send</strong>. Use <strong>Check now</strong> to check straight away. If a domain's DNS is not on Cloudflare, the card lists the records to add where your DNS is hosted.</p>
+<p>Every recipient counts as one email (one message to 3 people uses 3). The card shows how many each service sent today (and this month, for plans with a monthly cap); counts reset at midnight UTC. <strong>Limits and order</strong> lets you change each service's daily and monthly numbers (0 means no limit), switch one off or change the order. A service that reports its quota is used up is skipped for the rest of the day. If every service is full, emails written in MailOS, campaigns and scheduled emails wait and go out just after midnight UTC. Emails sent through the API are refused with a message instead. Replies to mail sent through Mailjet and some other overflow services may not join the original conversation, because they set their own message ID. MailOS never changes your MX records, so incoming mail is not affected by any of these services.</p>
+<h2 id="10-apps-for-phones-and-computers"><a class="anchor" href="#10-apps-for-phones-and-computers">10. Apps for phones and computers</a></h2>
+<p>All apps are free and open your own MailOS server: enter <code>mail.yourcompany.com</code> once, then sign in. Download them from the <a href="https://14technologies.github.io/mailos/#apps" rel="noopener">MailOS page</a> or <a href="https://github.com/14technologies/mailos/releases" rel="noopener">GitHub Releases</a>.</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Device</th>
+<th>How to install</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Windows</strong> 10 and 11</td>
+<td>Run <code>MailOS-Windows-Setup.exe</code> (also on ARM PCs; no install: the Portable file).</td>
+<td>Windows may say &quot;Windows protected your PC&quot;: choose <strong>More info → Run anyway</strong>.</td>
+</tr>
+<tr>
+<td><strong>Mac</strong> (macOS 13+, Apple silicon and Intel)</td>
+<td>Open <code>MailOS-macOS.dmg</code> and drag MailOS to Applications.</td>
+<td>The first time, right-click MailOS → <strong>Open</strong>, or System Settings → Privacy &amp; Security → <strong>Open Anyway</strong>.</td>
+</tr>
+<tr>
+<td><strong>Linux</strong></td>
+<td><code>MailOS-Linux-x86_64.AppImage</code> (any distribution), the <code>.deb</code> (Ubuntu, Debian) or the <code>.rpm</code> (Fedora). ARM64 builds are on the release page.</td>
+<td>Make the AppImage runnable: <code>chmod +x MailOS-Linux-x86_64.AppImage</code>.</td>
+</tr>
+<tr>
+<td><strong>Android</strong> 8+</td>
+<td>Open <code>MailOS-Android.apk</code> on the phone and allow installing from your browser.</td>
+<td>Notifications for new mail, within about 15 minutes when the app is closed.</td>
+</tr>
+<tr>
+<td><strong>iPhone / iPad</strong> (iOS 16.4+)</td>
+<td>Open your MailOS address in Safari → Share → <strong>Add to Home Screen</strong>.</td>
+<td>Own icon, full screen and push notifications. An App Store version needs an Apple Developer account; until then, developers can sideload the unsigned <code>MailOS-iPhone-unsigned.ipa</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>On a computer</strong> the app keeps running near the clock (menu bar on Mac) when you close its window, so new mail still shows up as a notification, and the icon shows your unread count. Right-click the icon for <strong>New email</strong>, <strong>Calendar</strong>, <strong>Drive</strong>, <strong>Start MailOS when I sign in</strong> (Windows installer and Mac), <strong>Change server</strong>, <strong>Check for updates</strong> and <strong>Quit</strong>. Shortcuts: Ctrl+N (⌘N on Mac) new email, Ctrl+1 inbox, Ctrl+2 calendar, Ctrl+3 Drive. Links to other websites open in your normal browser. The app tells you when a new version is out.</p>
+<p><strong>Updates.</strong> New MailOS features need no app update: the apps show your live server. When the app itself has a new version, Windows and Linux download it in the background and install it on the next restart (or right away from the tray menu: <strong>Restart to update</strong>); Android shows <strong>Update</strong> and installs it in about a minute (the first time, Android asks you to allow MailOS to install updates); Mac and iPhone show a notice with the download. If a version is too old to keep working, the app shows <strong>Update MailOS to continue</strong> before opening the mailbox. You stay signed in through every update. Android 1.0.13 and older have no update button: install the latest version once from the MailOS page.</p>
+<p><strong>Notifications on Android.</strong> Each new email shows the sender, subject and a preview. Without opening the app you can <strong>Reply</strong> (type it in the notification and send), <strong>Mark as read</strong> or <strong>Delete</strong> (moves it to Trash). Tap the notification to open the email.</p>
+<p><strong>Warnings when installing.</strong> Windows and macOS warn about apps that are not signed with a paid publisher certificate yet; it is a notice about the publisher, not about a virus. GitHub builds the Windows, Mac, Linux and iPhone files from the public source code; check one with <code>gh attestation verify &lt;file&gt; -R 14technologies/mailos</code>. The Android app is signed by 14 Technologies. <code>SHA256SUMS.txt</code> lists the fingerprint of every file.</p>
+<p><strong>On a phone</strong>: swipe a message right to mark read/unread, left to archive, pull down to refresh, and tap <strong>Compose</strong> at the bottom right. In the Android app, press Back at the inbox to reload or change the server.</p>
+<h2 id="use-mailos-from-claude-chatgpt-or-another-ai-app"><a class="anchor" href="#use-mailos-from-claude-chatgpt-or-another-ai-app">Use MailOS from Claude, ChatGPT or another AI app</a></h2>
+<p>In <strong>Settings → API keys</strong>, copy the address under <strong>Use MailOS from Claude, ChatGPT or another AI app</strong>. In Claude (Free plan too) go to Settings → Connectors → Add custom connector; in ChatGPT (plans with developer mode) go to Settings → Apps → Advanced → Developer mode → Create app. Paste the address, then sign in on the MailOS screen that opens and choose what the AI may do and in which mailboxes. Every permission is ticked to start with, including <strong>Send and schedule without asking</strong> and <strong>Bulk campaigns</strong>. Untick what the AI should not do. To disconnect, select <strong>Revoke</strong> next to the app in Settings → API keys. More in <a href="https://github.com/14technologies/mailos/blob/main/docs/email-assistant-and-mcp.md" rel="noopener">Email assistant and MCP</a>.</p>
+<h2 id="11-moving-from-gmail-outlook-or-another-provider"><a class="anchor" href="#11-moving-from-gmail-outlook-or-another-provider">11. Moving from Gmail, Outlook or another provider</a></h2>
+<ul>
+<li><strong>Import old mail</strong>: <strong>Settings → Import</strong> (Gmail Takeout <code>.mbox</code>, IMAP, or a zip export).</li>
+<li><strong>Switching MX</strong>: step 4 can replace the old provider's MX records. Mail starts arriving in MailOS within minutes; keep the old account open for a week in case a sender's server cached the old records.</li>
+</ul>
+<h2 id="gmail-outlook-apple-mail-and-thunderbird"><a class="anchor" href="#gmail-outlook-apple-mail-and-thunderbird">Gmail, Outlook, Apple Mail and Thunderbird</a></h2>
+<p>These apps reach MailOS through the optional <strong>MailOS bridge</strong>, a small extra server on Linux (a free one is enough): see <a href="https://github.com/14technologies/mailos/blob/main/bridge/README.md" rel="noopener">bridge/README.md</a>. People then make a password under <strong>Settings → App passwords</strong>; the same page shows the server names and ports. Gmail in a web browser can only send this way.</p>
+<h2 id="12-run-and-update-mailos"><a class="anchor" href="#12-run-and-update-mailos">12. Run and update MailOS</a></h2>
+<figure><img src="../../guide/images/admin.png" alt="The Admin overview" width="1520" height="738" loading="lazy"><figcaption>The Admin overview</figcaption></figure>
+<ul>
+<li><strong>Updates:</strong> <strong>Admin → Overview → Application update</strong>. <strong>Update MailOS</strong> needs a one-time setup, see <a href="https://github.com/14technologies/mailos/blob/main/docs/deployment.md#auto-update" rel="noopener">auto update</a>. After every update press <strong>Update database</strong> if MailOS shows it. Your data and settings stay.</li>
+<li><strong>Backups:</strong> <strong>Admin → Backups</strong>. Turn on <strong>Enable Automatic backup</strong> in its settings; it runs at 02:00 UTC. A restore replaces all current records.</li>
+<li><strong>Activity:</strong> <strong>Admin → Activity</strong> shows sign-ins, account security, sent email, and email that was opened, moved or deleted.</li>
+<li><strong>Webhooks and API keys:</strong> for your developer, see the <a href="https://github.com/14technologies/mailos/blob/main/docs/api.md" rel="noopener">API</a>.</li>
+</ul>
+<h2 id="let-an-ai-agent-do-it-optional"><a class="anchor" href="#let-an-ai-agent-do-it-optional">Let an AI agent do it (optional)</a></h2>
+<p>If you use an AI coding agent with terminal access (for example Claude Code), it can do the deployment for you. Replace <code>yourcompany.com</code>, paste the prompt, and give it your tokens only when it asks through its secret input. You still finish in the browser: <code>/setup</code>, your admin account, sending and your license.</p>
+<pre><code class="language-text">Set up MailOS (https://github.com/14technologies/mailos) for my business on my
+Cloudflare account. My email domain is: yourcompany.com
+
+Ask me, through a secret input, for: my Cloudflare account ID, a deployment API
+token (for Wrangler) and a separate runtime token for the CF_TOKEN secret.
+Never print, commit, or put any token in a command argument or tracked file.
+
+1. Read README.md, docs/deployment.md and docs/handbook.md first. Follow them.
+2. Deploy: keep the Worker name exactly &quot;mailos&quot;; create or reuse the D1
+   database, R2 bucket and queues listed in docs/deployment.md; install
+   dependencies and run npm run deploy. Store CF_TOKEN as a Worker secret.
+   Do not run remote D1 migrations by hand; MailOS /setup does that.
+3. Check that CF_TOKEN has: Zone Read, DNS Edit, Zone Settings Edit, Email
+   Routing Rules Edit and Workers Routes Edit on yourcompany.com, plus Account
+   Email Sending Edit and Workers Scripts Edit. Tell me exactly what is missing.
+4. Set the Worker variable APP_URL = https://mail.yourcompany.com (Text, then
+   deploy). Licensing needs no variables.
+5. If yourcompany.com already has a &quot;mail&quot; DNS record, tell me before changing it.
+6. Give me: the workers.dev URL, and a short checklist of what I do in the
+   browser: open /setup, connect yourcompany.com, create my admin account,
+   confirm Admin -&gt; Domains -&gt; Sign-in address shows Ready, turn on sending with
+   Resend, then activate my license under Admin -&gt; Licenses from
+   https://mail.yourcompany.com.
+
+Do not delete DNS records, email routes or Workers you did not create without
+asking me first.
+</code></pre>
+<h2 id="troubleshooting"><a class="anchor" href="#troubleshooting">Troubleshooting</a></h2>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The license cannot be activated</td>
+<td>Press <strong>Update database</strong> on <strong>Admin → Overview</strong> if it is there, then try again from the address you will keep.</td>
+</tr>
+<tr>
+<td><code>mail.</code> address shows &quot;Not set up&quot;</td>
+<td>See the table in step 5.</td>
+</tr>
+<tr>
+<td>Mail is not arriving</td>
+<td><strong>Admin → Domains</strong> → open the domain → check the routing status and DNS checks.</td>
+</tr>
+<tr>
+<td>Can't send</td>
+<td>Turn on sending for the domain, see step 4. Resend is free; Cloudflare Email Sending needs Workers Paid.</td>
+</tr>
+<tr>
+<td>Forgot password</td>
+<td>Use <strong>Forgot password?</strong> on the sign-in page, or ask an admin to reset it under <strong>Admin → Accounts</strong>.</td>
+</tr>
+</tbody>
+</table></div>
+<p>More detail: <a href="https://github.com/14technologies/mailos/blob/main/docs/deployment.md" rel="noopener">deployment.md</a>, <a href="https://github.com/14technologies/mailos/blob/main/docs/providers.md" rel="noopener">providers.md</a>, <a href="https://github.com/14technologies/mailos/blob/main/docs/troubleshooting.md" rel="noopener">troubleshooting.md</a>.</p>
+
+  </main>
+</div>
+<footer><p>MailOS by <a href="https://14technologies.com/products/mailos/">14 Technologies</a>. Something unclear or wrong? <a href="https://github.com/14technologies/mailos/issues">Tell us on GitHub</a>.</p></footer>
+<script>
+const box = document.querySelector(".toc details"), narrow = matchMedia("(max-width: 899px)");
+const fit = () => { box.open = !narrow.matches; };
+fit(); narrow.addEventListener("change", fit);
+box.addEventListener("click", (event) => { if (narrow.matches && event.target.closest("a")) box.open = false; });
+const links = new Map([...document.querySelectorAll(".toc a")].map((link) => [link.hash.slice(1), link]));
+const sections = [...document.querySelectorAll("main h2")];
+const mark = () => {
+  const current = sections.filter((heading) => heading.getBoundingClientRect().top < 120).at(-1);
+  for (const [id, link] of links) id === current?.id ? link.setAttribute("aria-current", "true") : link.removeAttribute("aria-current");
+};
+addEventListener("scroll", mark, { passive: true }); mark();
+</script>
+</body>
+</html>
