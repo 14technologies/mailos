@@ -6,4 +6,7 @@ export type ResolveThreadInput = {
 	references?: string[];
 	/** Bare sender address of an inbound message; a stranger cannot join a conversation by naming its Message-ID. */
 	senderAddress?: string | null;
+	/** With senderAddress: finds the sent original when the reply names an id the sending service made up. */
+	subject?: string | null;
+	receivedAt?: Date;
 };

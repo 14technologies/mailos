@@ -181,6 +181,7 @@ export async function processInboundMessage(
 			inReplyTo: parsed.inReplyTo,
 			references: parsed.references,
 			senderAddress: getEmailAddress(fromAddr) || null,
+			subject: parsed.subject,
 		});
 	} catch (error) {
 		console.error("Inbound thread lookup failed", {

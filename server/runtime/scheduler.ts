@@ -4,6 +4,7 @@ import { runTrashRetention } from "@/lib/email/trash-retention";
 import { runDriveTrashRetention } from "@/lib/drive/retention";
 import { runAccountRetention } from "@/lib/accounts/deletion";
 import { runLicenseCheck } from "@/lib/licenses/service";
+import { joinLooseReplies } from "@/lib/email/loose-replies";
 import { runJmapChangeRetention } from "@/lib/jmap/changes";
 import { runFollowUpReminders } from "@/lib/follow-ups/service";
 import { runCalendarReminders } from "@/lib/calendar/reminders";
@@ -41,6 +42,7 @@ export function startScheduler(env: CloudflareEnv) {
 		runAccountRetention(env, now).catch((error) => console.error("Account retention failed", error));
 		runLicenseCheck(env, now).catch((error) => console.error("License check failed", error));
 		runJmapChangeRetention(env, now).catch((error) => console.error("JMAP change retention failed", error));
+		joinLooseReplies(env, now).catch((error) => console.error("Reply matching failed", error));
 		sweepOrphanedRawMail(env, now).catch((error) => console.error("Raw mail sweep failed", error));
 	}, 60_000);
 	return () => clearInterval(timer);

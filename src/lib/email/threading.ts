@@ -4,6 +4,7 @@ import { messages } from "@/db/schema";
 import { insensitiveLike } from "@/db/sql";
 import { newId } from "@/lib/ids";
 import type { ResolveThreadInput } from "@/lib/email/threading-types";
+import { findSentOriginal } from "@/lib/email/loose-replies";
 import { normalizeMessageId, selectThreadLookupIds } from "@/lib/email/thread-lookup";
 
 export { normalizeMessageId } from "@/lib/email/thread-lookup";
@@ -44,7 +45,8 @@ export function buildReplyReferences(parentReferences: string[], parentMessageId
 /**
  * Work out which conversation a message belongs to. A reply names its parent in
  * In-Reply-To or References; if that parent is stored in the same mailbox, the
- * new message joins the parent's thread. Otherwise it starts a thread keyed by
+ * new message joins the parent's thread, and failing that the thread of the email
+ * the sender was sent under the same subject. Otherwise it starts a thread keyed by
  * its own Message-ID so later replies can find it.
  */
 export async function resolveThreadId(db: Db, input: ResolveThreadInput): Promise<string> {
@@ -65,6 +67,10 @@ export async function resolveThreadId(db: Db, input: ResolveThreadInput): Promis
 			// that its sender already takes part in.
 			if (!input.senderAddress || await isThreadParticipant(db, input.mailboxId, threadId, input.senderAddress)) return threadId;
 			return newId("thr");
+		}
+		if (input.senderAddress && input.subject) {
+			const original = await findSentOriginal(db, { mailboxId: input.mailboxId, senderAddress: input.senderAddress, subject: input.subject, receivedAt: input.receivedAt ?? new Date() });
+			if (original?.threadId) return original.threadId;
 		}
 	}
 

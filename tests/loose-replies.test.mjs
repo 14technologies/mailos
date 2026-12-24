@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
+import test, { after } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const directory = mkdtempSync(join(root, "node_modules", "loose-replies-test-"));
+after(() => rmSync(directory, { recursive: true, force: true }));
+await build({
+	stdin: {
+		contents: `
+			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
+			export { applyMigrations } from "./server/runtime/migrate.ts";
+			export { getDb } from "./src/db/index.ts";
+			export { resolveThreadId } from "./src/lib/email/threading.ts";
+			export { joinLooseReplies } from "./src/lib/email/loose-replies.ts";
+			export { answersSubject, baseSubject } from "./src/lib/email/reply-subject.ts";
+		`,
+		resolveDir: root,
+		sourcefile: "loose-replies-entry.ts",
+	},
+	outfile: join(directory, "entry.mjs"),
+	bundle: true, platform: "node", format: "esm", target: "node24", tsconfig: join(root, "tsconfig.json"), packages: "external",
+	alias: { "next/headers": "next/headers.js", "next/server": "next/server.js", "cloudflare:workers": "./server/runtime/cloudflare-workers.ts" },
+	logLevel: "silent",
+});
+const { SqliteDatabase, applyMigrations, getDb, resolveThreadId, joinLooseReplies, answersSubject, baseSubject } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
+
+const NOW = new Date("2026-12-25T10:00:00Z");
+const ago = (days) => Math.floor(NOW.getTime() / 1000) - days * 86400;
+
+async function open(t) {
+	const database = new SqliteDatabase(":memory:");
+	t.after(() => database.db.close());
+	await applyMigrations(database, join(root, "drizzle/migrations"));
+	database.db.exec("PRAGMA foreign_keys = OFF");
+	const insert = database.db.prepare("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, status, provider_message_id, in_reply_to, thread_id, created_at) VALUES (?, 'u', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+	const add = (id, row) => insert.run(id, row.mailbox ?? "mine", row.direction, row.from, row.to, row.subject, row.status ?? (row.direction === "outbound" ? "sent" : "received"), `<${id}@own>`, row.inReplyTo ?? null, row.thread, row.at);
+	return { env: { DB: database, MAILOS_RUNTIME: "node" }, add, thread: (id) => database.db.prepare("SELECT thread_id AS t FROM messages WHERE id = ?").get(id).t };
+}
+
+test("subjects match across reply prefixes and automatic replies, not across different topics", () => {
+	assert.equal(baseSubject("RE: Re:  Fwd: Quote for  the sign"), "quote for the sign");
+	assert.equal(baseSubject("AW: Angebot"), "angebot");
+	assert.ok(answersSubject("Re: Quote for the sign", "Quote for the sign"));
+	assert.ok(answersSubject("Automatic reply: Quote for the sign", "Quote for the sign"));
+	assert.ok(!answersSubject("Re: Quote for the sign, part 2", "Quote for the sign"));
+	assert.ok(!answersSubject("Note: hi", "hi"));
+	assert.ok(!answersSubject("Re:", "Re:"));
+	assert.ok(!answersSubject(null, "Quote"));
+});
+
+test("a reply naming an id the sending service made up joins the email that was sent", async (t) => {
+	const { env, add } = await open(t);
+	add("old", { direction: "outbound", from: "me@own", to: "Ann <ann@x.org>", subject: "Video interview", thread: "t-old", at: ago(9) });
+	add("new", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Video interview", thread: "t-new", at: ago(3) });
+	add("later", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Video interview", thread: "t-later", at: ago(0) });
+	add("draft", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Video interview", status: "draft", thread: "t-draft", at: ago(2) });
+	add("theirs", { mailbox: "other", direction: "outbound", from: "you@own", to: "ann@x.org", subject: "Video interview", thread: "t-other", at: ago(2) });
+	const reply = (extra) => resolveThreadId(getDb(env), { mailboxId: "mine", messageId: "<r@x.org>", inReplyTo: "<abc@amazonses.com>", senderAddress: "ann@x.org", subject: "Re: Video interview", receivedAt: new Date(ago(1) * 1000), ...extra });
+
+	assert.equal(await reply({}), "t-new");
+	// A stranger, an address that only contains hers, another subject, and mail that answers nothing start their own.
+	assert.equal(await reply({ senderAddress: "bob@x.org" }), "r@x.org");
+	assert.equal(await reply({ senderAddress: "nn@x.org" }), "r@x.org");
+	assert.equal(await reply({ subject: "Re: Something else" }), "r@x.org");
+	assert.equal(await reply({ inReplyTo: null }), "r@x.org");
+	// The id itself still decides when it is known.
+	assert.equal(await reply({ inReplyTo: "<old@own>" }), "t-old");
+});
+
+test("replies stored alone are joined once, and conversations are left as they are", async (t) => {
+	const { env, add, thread } = await open(t);
+	add("sent", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Offer", thread: "t-sent", at: ago(5) });
+	add("loose", { direction: "inbound", from: "Ann <ann@x.org>", to: "me@own", subject: "Re: Offer", inReplyTo: "<x@amazonses.com>", thread: "t-loose", at: ago(4) });
+	add("spam", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<y@amazonses.com>", status: "spam", thread: "t-spam", at: ago(4) });
+	add("fresh", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Offer", thread: "t-fresh", at: ago(3) });
+	add("pair1", { direction: "inbound", from: "ann@x.org", to: "me@own", subject: "Re: Offer", inReplyTo: "<z@amazonses.com>", thread: "t-pair", at: ago(3) });
+	add("pair2", { direction: "outbound", from: "me@own", to: "ann@x.org", subject: "Re: Offer", inReplyTo: "<pair1@own>", thread: "t-pair", at: ago(2) });
+
+	assert.equal(await joinLooseReplies(env, NOW), 1);
+	assert.deepEqual(["loose", "spam", "fresh", "pair1", "pair2"].map(thread), ["t-sent", "t-spam", "t-fresh", "t-pair", "t-pair"]);
+	assert.equal(await joinLooseReplies(env, NOW), 0);
+});
