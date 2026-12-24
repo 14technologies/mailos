@@ -6,9 +6,11 @@ import { useLanguage } from "@/components/language-provider";
 import { HeaderSearch } from "@/components/header-search";
 import { useMailSearch } from "./mail-search-context";
 import { useShortcuts } from "@/components/shortcuts";
+import { useShortcutText } from "@/hooks/use-is-mac";
 
 export function MailSearchInput({ mobileEnd, mobileBar }: { mobileEnd?: boolean; mobileBar?: boolean }) {
 	const { t } = useLanguage();
+	const shortcutText = useShortcutText();
 	const { input: query, setQuery } = useMailSearch();
 	const { openCommandPalette, shortcutsEnabled, shortcutsPreferenceLoading } = useShortcuts();
 	const [touchScreen, setTouchScreen] = useState(false);
@@ -39,9 +41,9 @@ export function MailSearchInput({ mobileEnd, mobileBar }: { mobileEnd?: boolean;
 					type="button"
 					onClick={openCommandPalette}
 					className="hidden sm:flex items-center gap-1 px-2 py-0.5 text-xs font-medium text-neutral-500 bg-white/70 hover:bg-white border border-neutral-200/80 rounded-md shadow-2xs transition-colors"
-					title={t("search.openPalette")}
+					title={shortcutText(t("search.openPalette"))}
 				>
-					<span className="text-[11px] font-mono">⌘K</span>
+					<span className="text-[11px] font-mono">{shortcutText("⌘K")}</span>
 				</button>
 			) : null}
 		/>

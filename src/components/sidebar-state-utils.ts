@@ -22,7 +22,7 @@ export const sidebarBootstrapScript = `(() => {
 			const keys = Object.keys(localStorage).filter((key) => key.startsWith(widthKey + ":"));
 			if (keys.length === 1) width = localStorage.getItem(keys[0]);
 		}
-		if (minimal === "true") document.documentElement.style.setProperty("--persisted-sidebar-width", "72px");
+		if (minimal === "true" || (innerWidth >= 768 && innerWidth < 1024)) document.documentElement.style.setProperty("--persisted-sidebar-width", "72px");
 		else if (width !== null && Number.isFinite(Number(width))) document.documentElement.style.setProperty("--persisted-sidebar-width", Math.max(200, Math.min(480, Number(width))) + "px");
 	} catch {}
 })();`;

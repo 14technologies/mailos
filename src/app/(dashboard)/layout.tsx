@@ -77,11 +77,11 @@ export default function DashboardLayout({
                   </SidebarAside>
                   <div className="flex min-h-0 min-w-0 flex-col">
                     {/* Phones: one bar with the menu, the search and the inbox picture. */}
-                    <header className={clsx(reading && "max-md:hidden", "flex h-16 w-full shrink-0 items-center gap-3 bg-white pe-4 ps-4 text-sm md:border-b md:border-neutral-200", mailSidebar ? "mailos-mobile-searchbar max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:px-1" : "max-md:h-14 max-md:justify-between max-md:px-2")}>
+                    <header className={clsx(reading && "max-md:hidden", "flex h-16 w-full shrink-0 items-center gap-3 bg-white pe-4 ps-4 text-sm md:border-b md:border-neutral-200", mailSidebar ? "mailos-mobile-searchbar max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:px-1" : "max-md:h-14 max-md:px-2")}>
                       <BackButton className="max-md:-me-2 md:-ms-2" />
                       {mailSidebar && <MobileMenuButton />}
                       <div className={clsx("min-w-0 flex-1 md:max-w-2xl", !mailSidebar && "max-md:hidden")}><MailSearchInput mobileBar /></div>
-                      <span className="flex-1 max-md:hidden" />
+                      <span className={clsx("flex-1", mailSidebar && "max-md:hidden")} />
                       <LicenseIndicator />
                       {assistantEnabled && <Button type="button" variant="ghost" size="sm" className={assistantOpen ? "bg-blue-50 text-blue-700" : "text-neutral-600"} onClick={() => { setAssistantOpen((current) => !current); setAssistantFullSize(false); }} aria-label={assistantOpen ? t("agent.assistant.close") : t("agent.assistant.open")} aria-expanded={assistantOpen} aria-controls="email-assistant-panel"><Sparkles className="h-5 w-5" /></Button>}
                       <MailboxSelector />

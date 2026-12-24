@@ -41,11 +41,11 @@ function DayEventsImpl({ day, events, currentTime, busy, activeEventId, onEdit, 
 							onDragStart={(dragEvent: DragEvent<HTMLButtonElement>) => onDragStart(dragEvent, event)}
 							onDragEnd={onDragEnd}
 							title={`${event.title} · ${range}`}
-							className={`absolute left-1 right-1 z-10 flex cursor-move flex-col items-start justify-start overflow-hidden rounded-lg pr-2 pl-4 text-left hover:brightness-95 ${isPastEvent ? PAST_EVENT_COLOR_CLASSES[color] : EVENT_COLOR_CLASSES[color]} ${position.height >= 20 ? "py-1.5" : "py-0"} ${activeEventId === event.id ? "opacity-40" : ""}`}
+							className={`absolute left-1 right-1 z-10 flex cursor-move flex-col items-start overflow-hidden rounded-lg pr-2 pl-4 text-left hover:brightness-95 ${isPastEvent ? PAST_EVENT_COLOR_CLASSES[color] : EVENT_COLOR_CLASSES[color]} ${position.height >= 44 ? "justify-start py-1.5" : "justify-center"} ${activeEventId === event.id ? "opacity-40" : ""}`}
 							style={{ top: position.top, height: position.height }}>
 							<span className="absolute top-1 left-1 block h-[calc(100%-8px)] w-1 rounded-xl bg-current" />
-							{position.height >= 15 && <span className="block w-full truncate text-[12px] font-semibold leading-4">{event.title}</span>}
-							{position.height >= 34 && <span className="block w-full truncate text-[11px] leading-4 opacity-70">{range}</span>}
+							{position.height >= 15 && <span className="block w-full shrink-0 truncate text-[12px] font-semibold leading-4">{event.title}</span>}
+							{position.height >= 34 && <span className="block w-full shrink-0 truncate text-[11px] leading-4 opacity-70">{range}</span>}
 						</button>
 						{edges.map((edge: EventResizeEdge) => (
 							<button key={edge} type="button" draggable={false}

@@ -40,7 +40,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap }: Props) {
   if (!Icon) return null;
   const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
   const classes = cn(
-    "flex h-9 items-center gap-3 text-sm max-md:min-h-11 max-md:text-base",
+    "flex h-9 items-center gap-3 rounded-[10px] text-sm max-md:min-h-11 max-md:text-base",
     !link.primary && "mailos-nav-item text-neutral-700",
     minimal && "relative mx-auto w-11 justify-center px-0",
     active && "mailos-nav-active font-semibold",
@@ -73,7 +73,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap }: Props) {
       <button
         type="button"
         onClick={openComposer}
-        className={cn(classes, !minimal && "mx-3 w-[calc(100%-1.5rem)]")}
+        className={cn(classes, !minimal && "w-full")}
         aria-label={minimal ? link.label : undefined}
         {...dropProps}
       >
@@ -106,19 +106,19 @@ export function NavItem({ link, iconClassName, labelClassName, wrap }: Props) {
       onFocus={prefetch}
       aria-label={minimal ? link.label : undefined}
       aria-current={active ? "page" : undefined}
-      className={cn(!minimal && "ps-4", classes)}
+      className={cn(!minimal && "ps-3", classes)}
       {...dropProps}
     >
       <Icon
         // className={minimal ? "h-4 w-4" : "h-5 w-5"}
         style={{ color: link.iconColor }}
-        size={16}
+        size={18}
         strokeWidth={2}
         className={cn("max-md:h-5 max-md:w-5", wrap && !minimal && "mt-0.5 shrink-0", iconClassName)}
       />
       {!minimal && <span className={cn("flex-1", wrap && "min-w-0 break-words leading-5 max-md:leading-6", labelClassName, typeof link.count === "number" && link.count > 0 && "font-semibold")}>{link.label}</span>}
       {!minimal && typeof link.count === "number" && link.count > 0 && (
-        <span className={cn("ms-auto me-5 text-sm font-semibold tabular-nums", wrap && "shrink-0 py-0 leading-5")}>
+        <span className={cn("ms-auto me-3 text-sm font-semibold tabular-nums", wrap && "shrink-0 py-0 leading-5")}>
           {link.count > 99 ? "99+" : link.count}
         </span>
       )}

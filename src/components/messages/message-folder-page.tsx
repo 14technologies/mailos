@@ -219,10 +219,10 @@ function MessageListRow({
 				role={swipeable ? undefined : "listitem"}
 				{...longPressHandlers}
 				className={clsx("mailos-message-row group relative grid gap-3 border-s-2 px-4 py-3", unread && "mailos-unread", showCheckboxes ? "grid-cols-[20px_minmax(0,1fr)]" : "grid-cols-1", active || opening
-					? "border-s-blue-600 bg-blue-50"
+					? "mailos-row-open border-s-transparent"
 					: selected
-						? "border-s-transparent bg-neutral-50"
-						: "border-s-transparent hover:bg-neutral-50", draggable && "cursor-grab active:cursor-grabbing")}
+						? "mailos-row-open border-s-transparent"
+						: "border-s-transparent", draggable && "cursor-grab active:cursor-grabbing")}
 				draggable={draggable}
 				onDragStart={(event) => {
 					if (!draggable) return;
@@ -313,7 +313,7 @@ function MessageListRow({
 	}
 
 	const className =
-		`mailos-message-row group relative grid min-h-12 w-full ${showCheckboxes ? "grid-cols-[24px_32px_minmax(200px,220px)_1fr_auto]" : "grid-cols-[32px_minmax(200px,220px)_1fr_auto]"} items-center gap-3 px-6 text-start text-sm hover:bg-neutral-50 ${unread ? "mailos-unread" : ""} has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-blue-600 ${active || selected || opening ? "bg-blue-50" : ""
+		`mailos-message-row group relative grid min-h-12 w-full ${showCheckboxes ? "grid-cols-[24px_32px_minmax(200px,220px)_1fr_auto]" : "grid-cols-[32px_minmax(200px,220px)_1fr_auto]"} items-center gap-3 px-6 text-start text-sm ${unread ? "mailos-unread" : ""} has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-blue-600 ${active || selected || opening ? "mailos-row-open" : ""
 		} ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`;
 	const content = (
 		<>

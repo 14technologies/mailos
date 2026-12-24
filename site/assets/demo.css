@@ -13,14 +13,19 @@
 .mx-chrome{display:flex;align-items:center;gap:6px;height:34px;padding:0 14px;background:#121518;border-bottom:1px solid var(--line)}
 .mx-chrome i{width:10px;height:10px;border-radius:50%;background:#ff5f57}.mx-chrome i:nth-child(2){background:#febc2e}.mx-chrome i:nth-child(3){background:#28c840}
 .mx-chrome span{margin-left:12px;padding:4px 14px;border-radius:999px;background:var(--bg);color:var(--mut);font-size:12px}
-.mx-app{position:relative;display:grid;grid-template-columns:210px 1fr;height:520px;overflow:hidden}
+.mx-app{position:relative;display:grid;grid-template-columns:72px 190px 1fr;height:520px;overflow:hidden}
 .mx--compact .mx-app{height:400px}
 
 .mx-side{display:flex;flex-direction:column;gap:6px;padding:14px 12px;background:var(--bg);border-right:1px solid var(--line)}
+.mx-rail{display:flex;flex-direction:column;align-items:stretch;padding:12px 0;background:#000;color:#b9bec4;border-right:1px solid var(--line)}
+.mx-rail img{margin:0 auto 10px;border-radius:8px}
+.mx-rail span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px;font-size:10.5px}
+.mx-rail .is-on{color:#fff}
+.mx-rail .is-on svg{fill:currentColor}
 .mx-brand{display:flex;align-items:center;gap:10px;padding:4px 6px 10px;font-size:17px}
 .mx-brand img{border-radius:8px}
 .mx-compose{display:flex;align-items:center;gap:10px;width:max-content;padding:12px 18px;border-radius:14px;background:var(--a-soft)!important;color:var(--a)!important;font-weight:600;transition:transform .2s,box-shadow .2s}
-.mx-compose:hover{transform:translateY(-1px);box-shadow:0 6px 18px -8px var(--a)}
+.mx-compose:hover{filter:brightness(1.08)}
 .mx-nav{display:flex;flex-direction:column;gap:2px;margin-top:8px}
 .mx-nav button{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:999px;color:var(--mut);text-align:left;transition:background .2s,color .2s}
 .mx-nav button:hover{background:var(--panel2);color:var(--tx)}
@@ -76,7 +81,7 @@
 .mx-composer__foot{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--line)}
 .mx-composer__foot small{color:var(--mut)}
 .mx-send{min-width:84px;display:inline-flex;justify-content:center;align-items:center;padding:9px 18px;border-radius:999px;background:var(--a-strong)!important;color:var(--a-on)!important;font-weight:600;transition:transform .2s,background .2s}
-.mx-send:hover{transform:translateY(-1px)}
+.mx-send:hover{filter:brightness(1.08)}
 .mx-send[disabled]{opacity:.85;cursor:default}
 .mx-spin{width:16px;height:16px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:mx-spin .7s linear infinite}
 .mx-tick path{stroke-dasharray:24;stroke-dashoffset:24;animation:mx-draw .35s .05s ease-out forwards}
@@ -86,7 +91,7 @@
 
 .mx-accents{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;background:#121518;border-top:1px solid var(--line);color:var(--mut);font-size:13px}
 .mx-accents button{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;border:1px solid var(--line)!important;color:var(--tx);font-size:13px;transition:border-color .2s,transform .2s}
-.mx-accents button:hover{transform:translateY(-1px)}
+.mx-accents button:hover{border-color:var(--tx)!important}
 .mx-accents button[aria-checked=true]{border-color:var(--tx)!important}
 .mx-accents i{width:12px;height:12px;border-radius:50%}
 .mx-accents [data-mx-accent=classic] i{background:#e8eaed}.mx-accents [data-mx-accent=teal] i{background:#14b8a6}.mx-accents [data-mx-accent=blue] i{background:#3b82f6}.mx-accents [data-mx-accent=violet] i{background:#8b5cf6}.mx-accents [data-mx-accent=orange] i{background:#f97316}.mx-accents [data-mx-accent=rose] i{background:#f43f5e}
@@ -101,6 +106,7 @@
 
 /* Phones and small tablets: one pane at a time, slide-out menu, full-screen reading and compose. */
 @media (max-width:760px){
+ .mx-rail{display:none}
  .mx{border-radius:22px}
  .mx-chrome span{display:none}
  .mx-app,.mx--compact .mx-app{grid-template-columns:1fr;height:560px}
@@ -122,7 +128,7 @@
 }
 /* Compact (hero) on wider screens: list only, emails slide in over it. Phones use the rules above. */
 @media (min-width:761px){
- .mx--compact .mx-app{grid-template-columns:168px 1fr}
+ .mx--compact .mx-app{grid-template-columns:72px 150px 1fr}
  .mx--compact .mx-body{grid-template-columns:1fr}
  .mx--compact .mx-list{border-right:0}
  .mx--compact .mx-read{position:absolute;inset:0;transform:translateX(102%);transition:transform .35s cubic-bezier(.2,.9,.25,1);z-index:4}

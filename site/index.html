@@ -6,7 +6,7 @@
 <title>MailOS – Free business email on your domain</title>
 <meta name="description" content="MailOS is free, open-source business email for your own domain: mailboxes, calendar, booking page and Drive on your own Cloudflare account, with a built-in MCP server for Claude, ChatGPT and other AI apps. By 14 Technologies.">
 <meta property="og:title" content="MailOS – Free business email on your domain">
-<meta property="og:description" content="10 free mailboxes, apps for every device, calendar, booking, Drive and email campaigns. Works with Claude and ChatGPT through MCP. No per-user fee. Open source by 14 Technologies.">
+<meta property="og:description" content="10 free mailboxes, apps for every device, calendar, booking, contacts, campaigns and Drive. Works with Claude and ChatGPT through MCP. No per-user fee. Open source by 14 Technologies.">
 <meta property="og:image" content="https://14technologies.github.io/mailos/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -36,9 +36,9 @@ img{max-width:100%}
 .nav nav a{color:var(--mut);text-decoration:none;font-size:15px}
 .nav nav a:hover{color:var(--tx)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:12px;font-weight:700;font-size:15px;text-decoration:none;border:1px solid transparent;transition:transform .2s,box-shadow .2s,background .2s}
-.btn:hover{transform:translateY(-1px)}
+
 .pri{background:var(--a);color:var(--a-ink)}
-.pri:hover{box-shadow:0 10px 30px -10px var(--a)}
+.pri:hover{filter:brightness(1.07)}
 .ghost{border-color:var(--line);color:var(--tx);background:var(--card)}
 .nav .btn{padding:8px 14px;font-size:14px}
 .nav nav a.pri{color:var(--a-ink)}
@@ -137,7 +137,7 @@ footer a{color:var(--mut)}
 <body>
 <header class="nav"><div class="w">
  <a class="brand" href="#top"><img src="assets/logo-64.png" alt="" width="32" height="32">MailOS <small>by 14 Technologies</small></a>
- <nav><a href="#demo">Demo</a><a href="#new">What's new</a><a href="#apps">Apps</a><a href="#safe">Safety</a><a href="#ai">AI apps</a><a href="#pricing">Pricing</a><a href="#install">Install</a><a href="https://github.com/14technologies/mailos">GitHub</a><a class="btn pri" href="#install">Get it free</a></nav>
+ <nav><a href="#demo">Demo</a><a href="#new">What's new</a><a href="#apps">Apps</a><a href="#safe">Safety</a><a href="#ai">AI apps</a><a href="#pricing">Pricing</a><a href="guide/">User guide</a><a href="https://github.com/14technologies/mailos">GitHub</a><a class="btn pri" href="#install">Get it free</a></nav>
 </div></header>
 
 <main id="top">
@@ -145,25 +145,26 @@ footer a{color:var(--mut)}
  <img class="plane" src="assets/logo-256.png" alt="MailOS logo" width="104" height="104">
  <p class="pill"><i></i>Free and open source</p>
  <h1>Business email on your domain. <span>Free.</span></h1>
- <p class="lead">Mailboxes for your whole team, plus calendar, booking page and file Drive. It runs on your own Cloudflare account, so there is no per-user fee and your mail stays yours. Connect Claude, ChatGPT or any MCP app to read, search, sort and draft your mail, with only the permissions you allow.</p>
+ <p class="lead">Mail, calendar, booking page, contacts, campaigns and Drive in one place. It runs on your own Cloudflare account, so there is no per-user fee and your mail stays yours.</p>
  <div class="cta">
   <a class="btn pri" href="#install">Install free</a>
   <a class="btn ghost" href="#apps">Download the apps</a>
   <a class="btn ghost" href="#demo">Try the live demo</a>
  </div>
- <ul class="ticks"><li>10 mailboxes free</li><li>No card, no trial</li><li>Apps for Windows, Mac, Linux, iPhone and Android</li><li>Your data, your account</li><li><a href="#ai">Works with Claude and ChatGPT</a></li></ul>
+ <ul class="ticks"><li>10 mailboxes free</li><li>No trial, no card for MailOS</li><li>Apps for Windows, Mac, Linux, iPhone and Android</li><li>Your data, your account</li><li><a href="#ai">Works with Claude and ChatGPT</a></li></ul>
 </div></section>
 
 <section class="sec" id="demo" style="padding-top:24px"><div class="w">
  <p class="eye">Live demo</p>
- <h2>Click around. It's the real layout.</h2>
- <p class="sub">Open an email, star it, search, switch mailboxes, press Compose and Send, or pick a colour.</p>
+ <h2>Click around, as in the real app.</h2>
+ <p class="sub">Open an email, star it, search, switch mailboxes, press Compose and Send, or pick a color.</p>
  <div class="demo rv">
 <div class="mx" data-mx data-mx-org="assets/logo-64.png" data-accent="classic" role="region" aria-label="Interactive MailOS demo">
  <div class="mx-chrome"><i></i><i></i><i></i><span>mail.yourcompany.com</span></div>
  <div class="mx-app">
+  <div class="mx-rail" aria-hidden="true"><img src="assets/logo-64.png" alt="" width="28" height="28"><span class="is-on"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 5 8-5"/></svg>Mail</span><span><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</span><span><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.300 2.700-6 6-6s6 2.700 6 6"/><path d="M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.800 3 5.500"/></svg>Contacts</span><span><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l9 4V6L7 10z"/><path d="M19 9.500v5"/></svg>Campaigns</span><span><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14l2 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/><path d="M3 13h18M7 16.500h.01"/></svg>Drive</span></div>
   <aside class="mx-side" data-mx-side>
-   <div class="mx-brand"><img src="assets/logo-128.png" alt="" width="28" height="28"><b>MailOS</b></div>
+   <div class="mx-brand"><b>Mail</b></div>
    <button type="button" class="mx-compose" data-mx-compose><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Compose</span></button>
    <nav class="mx-nav" aria-label="Folders">
     <button type="button" class="is-on" data-mx-folder="inbox"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>Inbox</span><em data-mx-count>3</em></button>
@@ -193,12 +194,12 @@ footer a{color:var(--mut)}
    <div class="mx-field"><span>To</span><span class="mx-chip"><i>O</i><b>Olivia Bennett</b><small>olivia@example.com</small></span></div>
    <div class="mx-field mx-field--subj" data-mx-subj>Quotation for your new website</div>
    <div class="mx-text" data-mx-text></div>
-   <div class="mx-composer__foot"><button type="button" class="mx-send" data-mx-send><span class="mx-send__label">Send</span></button><small>Sends instantly · no waiting</small></div>
+   <div class="mx-composer__foot"><button type="button" class="mx-send" data-mx-send><span class="mx-send__label">Send</span></button><small>Sent in seconds, with Undo</small></div>
   </div>
   <div class="mx-toast" data-mx-toast role="status"></div>
  </div>
-  <div class="mx-accents" role="radiogroup" aria-label="Try an accent colour">
-  <span>Try a colour:</span>
+  <div class="mx-accents" role="radiogroup" aria-label="Try an accent color">
+  <span>Try a color:</span>
     <button type="button" role="radio" aria-checked="true" data-mx-accent="classic"><i></i>MailOS Classic</button>
     <button type="button" role="radio" aria-checked="false" data-mx-accent="teal"><i></i>Teal</button>
     <button type="button" role="radio" aria-checked="false" data-mx-accent="blue"><i></i>Ocean Blue</button>
@@ -222,19 +223,19 @@ footer a{color:var(--mut)}
 <section class="sec" id="new" style="background:var(--bg2)"><div class="w">
  <p class="eye">What's new · December 2026</p>
  <h2>New in MailOS.</h2>
- <p class="sub">Added over the last weeks. Servers that update get them automatically; the apps are new downloads.</p>
+ <p class="sub">Added over the last weeks. Press Update in your admin panel to get them; your mail and settings stay.</p>
  <div class="grid">
   <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span><b>AI summary and replies</b><p>Open an email and get a short summary with what is waiting on you, plus three replies to choose from. You read it, then press Send. On Pro and Team.</p></div>
-  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span><b>Easier on a phone</b><p>Emails open full screen, every screen has a Back button, and a swipe from the left edge takes you back.</p></div>
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span><b>A new look, easier to find your way</b><p>One bar holds Mail, Calendar, Contacts, Campaigns and Drive: on the left on a computer, at the bottom on a phone. Emails open full screen, and a swipe from the left edge takes you back.</p></div>
   <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="15" height="18" rx="2"/><circle cx="12.5" cy="10" r="2.5"/><path d="M8.5 17c.6-2 2.200-3 4-3s3.400 1 4 3M3 8h2M3 12h2M3 16h2"/></svg></span><b>Contacts</b><p>Customers and leads with labels, lists and notes. Import from Excel or CSV, and email a whole list.</p></div>
   <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="15" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><b>Apps for every device</b><p>Windows, Mac and Linux apps that stay in the tray with your unread count, plus Android and iPhone. <a href="#apps">Download</a></p></div>
-  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><b>Works with Claude and ChatGPT</b><p>Add <code>https://mail.yourcompany.com/mcp</code> as a connector in Claude (free plan too), ChatGPT or any MCP app and sign in with your MailOS account. The AI gets only the permissions and mailboxes you tick. <a href="#ai">Setup and tool list</a></p></div>
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg></span><b>Works with Claude and ChatGPT</b><p>Add <code>https://mail.yourcompany.com/mcp</code> as a connector in Claude (free plan too), ChatGPT or any MCP app and sign in with your MailOS account. Every permission starts ticked; untick what the AI should not do. <a href="#ai">Setup and tool list</a></p></div>
   <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg></span><b>Email campaigns</b><p>Upload a list from Excel or CSV, pick a speed, and send one personal email to each person. On Pro and Team, AI can write the message from one line.</p></div>
   <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg></span><b>Designed emails</b><p>Campaign emails with your logo, a heading, a button and a footer, and "Send me a test" before you start.</p></div>
   <div class="card rv"><span class="big">100 → ~1,050</span><b>Free emails a day</b><p>Resend's free plan sends 100 a day. Add free Mailjet, Brevo, SMTP2GO, Mailtrap and Mailgun accounts and MailOS moves on to each one in turn, for up to about 1,050 a day. Need more? <a href="#limits">Raise the limit</a></p></div>
-  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="10" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.2 1.3-4 3.5-4S21 17.8 21 20"/></svg></span><b>Switch accounts in one tap</b><p>Keep several mailboxes signed in and move between them from your profile picture.</p></div>
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="10" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 20c0-2.2 1.3-4 3.5-4S21 17.8 21 20"/></svg></span><b>Switch accounts quickly</b><p>Keep up to 5 accounts signed in and move between them from your profile picture.</p></div>
   <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></span><b>Your logo in the inbox</b><p>Sender logo (BIMI) for every domain, so email apps that support it can show your logo next to your emails.</p></div>
-  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m2 7 10 6 10-6"/></svg></span><b>Outlook, Apple Mail, Thunderbird</b><p>An optional IMAP and SMTP bridge lets your team keep the email program they already use.</p></div>
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m2 7 10 6 10-6"/></svg></span><b>Outlook, Apple Mail, Thunderbird</b><p>An optional IMAP, POP3 and SMTP bridge on a small server of your own lets your team keep the email program they already use.</p></div>
   <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><b>33 languages</b><p>English, Arabic, Hindi, Bengali, French, Spanish, Chinese, Japanese and more, with right-to-left layout for Arabic and Persian.</p></div>
  </div>
 </div></section>
@@ -251,7 +252,7 @@ footer a{color:var(--mut)}
    <p class="note">If Windows shows "Windows protected your PC", choose <b>More info</b> then <b>Run anyway</b>. <a href="#safe">Why?</a></p>
   </div>
   <div class="app rv" data-os="mac">
-   <div class="app-h"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.5 1.3-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.5 1-1.4 1.3-2.7 1.4-2.8-.1 0-2.3-.9-2.3-4zM13.9 5c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg><b>Mac</b><small>macOS 12 or later, Apple silicon and Intel</small></div>
+   <div class="app-h"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.5 1.3-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.5 1-1.4 1.3-2.7 1.4-2.8-.1 0-2.3-.9-2.3-4zM13.9 5c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg><b>Mac</b><small>macOS 13 or later, Apple silicon and Intel</small></div>
    <a class="btn pri" href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.dmg">Download for Mac</a>
    <p class="alt"><a href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-macOS.zip">Zip file</a></p>
    <p class="note">Drag MailOS to Applications. The first time, right-click it and choose <b>Open</b> (or System Settings → Privacy &amp; Security → <b>Open Anyway</b>). <a href="#safe">Why?</a></p>
@@ -274,7 +275,7 @@ footer a{color:var(--mut)}
    <p class="note">This gives MailOS its own icon, full screen and push notifications. The App Store version is on its way; developers can sideload the <a href="https://github.com/14technologies/mailos/releases/download/apps-v1.0.0/MailOS-iPhone-unsigned.ipa">iPhone app file</a>.</p>
   </div>
  </div>
- <ul class="ticks"><li>New-mail notifications</li><li>Updates itself, you stay signed in</li><li>Unread count in the tray and Dock</li><li>Starts with your computer (optional)</li><li>Links open in your browser</li><li>Free, no account with us</li></ul>
+ <ul class="ticks"><li>Notifications for mail and calendar</li><li>Updates itself, you stay signed in</li><li>Unread count in the tray and Dock</li><li>Starts with your computer (optional, Windows installer and Mac)</li><li>Links open in your browser</li><li>Free, no account with us</li></ul>
 </div></section>
 
 <section class="sec" id="safe" style="background:var(--bg2)"><div class="w">
@@ -293,10 +294,10 @@ footer a{color:var(--mut)}
    <p>Windows and macOS warn about any app that is not yet signed with a paid publisher certificate from Microsoft or Apple. It is a notice about the publisher, not a virus warning. We are getting the apps signed so the warnings go away. Until then you can check every file yourself:</p>
    <ul class="list">
     <li><b>Open source</b>: every line is public on <a href="https://github.com/14technologies/mailos">GitHub</a>.</li>
-    <li><b>Built in public</b>: GitHub builds each file from that source and publishes a signed record of it. Check one with <code>gh attestation verify MailOS-Windows-Setup.exe -R 14technologies/mailos</code>.</li>
+    <li><b>Built in public</b>: GitHub builds the Windows, Mac, Linux and iPhone files from that source and publishes a signed record of each. Check one with <code>gh attestation verify MailOS-Windows-Setup.exe -R 14technologies/mailos</code>.</li>
     <li><b>Checksums</b>: compare your download with <code>SHA256SUMS.txt</code> on the <a href="https://github.com/14technologies/mailos/releases/tag/apps-v1.0.0">release page</a>.</li>
     <li><b>Android</b>: signed by 14 Technologies. Android only installs an update that carries the same signature.</li>
-    <li><b>Private</b>: the apps talk only to your own MailOS server, plus our website to check for updates. No tracking, no ads.</li>
+    <li><b>Private</b>: the apps open your own MailOS server. They also check GitHub for updates, and Android uses Google's service for notifications. No tracking, no ads.</li>
    </ul>
   </div>
  </div>
@@ -304,23 +305,24 @@ footer a{color:var(--mut)}
 
 <section class="sec" id="free"><div class="w">
  <p class="eye">What's free</p>
- <h2>Everything a small team needs.</h2>
+ <h2>Everything one person needs to run a business inbox.</h2>
+ <p class="sub">The free plan has one login with up to 10 addresses. Logins for more people come with <a href="#pricing">Pro and Team</a>.</p>
  <div class="grid">
   <div class="card rv"><span class="big">10</span><b>Mailboxes on your domain</b><p>info@, sales@, support@, you@ and more, each with its own picture and signature.</p></div>
-  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg></span><b>Apps for phone and computer</b><p>Windows, Mac, Linux, Android and iPhone. New mail arrives as a notification.</p></div>
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg></span><b>Apps for phone and computer</b><p>Windows, Mac, Linux, Android and iPhone. New mail and calendar reminders arrive as notifications.</p></div>
   <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><b>Calendar and booking page</b><p>Events with invitations and reminders, and a public link where clients book a free slot.</p></div>
-  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5"/></svg></span><b>Drive</b><p>1 GB per person to store and share files.</p></div>
-  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg></span><b>Spam filter and rules</b><p>Spam scoring, forwarding, sorting rules, snooze, scheduled send, follow-up reminders and instant search.</p></div>
-  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><b>Free to run</b><p>Receiving is free and unlimited. Sending is free up to 100 emails a day, or about 1,050 a day once you add the free extra services. <a href="#limits">How sending limits work</a></p></div>
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z"/><path d="M14 3v5h5"/></svg></span><b>Drive</b><p>1 GB to store files and share them with a link.</p></div>
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg></span><b>Spam filter and rules</b><p>Spam scoring, forwarding, sorting rules, snooze, scheduled send, follow-up reminders and search.</p></div>
+  <div class="card rv"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><b>Free to run</b><p>Receiving is free, with no daily limit from MailOS. Sending is free up to 100 emails a day, or about 1,050 a day once you add the free extra services. <a href="#limits">How sending limits work</a></p></div>
  </div>
  <div class="need rv" id="limits">
   <b>How sending limits work (and how to send more)</b>
   <ul class="list">
-   <li><b>Receiving has no limit.</b> The limits below are only for mail you send.</li>
+   <li><b>Receiving:</b> MailOS and Email Routing set no daily limit; Cloudflare's free plan comfortably covers a small team. The limits below are for mail you send.</li>
    <li><b>Free sending: 100 emails a day</b> through Resend's free plan. Every recipient counts, so one email to 3 people uses 3.</li>
    <li><b>Up to about 1,050 a day, still free:</b> in <b>Admin → Domains → Extra free sending</b>, paste a free key from Mailjet, Brevo, SMTP2GO, Mailtrap or Mailgun. MailOS sets up the DNS and moves on to the next service when one is full. Averaged over a month it is about 850 a day, because some plans cap the month.</li>
-   <li><b>What it means for campaigns:</b> a campaign shares that daily total with everyday mail. When every service is full, campaign and scheduled emails wait and continue just after midnight UTC; nothing is lost. So a 3,000-person campaign on the free services takes about three days. One campaign can send at most 2,000 a day.</li>
-   <li><b>To send more:</b> move your domain to a paid sending plan (Resend Pro, Amazon SES or Cloudflare Email Sending on Workers Paid), then open <b>Admin → Domains → Extra free sending → Limits and order</b> and raise the <b>Emails a day</b> number on line 1 (your domain's own service). It is preset to 100 to match Resend's free plan, so MailOS keeps stopping there until you change it.</li>
+   <li><b>What it means for campaigns:</b> a campaign shares that daily total with everyday mail. When every service is full, emails wait in <b>Scheduled</b> and go out just after midnight UTC; nothing is lost. A 3,000-person campaign on all the free services takes at least three days, longer with a gentle speed. One campaign can send at most 2,000 a day.</li>
+   <li><b>To send more:</b> move your domain to a paid sending plan (Resend Pro, Amazon SES or Cloudflare Email Sending on Workers Paid), which sets your new limit. If you also use the free extra services, raise the <b>Emails a day</b> number on line 1 in <b>Admin → Domains → Extra free sending → Limits and order</b>; it is preset to 100.</li>
    <li><b>Start slowly on a new domain</b>: 20–50 a day, rising over a few weeks, keeps your mail out of spam folders whatever your limit.</li>
   </ul>
  </div>
@@ -329,11 +331,11 @@ footer a{color:var(--mut)}
 <section class="sec" id="ai" style="background:var(--bg2)"><div class="w">
  <p class="eye">AI apps</p>
  <h2>Connect Claude, ChatGPT or any MCP app.</h2>
- <p class="sub">No key to copy. The AI app signs in to MailOS the same way you do, and you choose what it may do.</p>
+ <p class="sub">No key to copy. The AI app signs in to MailOS the same way you do, and you choose what it may do and in which mailboxes.</p>
  <ol class="steps">
   <li class="rv"><b>Copy the address</b><p>Your MailOS address followed by <code>/mcp</code>, for example <code>https://mail.yourcompany.com/mcp</code>. It is also shown in <b>Settings → API keys</b>.</p></li>
-  <li class="rv"><b>Add it to the AI app</b><p><b>Claude</b>: Settings → Connectors → Add custom connector. <b>ChatGPT</b>: Settings → Apps → Advanced → Developer mode → Create app. Others: add a remote MCP server.</p></li>
-  <li class="rv"><b>Sign in and allow</b><p>MailOS opens an <b>Allow access</b> screen. Sign in, tick the permissions and mailboxes, and press <b>Allow</b>. Revoke it any time in Settings → API keys.</p></li>
+  <li class="rv"><b>Add it to the AI app</b><p><b>Claude</b>: Settings → Connectors → Add custom connector. <b>ChatGPT</b>: Settings → Apps → Advanced settings → Developer mode → Create app (plans with Developer mode, on the web). Others: add a remote MCP server.</p></li>
+  <li class="rv"><b>Sign in and allow</b><p>MailOS opens an <b>Allow access</b> screen. Sign in, untick what the AI should not do, and press <b>Allow</b>. Revoke it any time in Settings → API keys.</p></li>
  </ol>
  <div class="need rv">
   <b>Technical details</b>
@@ -345,7 +347,7 @@ footer a{color:var(--mut)}
  </div>
  <div class="mcp rv">
   <table>
-   <thead><tr><th>Permission you tick</th><th>Tools the AI gets</th></tr></thead>
+   <thead><tr><th>Permission</th><th>Tools the AI gets</th></tr></thead>
    <tbody>
     <tr><td>Read mail</td><td><code>list_mailboxes</code> <code>list_emails</code> <code>get_email</code> <code>get_thread</code> <code>search_emails</code> <code>get_scheduled_send</code></td></tr>
     <tr><td>Manage drafts</td><td><code>draft_email</code> <code>draft_reply</code> <code>update_draft</code> <code>discard_draft</code> <code>cancel_scheduled_send</code></td></tr>
@@ -357,7 +359,7 @@ footer a{color:var(--mut)}
     <tr><td><b>Bulk campaigns</b></td><td><code>list_campaigns</code> <code>get_campaign</code> <code>create_campaign</code> <code>send_campaign_test</code> <code>control_campaign</code></td></tr>
    </tbody>
   </table>
-  <p class="hint">The last two are never ticked for you. Admin keys from Admin → API keys add <code>manage_domains</code>, <code>manage_accounts</code>, <code>manage_mailboxes</code> and <code>manage_storage</code>. <a href="https://github.com/14technologies/mailos/blob/main/docs/email-assistant-and-mcp.md">Full MCP guide</a></p>
+  <p class="hint"><b>All of them start ticked, also sending without asking.</b> Untick what you do not want before you press Allow. Changes to calendar events wait until you approve them. Admin keys from Admin → API keys add <code>manage_domains</code>, <code>manage_accounts</code>, <code>manage_mailboxes</code> and <code>manage_storage</code>. <a href="https://github.com/14technologies/mailos/blob/main/docs/email-assistant-and-mcp.md">Full MCP guide</a></p>
  </div>
 </div></section>
 
@@ -369,18 +371,19 @@ footer a{color:var(--mut)}
   <b>Before you start, have these ready</b>
   <ul class="list">
    <li><b>A domain name</b>, like yourcompany.com. Don't have one? Buy it in Cloudflare (Domain Registration) and skip the next point.</li>
-   <li><b>A free Cloudflare account</b> with your domain added. If you bought the domain elsewhere (GoDaddy, Namecheap and so on), Cloudflare shows two "nameserver" addresses: paste them where you bought the domain. Your website and existing email keep working.</li>
+   <li><b>A free Cloudflare account</b> with your domain added. If you bought the domain elsewhere (GoDaddy, Namecheap and so on), Cloudflare shows two "nameserver" addresses: paste them where you bought the domain. Your website and existing email keep working. Turn on <b>R2</b> storage there once (Storage &amp; databases → R2); it has a free allowance, and Cloudflare may ask for a card.</li>
+   <li><b>A free GitHub account</b>, where Cloudflare keeps your own copy of MailOS.</li>
    <li><b>A free Resend account</b> for sending. MailOS links you to the sign-up page when you need it.</li>
   </ul>
  </div>
  <ol class="steps">
   <li class="rv"><b>Deploy</b><p>Press <b>Deploy to Cloudflare</b> below, sign in and press Deploy. Leave every setting as it is, including the name <code>mailos</code>.</p></li>
-  <li class="rv"><b>Follow the setup screens</b><p>Open the link Cloudflare shows. MailOS asks you to press a button to give it access to Cloudflare, then to create your admin login.</p></li>
-  <li class="rv"><b>Add your domain and mailboxes</b><p>Type your domain and paste your Resend key. MailOS adds all the DNS records itself. Then create info@, sales@ and the rest.</p></li>
+  <li class="rv"><b>Follow the setup screens</b><p>Open the link Cloudflare shows. MailOS links to Cloudflare for a key with the right permissions, connects your domain and creates your login. Now you can receive mail.</p></li>
+  <li class="rv"><b>Turn on sending</b><p>Paste your free Resend key under Admin → Domains. MailOS writes the DNS records itself. Then add info@, sales@ and the rest.</p></li>
  </ol>
  <div class="more">
   <a class="btn pri" href="https://deploy.workers.cloudflare.com/?url=https://github.com/14technologies/mailos">Deploy to Cloudflare</a>
-  <a class="btn ghost" href="https://14technologies.com/wp-content/themes/14technologies-theme/assets/docs/mailos-setup-guide.pdf">Step-by-step guide (PDF)</a>
+  <a class="btn ghost" href="guide/admin/">Step-by-step handbook</a>
   <a class="btn ghost" href="https://github.com/14technologies/mailos#install-free">Full instructions on GitHub</a>
  </div>
  <div class="up rv" style="margin-top:30px">
@@ -393,7 +396,7 @@ footer a{color:var(--mut)}
 <section class="sec" id="pricing" style="background:var(--bg2)"><div class="w">
  <p class="eye">Pricing</p>
  <h2>Free to start. Upgrade only if you grow.</h2>
- <p class="sub">Every plan runs on your own Cloudflare account. Upgrading is a licence key you paste in <b>Admin → Licenses</b>: nothing is reinstalled and your mail stays where it is.</p>
+ <p class="sub">Every plan runs on your own Cloudflare account. Upgrading is a license key you paste in <b>Admin → Licenses</b>: nothing is reinstalled and your mail stays where it is.</p>
  <!-- Prices and checkout links are from 14technologies.com/products/mailos/. Keep them in step with that page. -->
  <div class="plans">
   <div class="plan rv">
@@ -417,9 +420,9 @@ footer a{color:var(--mut)}
     <li>50 mailboxes on up to 3 domains</li>
     <li>10 logins for your team</li>
     <li>25 GB Drive per person</li>
-    <li>AI assistant in the app</li>
-    <li>Email forwarding</li>
-    <li>Your own logo and colours</li>
+    <li>AI summary, replies and writing</li>
+    <li>Forward all of a person's mail</li>
+    <li>Your own app name, logo and email layout</li>
    </ul>
    <a class="btn pri" href="https://14technologies.com/checkout/?product=mailos-pro&amp;plan=yearly">Buy Pro, yearly</a>
    <a class="btn ghost" style="margin-top:8px" href="https://14technologies.com/checkout/?product=mailos-pro&amp;plan=lifetime">Buy Pro, lifetime</a>
@@ -441,19 +444,19 @@ footer a{color:var(--mut)}
  <div class="need rv">
   <b>After you buy: what happens next</b>
   <ol class="list">
-   <li>Your <b>licence key</b> arrives by email as soon as payment is confirmed (card payments at once; bank transfers once the transfer is confirmed). It is also under <b>My Account</b> on 14technologies.com.</li>
-   <li>Open your MailOS at its own address, for example <code>https://mail.yourcompany.com</code>, and sign in as admin. The licence is tied to the address you activate from.</li>
-   <li>Go to <b>Admin → Licenses</b>, choose <b>Pro</b> or <b>Team</b>, paste the key and press <b>Activate</b>. The new limits unlock straight away; nothing is reinstalled and your mail stays where it is.</li>
+   <li>Your <b>license key</b> arrives by email as soon as payment is confirmed (card payments at once; bank transfers once the transfer is confirmed). It is also under <b>My Account</b> on 14technologies.com.</li>
+   <li>Open your MailOS at its own address, for example <code>https://mail.yourcompany.com</code>, and sign in as admin. The license is tied to the address you activate from.</li>
+   <li>Go to <b>Admin → Licenses</b>, paste the key and press <b>Activate</b>. MailOS sees whether it is Pro or Team. The new limits unlock straight away; nothing is reinstalled and your mail stays where it is.</li>
    <li>Stuck, or the key did not arrive? Write to <a href="https://14technologies.com/products/mailos/">14 Technologies</a> with your order number.</li>
   </ol>
  </div>
- <p class="hint">Card payments are charged in US dollars by the payment partner; bank transfers are in rupees. Full details on the <a href="https://14technologies.com/products/mailos/">MailOS page</a>. Sending limits are the same on every plan; they come from your sending service, not from MailOS. <a href="#limits">How to send more</a></p>
+ <p class="hint">Current offers are applied at checkout. Card payments are charged in US dollars by the payment partner; bank transfers are in rupees. Full details on the <a href="https://14technologies.com/products/mailos/">MailOS page</a>. Sending limits are the same on every plan; they come from your sending service, not from MailOS. <a href="#limits">How to send more</a></p>
 </div></section>
 </main>
 
 <footer><div class="w">
  <span>MailOS by <a href="https://14technologies.com">14 Technologies</a> · <a href="https://github.com/14technologies/mailos/blob/main/LICENSE">AGPL-3.0</a></span>
- <span><a href="https://mail.14technologies.com/privacy">Privacy</a> · <a href="https://mail.14technologies.com/terms">Terms</a> · <a href="https://github.com/14technologies/mailos">Source code</a> · <a href="https://github.com/14technologies/mailos/issues">Report a problem</a></span>
+ <span><a href="guide/">User guide</a> · <a href="guide/admin/">Admin handbook</a> · <a href="https://mail.14technologies.com/privacy">Privacy</a> · <a href="https://mail.14technologies.com/terms">Terms</a> · <a href="https://github.com/14technologies/mailos">Source code</a> · <a href="https://github.com/14technologies/mailos/issues">Report a problem</a></span>
 </div></footer>
 
 <script>

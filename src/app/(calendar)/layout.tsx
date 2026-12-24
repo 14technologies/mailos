@@ -62,7 +62,7 @@ export default function CalendarLayout({ children }: { children: React.ReactNode
                     <BackButton className="max-md:-me-2 md:hidden" />
                     <MobileMenuButton />
                     <div className="hidden h-full shrink-0 items-center gap-1 border-e border-neutral-200 bg-[#f7f7f7] px-3 md:flex [&>div]:mb-0 [&>div]:min-w-0 [&>div]:flex-1" style={{ width: "var(--sidebar-width)" }}><SidebarHeader href="/calendar" label={t("bottomNav.calendar")} /></div>
-                    <BackButton className="max-md:!hidden" />
+                    <BackButton className="max-[1439px]:!hidden" />
                     <div className="min-w-0 flex-1 basis-0 md:hidden"><div className="relative w-fit max-w-full"><select aria-label={t("calendar.sectionLabel")} value={pathname === "/booking" ? "/booking" : "/calendar"} onChange={(event) => router.push(event.target.value)} className="h-8 max-w-full appearance-none rounded-full border-0 bg-white pl-3 pr-8 text-sm font-medium text-neutral-700"><option value="/booking">{t("calendar.bookings")}</option><option value="/calendar">{t("calendar.calendar")}</option></select><ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-600" /></div></div>
                     <div className="flex min-w-0 flex-1 items-center gap-3 md:overflow-x-auto max-md:contents">
                       <nav aria-label={t("calendar.sections")} className="flex shrink-0 max-md:hidden items-center rounded-full bg-white p-1">
@@ -71,17 +71,17 @@ export default function CalendarLayout({ children }: { children: React.ReactNode
                       </nav>
                       <div id="calendar-header-slot" className="flex min-w-0 flex-1 items-center md:min-w-max max-md:order-last max-md:basis-full max-md:pl-3 max-md:empty:hidden" />
                     </div>
-                    <LicenseIndicator />
+                    <div className="contents md:max-[1439px]:hidden"><LicenseIndicator /></div>
                     {assistantEnabled && <Button type="button" variant="ghost" size="sm" className={assistantOpen ? "bg-blue-50 text-blue-700" : "text-neutral-600"} onClick={() => { setAssistantOpen((current) => !current); setAssistantFullSize(false); }} aria-label={assistantOpen ? t("agent.assistant.close") : t("agent.assistant.open")} aria-expanded={assistantOpen} aria-controls="email-assistant-panel"><Sparkles className="h-5 w-5" /></Button>}
                     <MailboxSelector />
                   </header>
                   <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
                     <AssistantOpenContext.Provider value={assistantVisible}>
-                      <ScreenMain className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-hidden bg-white overscroll-contain scrollbar-gutter-stable" aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>
+                      <ScreenMain className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-hidden bg-white overscroll-contain" aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>
                         <div key={pathname} className="page-transition-enter h-full min-h-0">{children}</div>
                       </ScreenMain>
                     </AssistantOpenContext.Provider>
-                    <aside className={clsx(assistantFullSize ? "pl-0" : "pl-4", "min-h-0 min-w-0 shrink-0 overflow-hidden pb-2 pr-2 max-md:p-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none", assistantVisible ? "" : "opacity-0")} style={{ width: assistantVisible ? assistantFullSize ? "100%" : "min(390px, 100%)" : "0px" }} aria-hidden={!assistantVisible} inert={!assistantVisible}>
+                    <aside className={clsx(assistantVisible ? assistantFullSize ? "pb-2 pr-2" : "pb-2 pl-4 pr-2" : "p-0", "min-h-0 min-w-0 shrink-0 overflow-hidden max-md:p-0 transition-[width] duration-300 ease-in-out motion-reduce:transition-none", assistantVisible ? "" : "opacity-0")} style={{ width: assistantVisible ? assistantFullSize ? "100%" : "min(390px, 100%)" : "0px" }} aria-hidden={!assistantVisible} inert={!assistantVisible}>
                       {assistantEnabled && <AgentPanel open={assistantVisible} fullSize={assistantFullSize} onToggleFullSize={() => setAssistantFullSize((current) => !current)} onClose={() => { setAssistantOpen(false); setAssistantFullSize(false); }} />}
                     </aside>
                   </div>

@@ -31,7 +31,7 @@ export function SettingsNav() {
 		<SidebarScaffold header={<SidebarHeader href="/settings/account" label={t("settings.nav.settings")} />} footer={<SidebarFooter />}>
 			{sections.map((section, index) => (
 				<div key={section.labelKey} className={cn("space-y-px", index > 0 && "mt-5")}>
-					{index > 0 && !minimal && <h2 className="px-4 pb-1.5 text-[13px] font-medium text-neutral-500">{t(section.labelKey)}</h2>}
+					{index > 0 && !minimal && <h2 className="px-3 pb-1.5 text-[13px] font-medium text-neutral-500">{t(section.labelKey)}</h2>}
 					{section.items.map((item) => <NavItem key={item.href} link={{ href: item.href, label: t(item.labelKey), icon: item.icon }} />)}
 				</div>
 			))}

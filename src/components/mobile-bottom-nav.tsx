@@ -1,33 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import { Pencil } from "@/components/icons";
 import { useCompose } from "@/components/compose/compose-context";
+import { AppIcon } from "./app-icon";
 import { getAppSection } from "./app-sections";
 import { useLanguage } from "./language-provider";
 import { useSidebar } from "./sidebar-state";
 import { useApps, type AppLink } from "./use-apps";
+import { useTappedApp } from "./use-tapped-app";
 import { isMessageReadingPath } from "./messages/reading-path";
 
-function Tab({ href, label, icon: Icon, active, unread }: AppLink) {
+function Tab({ href, label, icon, solid, active, current, unread, onTap }: AppLink & { current: boolean; onTap: (event: MouseEvent, href: string) => void }) {
 	return (
 		<Link
 			href={href}
-			aria-current={active ? "page" : undefined}
-			className={clsx("relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-medium", active ? "text-neutral-950" : "text-neutral-600")}
+			onClick={(event) => onTap(event, href)}
+			aria-current={current ? "page" : undefined}
+			className={clsx("mailos-tab flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[10.5px] font-medium leading-tight", active ? "mailos-tab-open" : "text-neutral-500")}
 		>
 			<span className="relative">
-				<span className={clsx("flex h-7 w-14 items-center justify-center", active && "mailos-tab-active")}>
-					<Icon size={22} />
-				</span>
-				{!!unread && (
-					<span className="mailos-solid absolute -top-1.5 end-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none ring-2 ring-white">
-						{unread > 99 ? "99+" : unread}
-					</span>
-				)}
+				<AppIcon icon={icon} solid={solid} active={active} size={25} />
+				{!!unread && <span className="mailos-badge absolute -end-2.5 -top-1">{unread > 99 ? "99+" : unread}</span>}
 			</span>
 			<span className="max-w-full truncate">{label}</span>
 		</Link>
@@ -84,6 +81,7 @@ export function MobileBottomNav() {
 	const pathname = usePathname() ?? "";
 	const { mobileOpen } = useSidebar();
 	const { openComposer, open: composing } = useCompose();
+	const { tapped, onTap } = useTappedApp();
 	const apps = useApps();
 
 	const [typing, setTyping] = useState(false);
@@ -122,11 +120,11 @@ export function MobileBottomNav() {
 			{getAppSection(pathname) === "mail" && !mobileOpen && !isReadingOrComposing(pathname) && <ComposeFab label={t("navigation.compose")} onOpen={openComposer} />}
 			<nav
 				aria-label={t("bottomNav.label")}
-				className="shrink-0 border-t border-neutral-200 bg-white md:hidden"
+				className="mailos-tab-bar shrink-0 border-t border-neutral-200 bg-white md:hidden"
 				style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
 			>
-				<div className="grid h-16 items-center" style={{ gridTemplateColumns: `repeat(${apps.length}, minmax(0, 1fr))` }}>
-					{apps.map((app) => <Tab key={app.id} {...app} />)}
+				<div className="grid h-14 items-center" style={{ gridTemplateColumns: `repeat(${apps.length}, minmax(0, 1fr))` }}>
+					{apps.map((app) => <Tab key={app.id} {...app} active={tapped ? app.href === tapped : app.active} current={app.active} onTap={onTap} />)}
 				</div>
 			</nav>
 		</>

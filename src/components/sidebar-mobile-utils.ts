@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const mobileQuery = "(max-width: 767px)";
 const desktopQuery = "(min-width: 1024px)";
+const tabletQuery = "(min-width: 768px) and (max-width: 1023px)";
 
 function useMediaQuery(query: string): boolean {
 	const subscribe = useCallback((onChange: () => void) => {
@@ -21,6 +22,11 @@ export function isMobileViewport(): boolean {
 
 export function useIsMobile(): boolean {
 	return useMediaQuery(mobileQuery);
+}
+
+/** Tablets and narrow windows: wide enough for the rail, too narrow for the section menu beside the content. */
+export function useIsTablet(): boolean {
+	return useMediaQuery(tabletQuery);
 }
 
 /** Whether the split message list is actually rendered beside the reader. */
