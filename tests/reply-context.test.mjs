@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -39,4 +39,29 @@ test("no quote, no card; a quote without the usual first line still shows its te
 	assert.equal(replyContext("   "), null);
 	const context = replyContext("<blockquote><div>Just the text</div></blockquote>");
 	assert.deepEqual(context, { sender: "", when: "", preview: "Just the text" });
+});
+
+test("a draft without a quote finds the email it answers in the conversation", async () => {
+	const { answeredMessage } = await load("src/components/compose/reply-context.ts", "reply-context-answered");
+	const thread = [
+		{ id: "a", direction: "inbound", providerMessageId: "<first@x>" },
+		{ id: "b", direction: "outbound", providerMessageId: "second@x" },
+		{ id: "c", direction: "inbound", providerMessageId: "third@x" },
+		{ id: "d", direction: "outbound", providerMessageId: "fourth@x" },
+	];
+	assert.equal(answeredMessage(thread, "first@x").id, "a");
+	assert.equal(answeredMessage(thread, "<second@x>").id, "b");
+	assert.equal(answeredMessage(thread, "gone@x").id, "c");
+	assert.equal(answeredMessage(thread, null), null);
+	assert.equal(answeredMessage([], "first@x"), null);
+});
+
+test("a conversation shows the answered email above the answer unless the reader chose newest first", async () => {
+	const source = readFileSync(join(root, "src/components/messages/use-latest-messages-first.ts"), "utf8");
+	assert.match(source, /getItem\(STORAGE_KEY\) === "on"/);
+	assert.match(source, /useState\(false\)/);
+	const { partitionThread } = await load("src/components/messages/conversation-thread-utils.ts", "partition");
+	const thread = ["question", "answer"].map((id) => ({ id }));
+	assert.deepEqual(partitionThread(thread, "answer", "before", false).map((item) => item.id), ["question"]);
+	assert.deepEqual(partitionThread(thread, "answer", "after", false), []);
 });

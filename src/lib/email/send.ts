@@ -7,7 +7,7 @@ import { dispatchWebhooks } from "@/lib/email/webhooks";
 import { upsertContactFromAddress } from "@/lib/contacts/service";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { getEmailAddressList, joinEmailAddressList, splitEmailAddressList } from "@/lib/email/address";
-import { formatMessageIdHeader, normalizeMessageId, parseMessageIdList } from "@/lib/email/threading";
+import { findReplyParent, formatMessageIdHeader, normalizeMessageId, parseMessageIdList } from "@/lib/email/threading";
 import { createAuditLog } from "@/lib/mailboxes/audit";
 import { loadMessageAttachmentContents, storeMessageAttachments, validateAttachments } from "@/lib/email/attachments";
 import type { AttachmentContent } from "@/lib/email/attachment-types";
@@ -108,10 +108,16 @@ function toRecipientList(value: string | string[] | undefined): string[] {
 
 export async function sendEmail(
 	env: CloudflareEnv,
-	input: SendEmailInput,
+	request: SendEmailInput,
 ): Promise<SendEmailResult> {
 	const db = getDb(env);
-	const sender = await getAuthorizedSenderAddress(env, input);
+	const sender = await getAuthorizedSenderAddress(env, request);
+	let input = request;
+	if (input.inReplyTo && !input.threadId) {
+		// A reply that names only the email it answers still belongs in that email's conversation.
+		const parent = await findReplyParent(db, sender.mailboxId, { inReplyTo: input.inReplyTo });
+		if (parent) input = { ...input, threadId: parent.threadId, inReplyTo: parent.inReplyTo ?? input.inReplyTo, references: input.references?.length ? input.references : parent.references };
+	}
 	const attachments = input.attachments ?? [];
 	validateAttachments(attachments);
 	const maxAttachmentMb = await getOutboundAttachmentMaxMb(env);

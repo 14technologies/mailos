@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, or } from "drizzle-orm";
 import type { getDb } from "@/db";
 import { messages } from "@/db/schema";
 import { insensitiveLike } from "@/db/sql";
@@ -75,6 +75,33 @@ export async function resolveThreadId(db: Db, input: ResolveThreadInput): Promis
 		if (taken) return newId("thr");
 	}
 	return own ?? newId("thr");
+}
+
+export type ReplyParent = { inReplyTo: string | null; references: string[]; threadId: string | null };
+
+/**
+ * The stored message a reply answers, within one mailbox. An AI app or the API may name it by its
+ * Message-ID, by its MailOS id, or only by the conversation; then the newest message there counts.
+ */
+export async function findReplyParent(db: Db, mailboxId: string, reply: { inReplyTo?: string | null; threadId?: string | null }): Promise<ReplyParent | null> {
+	const id = normalizeMessageId(reply.inReplyTo);
+	const match = id
+		? or(eq(messages.id, id), inArray(messages.providerMessageId, [id, `<${id}>`]))
+		: reply.threadId ? eq(messages.threadId, reply.threadId) : null;
+	if (!match) return null;
+	const [parent] = await db
+		.select({ providerMessageId: messages.providerMessageId, references: messages.references, threadId: messages.threadId })
+		.from(messages)
+		.where(and(eq(messages.mailboxId, mailboxId), notInArray(messages.status, ["draft", "template", "queued", "failed"]), match))
+		.orderBy(desc(messages.createdAt))
+		.limit(1);
+	if (!parent) return null;
+	const inReplyTo = normalizeMessageId(parent.providerMessageId);
+	return {
+		inReplyTo,
+		references: buildReplyReferences(parseMessageIdList(parent.references), inReplyTo),
+		threadId: parent.threadId ?? inReplyTo,
+	};
 }
 
 async function isThreadParticipant(db: Db, mailboxId: string, threadId: string, address: string): Promise<boolean> {

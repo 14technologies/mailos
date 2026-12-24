@@ -5,15 +5,18 @@ const CHANGE_EVENT = "mailos:latest-messages-first-changed";
 
 function readStored(): boolean {
 	try {
-		return localStorage.getItem(STORAGE_KEY) !== "off";
+		return localStorage.getItem(STORAGE_KEY) === "on";
 	} catch {
-		return true;
+		return false;
 	}
 }
 
-/** Whether conversations display newest to oldest. Enabled by default. */
+/**
+ * Whether conversations display newest to oldest. Off by default, like Gmail: the email that was
+ * answered stands above its answer.
+ */
 export function useLatestMessagesFirst(): [boolean, (next: boolean) => void] {
-	const [enabled, setEnabled] = useState(true);
+	const [enabled, setEnabled] = useState(false);
 
 	useEffect(() => {
 		const sync = () => setEnabled(readStored());

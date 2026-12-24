@@ -1125,7 +1125,7 @@ export function ComposeForm({
 						))}
 					</div>
 				</div>
-				<ReplyContextCard quotedHtml={quotedHtml} />
+				<ReplyContextCard quotedHtml={quotedHtml} draftId={loadingDraft ? null : draftId} inReplyTo={threading?.inReplyTo ?? null} />
 				<Label htmlFor={`${mode}-text`} className="sr-only">{t("compose.body")}</Label>
 				{bodyMode === "html" ? (
 					<HtmlSourceEditor

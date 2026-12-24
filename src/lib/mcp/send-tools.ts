@@ -15,6 +15,7 @@ import { createCampaign, getCampaign, listCampaigns, sendCampaignTest, setCampai
 import { loadMessageAttachmentContents } from "@/lib/email/attachments";
 import { rescheduleScheduledSend } from "@/lib/email/scheduled";
 import { enqueueOutboundJob, sendEmail } from "@/lib/email/send";
+import { findReplyParent } from "@/lib/email/threading";
 import { getMailboxAccessLevel, listAccessibleMailboxes } from "@/lib/mailboxes/access";
 import type { CampaignSchedule } from "@/lib/campaigns/schedule";
 import type { McpPrincipal } from "./types";
@@ -62,7 +63,8 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 				html: z.string().max(2_000_000).optional().describe("HTML body (optional)"),
 				from: z.string().max(500).optional().describe("Sender address; defaults to the mailbox's own address"),
 				scheduledAt: isoTime.optional().describe("Send later at this time; leave out to send now"),
-				inReplyTo: z.string().max(998).optional(), threadId: z.string().max(998).optional(),
+				inReplyTo: z.string().max(998).optional().describe("For a reply: the id of the email you are answering"),
+				threadId: z.string().max(998).optional().describe("For a reply: the threadId of the conversation"),
 			}),
 			annotations: { destructiveHint: true, openWorldHint: true },
 		}, async (args) => {
@@ -73,7 +75,8 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 			const from = args.from ?? await mailboxAddress(args.mailboxId);
 			if (!from) return output({ error: "Mailbox not found" }, true);
 			try {
-				const result = await sendEmail(env, { userId: principal.user.id, mailboxId: args.mailboxId, from, to: args.to, cc: args.cc, bcc: args.bcc, subject: args.subject, text: args.text, html: args.html, inReplyTo: args.inReplyTo, threadId: args.threadId, scheduledAt, publicOrigin: baseUrl });
+				const parent = await findReplyParent(getDb(env), args.mailboxId, args);
+				const result = await sendEmail(env, { userId: principal.user.id, mailboxId: args.mailboxId, from, to: args.to, cc: args.cc, bcc: args.bcc, subject: args.subject, text: args.text, html: args.html, inReplyTo: parent ? parent.inReplyTo : args.inReplyTo, references: parent?.references, threadId: parent ? parent.threadId : args.threadId, scheduledAt, publicOrigin: baseUrl });
 				return output({ status: result.scheduled ? "scheduled" : "sent", messageId: result.messageId, scheduledAt: result.scheduledAt ?? null });
 			} catch (error) { return failure(error, "Send failed"); }
 		});

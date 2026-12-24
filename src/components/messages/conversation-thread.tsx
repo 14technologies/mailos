@@ -55,6 +55,8 @@ export function ConversationThread({
 	const lastMessage = slice.at(-1)!;
 	const middleMessages = slice.slice(1, -1);
 	const collapsed = !chatStyle && !expandedAll && middleMessages.length > 0;
+	// The open message follows this one, so it is most likely the email it answers.
+	const answeredId = position === "before" ? (latestMessagesFirst ? firstMessage.id : lastMessage.id) : null;
 	const collapsedLabel = t(position === "before" ? "thread.messagesCollapsed.older" : "thread.messagesCollapsed.newer", { count: middleMessages.length });
 
 	return (
@@ -66,6 +68,7 @@ export function ConversationThread({
 				<li className={"border-t-0"}>
 					<ConversationMessageCard
 						message={firstMessage}
+						answered={firstMessage.id === answeredId}
 						mailboxId={mailboxId}
 						currentAccountName={currentAccountName}
 						ownAddress={ownAddress}
@@ -106,6 +109,7 @@ export function ConversationThread({
 					<li>
 						<ConversationMessageCard
 							message={lastMessage}
+							answered={lastMessage.id === answeredId}
 							mailboxId={mailboxId}
 							currentAccountName={currentAccountName}
 							ownAddress={ownAddress}
@@ -126,6 +130,7 @@ export function ConversationMessageCard({
 	ownAddress,
 	ownAddresses,
 	defaultExpanded = false,
+	answered = false,
 }: ConversationMessageCardProps) {
 	const { t } = useLanguage();
 	const [locallyExpanded, setLocallyExpanded] = useState(defaultExpanded);
@@ -200,7 +205,7 @@ export function ConversationMessageCard({
 								<RecipientsText toAddr={message.toAddr} ccAddr={message.ccAddr} bccAddr={message.bccAddr} ownAddresses={ownAddresses ?? []} className="mailos-chat-meta block text-xs text-neutral-500" />
 							)}
 							{!expanded && (
-								<span className={clsx(!locallyRead ? "font-semibold" : "text-neutral-500", "block truncate text-[13px] max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:text-sm")}>{message.snippet || t("thread.noPreview")}</span>
+								<span className={clsx(!locallyRead ? "font-semibold" : "text-neutral-500", answered ? "line-clamp-3 text-[13px] max-sm:text-sm" : "block truncate text-[13px] max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:text-sm")}>{message.snippet || t("thread.noPreview")}</span>
 							)}
 							{!expanded && <SenderCheckBadge message={message} />}
 						</span>
