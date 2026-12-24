@@ -870,16 +870,13 @@ export function ComposeForm({
 
 	const editorToolbarStart = (
 			<div className="flex items-center max-md:contents">
-				<Button type="button" variant="secondary" size="sm" onClick={dismiss} className={cn("max-md:h-10 max-md:px-3.5 max-md:text-[15px]", mode === "popup" ? "md:hidden" : "hidden")}>
-					{t("common.cancel")}
-				</Button>
-				<div className="flex items-center max-md:order-last max-md:ml-auto">
+				<div className="flex min-w-0 items-center max-md:order-last max-md:ml-auto">
 					<Button
 						type="submit"
 						size="sm"
 						disabled={loading || sentFlash || loadingDraft || !fromAddr}
 						aria-live="polite"
-						className="rounded-r-none px-4 max-md:h-10 max-md:px-5 max-md:text-[15px] min-w-[4.75rem] justify-center"
+						className="rounded-r-none px-4 max-md:h-10 max-md:min-w-0 max-md:px-4 max-md:text-[15px] min-w-[4.75rem] justify-center overflow-hidden"
 					>
 						{sentFlash ? (
 							<span className="send-tick" aria-label={t("compose.sent")}>
