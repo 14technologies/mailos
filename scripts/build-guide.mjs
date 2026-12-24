@@ -59,6 +59,7 @@ function render(page) {
 		return `<figure><img src="${images}${name}" alt="${alt}"${size} loading="lazy"><figcaption>${alt}</figcaption></figure>`;
 	});
 	html = html.replaceAll("<table>", '<div class="table"><table>').replaceAll("</table>", "</table></div>");
+	html = html.replace(/<td>([^<]{1,12})<\/td>/g, '<td class="n">$1</td>');
 	const toc = headings.filter((heading) => heading.level === 2).map((heading) => `<li><a href="#${heading.id}">${heading.text}</a></li>`).join("");
 	return { html, toc, title: headings[0].text };
 }

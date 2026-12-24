@@ -76,6 +76,11 @@ export async function getLicenseProof(env: CloudflareEnv): Promise<{ token: stri
 	}
 }
 
+/** Before the database update a key cannot be saved. Find that out before the store has changed anything. */
+async function requireKeyColumn(env: CloudflareEnv): Promise<void> {
+	await getDb(env).select({ key: licenseSettings.licenseKeyEncrypted }).from(licenseSettings).limit(1);
+}
+
 async function askStore(env: CloudflareEnv, action: PaymugLicenseAction, settings: StoredLicense, licenseKey: string, plan: MailosPlan, instanceUrl: string) {
 	return callFourteenLicenseApi(env, action, { licenseKey, plan, instanceId: settings.instanceId, instanceUrl, version: packageJson.version });
 }
@@ -119,6 +124,7 @@ function replyValues(result: PaymugLicenseResponse, now: Date) {
  * plan a key is for, so the admin does not have to. Nothing changes here unless the store accepts the key.
  */
 export async function activateLicense(env: CloudflareEnv, licenseKey: string, instanceUrl: string, hint?: MailosPlan): Promise<LicenseStatus> {
+	await requireKeyColumn(env);
 	const settings = await getOrCreateLicenseSettings(env);
 	const first = hint ?? paidPlan(settings.plan) ?? "pro";
 	let plan: MailosPlan = first;
@@ -166,6 +172,7 @@ export async function activateLicense(env: CloudflareEnv, licenseKey: string, in
  * license) replaces the current one.
  */
 export async function validateLicense(env: CloudflareEnv, enteredKey: string, instanceUrl: string): Promise<LicenseStatus> {
+	await requireKeyColumn(env);
 	const settings = await getOrCreateLicenseSettings(env);
 	const licenseKey = enteredKey || await readSavedKey(env, settings);
 	if (!licenseKey) throw new Error("Enter your license key");
@@ -202,6 +209,7 @@ export async function validateLicense(env: CloudflareEnv, enteredKey: string, in
  * from the admin or from the saved copy; without either it is only removed here.
  */
 export async function deactivateLicense(env: CloudflareEnv, enteredKey = ""): Promise<LicenseStatus> {
+	await requireKeyColumn(env);
 	const settings = await getOrCreateLicenseSettings(env);
 	const plan = paidPlan(settings.plan);
 	if (!plan) throw new Error("There is no license to deactivate");

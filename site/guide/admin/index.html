@@ -38,57 +38,57 @@
 <tbody>
 <tr>
 <td>Logins (people who sign in)</td>
-<td>1</td>
-<td>10</td>
-<td>Unlimited</td>
+<td class="n">1</td>
+<td class="n">10</td>
+<td class="n">Unlimited</td>
 </tr>
 <tr>
 <td>Mailboxes (addresses)</td>
-<td>10</td>
-<td>50</td>
-<td>Unlimited</td>
+<td class="n">10</td>
+<td class="n">50</td>
+<td class="n">Unlimited</td>
 </tr>
 <tr>
-<td>Domains</td>
-<td>1</td>
-<td>3</td>
-<td>Unlimited</td>
+<td class="n">Domains</td>
+<td class="n">1</td>
+<td class="n">3</td>
+<td class="n">Unlimited</td>
 </tr>
 <tr>
 <td>Drive for each person</td>
-<td>1 GB</td>
-<td>25 GB</td>
-<td>100 GB</td>
+<td class="n">1 GB</td>
+<td class="n">25 GB</td>
+<td class="n">100 GB</td>
 </tr>
 <tr>
 <td>Mail, calendar, booking, contacts, campaigns, rules, apps, Claude and ChatGPT connection</td>
-<td>Yes</td>
-<td>Yes</td>
-<td>Yes</td>
+<td class="n">Yes</td>
+<td class="n">Yes</td>
+<td class="n">Yes</td>
 </tr>
 <tr>
 <td>AI summary, replies and writing</td>
 <td></td>
-<td>Yes</td>
-<td>Yes</td>
+<td class="n">Yes</td>
+<td class="n">Yes</td>
 </tr>
 <tr>
 <td>Your app name, logo and email layout</td>
 <td></td>
-<td>Yes</td>
-<td>Yes</td>
+<td class="n">Yes</td>
+<td class="n">Yes</td>
 </tr>
 <tr>
 <td>Forward all of a person's mail with one setting</td>
 <td></td>
-<td>Yes</td>
-<td>Yes</td>
+<td class="n">Yes</td>
+<td class="n">Yes</td>
 </tr>
 <tr>
 <td>Shared inboxes, booking events with several hosts</td>
 <td></td>
 <td></td>
-<td>Yes</td>
+<td class="n">Yes</td>
 </tr>
 </tbody>
 </table></div>
@@ -113,8 +113,10 @@
 <ol>
 <li><strong>System.</strong> In <strong>Connect your Cloudflare account</strong>, press <strong>Open Cloudflare with MailOS’s permissions filled in</strong>. If Email Routing Rules or Email Routing Addresses are not ticked, add them with <strong>Edit</strong>. Choose <strong>Continue to summary → Create Token</strong>, copy the token, paste it into MailOS and press <strong>Connect</strong>. When the checks are green, press <strong>Continue</strong>.</li>
 <li><strong>Domain.</strong> Type your domain and leave the field; MailOS finds it in Cloudflare. Leave <strong>Send through Cloudflare</strong> off if you use Resend. Press <strong>Continue</strong>.</li>
-<li><strong>Account.</strong> Choose your first address, a password or a passkey, and a recovery email. If your domain still has another provider's MX records, tick <strong>Replace existing MX records</strong>; from then on new mail comes to MailOS. Press <strong>Create account</strong> and sign in.</li>
+<li><strong>Account.</strong> Choose your first address, a password and a recovery email. If your domain still has another provider's MX records, tick <strong>Replace existing MX records</strong>; from then on new mail comes to MailOS. <strong>Create account</strong> stays off until you tick it. Press it and sign in.</li>
 </ol>
+<p>Not ready to move your mail yet? Turn on <strong>Skip DNS setup</strong> on the Domain step. MailOS then changes no DNS. Set up receiving and the sign-in address later under <strong>Admin → Domains</strong>.</p>
+<p>Add a passkey later, when you sign in at <code>mail.yourcompany.com</code> (step 5). A passkey works only on the address where it was made.</p>
 <p>You can now <strong>receive</strong> mail. Sending is the next step.</p>
 <h2 id="4-turn-on-sending-with-resend"><a class="anchor" href="#4-turn-on-sending-with-resend">4. Turn on sending with Resend</a></h2>
 <ol>
@@ -129,7 +131,7 @@
 <div class="table"><table>
 <thead>
 <tr>
-<th>Reason shown</th>
+<th>Reason</th>
 <th>Fix</th>
 </tr>
 </thead>
@@ -148,7 +150,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>Recommended: set the Worker variable <strong><code>APP_URL</code></strong> to <code>https://mail.yourcompany.com</code> (<strong>Workers &amp; Pages → mailos → Settings → Variables and Secrets</strong>), so links in emails and invitations use it.</p>
+<p>Recommended: set the Worker variable <strong><code>APP_URL</code></strong> to <code>https://mail.yourcompany.com</code> (<strong>Workers &amp; Pages → mailos → Settings → Variables and Secrets</strong>), so links in emails and invitations use it. Passkeys made on another address, such as <code>…workers.dev</code>, stop working then, so keep a password until you have added a new one.</p>
 <h2 id="6-activate-pro-or-team"><a class="anchor" href="#6-activate-pro-or-team">6. Activate Pro or Team</a></h2>
 <p>Skip this on the free plan. The key arrives by email once your payment is confirmed. It is also under <strong>My Account</strong> on 14technologies.com.</p>
 <figure><img src="../../guide/images/licenses.png" alt="The Licenses page" width="1520" height="950" loading="lazy"><figcaption>The Licenses page</figcaption></figure>
@@ -158,7 +160,7 @@
 </ol>
 <p>MailOS checks the key every day, so a renewal needs no action; <strong>Check license</strong> does it at once. When a yearly plan ends, its paid features keep working for 7 more days and then pause. Mail, mailboxes and logins stay. To move to another address, press <strong>Deactivate</strong> first; that frees the key.</p>
 <h2 id="7-add-your-team"><a class="anchor" href="#7-add-your-team">7. Add your team</a></h2>
-<p><strong>A person with their own login</strong> (Pro and Team): <strong>Admin → Accounts → New account</strong>. Choose the address, a first password of at least 8 characters and the role. This also makes their mailbox. Give them the <a href="../">user guide</a>.</p>
+<p><strong>A person with their own login</strong> (Pro and Team): <strong>Admin → Accounts → New account</strong>. Choose the address, a first password of at least 8 characters and the role. This also makes their mailbox. Give them the <a href="../">user guide</a>, and ask them to save a <strong>Recovery email</strong> under <strong>Settings → Account</strong>; without it <strong>Forgot password?</strong> cannot send them a link.</p>
 <figure><img src="../../guide/images/accounts.png" alt="The Accounts page" width="1520" height="950" loading="lazy"><figcaption>The Accounts page</figcaption></figure>
 <p><strong>An extra address for yourself</strong> such as <code>info@</code>: <strong>Admin → Mailboxes → New mailbox → Personal inbox</strong>. This does not make a login.</p>
 <p><strong>A shared inbox</strong> (Team): <strong>New mailbox → Shared inbox</strong>, then open it and add people under <strong>Shared access</strong>:</p>
@@ -168,7 +170,7 @@
 <li><strong>Can read and send</strong>: also write and answer.</li>
 <li><strong>Full access</strong>: also move and delete mail and change settings.</li>
 </ul>
-<p><strong>Someone leaves:</strong> <strong>Admin → Accounts</strong>, open the person and turn off <strong>Account enabled</strong>. They are signed out and their login becomes free for someone else. This works on every plan.</p>
+<p><strong>Someone leaves:</strong> <strong>Admin → Accounts</strong>, open the person and turn off <strong>Account enabled</strong> and press <strong>Save details</strong>. They are signed out and their login becomes free for someone else. This works on every plan.</p>
 <p><strong>Forwarding:</strong> the setting <strong>Forwarding email</strong> in a person's account sends a copy of all their mail (Pro and Team). A rule that forwards only some mail is free. In both cases the address must first be confirmed in Cloudflare under <strong>Email Routing → Destination addresses</strong>.</p>
 <h2 id="8-your-brand"><a class="anchor" href="#8-your-brand">8. Your brand</a></h2>
 <p><strong>Admin → Branding</strong> (Pro and Team) sets the app name, the app icon and the email layout. People choose <strong>Company layout</strong> when they write in HTML mode; normal emails are never wrapped. MailOS never adds its own footer or logo to mail you send.</p>
@@ -250,33 +252,33 @@
 </thead>
 <tbody>
 <tr>
-<td>1</td>
+<td class="n">1</td>
 <td>Your domain's service (for example Resend)</td>
-<td>100 a day</td>
+<td class="n">100 a day</td>
 </tr>
 <tr>
-<td>2</td>
-<td>Mailjet</td>
+<td class="n">2</td>
+<td class="n">Mailjet</td>
 <td>200 a day, 6,000 a month</td>
 </tr>
 <tr>
-<td>3</td>
-<td>Brevo</td>
+<td class="n">3</td>
+<td class="n">Brevo</td>
 <td>300 a day; free emails carry a small &quot;Sent with Brevo&quot; note</td>
 </tr>
 <tr>
-<td>4</td>
-<td>SMTP2GO</td>
+<td class="n">4</td>
+<td class="n">SMTP2GO</td>
 <td>1,000 a month, up to about 200 a day</td>
 </tr>
 <tr>
-<td>5</td>
-<td>Mailtrap</td>
+<td class="n">5</td>
+<td class="n">Mailtrap</td>
 <td>150 a day, 4,000 a month, one domain; Mailtrap reviews new accounts before they can send</td>
 </tr>
 <tr>
-<td>6</td>
-<td>Mailgun</td>
+<td class="n">6</td>
+<td class="n">Mailgun</td>
 <td>100 a day for one domain; Mailgun may ask for a card to activate the account</td>
 </tr>
 </tbody>
@@ -333,14 +335,14 @@
 <p><strong>Warnings when installing.</strong> Windows and macOS warn about apps that are not signed with a paid publisher certificate yet; it is a notice about the publisher, not about a virus. GitHub builds the Windows, Mac, Linux and iPhone files from the public source code; check one with <code>gh attestation verify &lt;file&gt; -R 14technologies/mailos</code>. The Android app is signed by 14 Technologies. <code>SHA256SUMS.txt</code> lists the fingerprint of every file.</p>
 <p><strong>On a phone</strong>: swipe a message right to mark read/unread, left to archive, pull down to refresh, and tap <strong>Compose</strong> at the bottom right. In the Android app, press Back at the inbox to reload or change the server.</p>
 <h2 id="use-mailos-from-claude-chatgpt-or-another-ai-app"><a class="anchor" href="#use-mailos-from-claude-chatgpt-or-another-ai-app">Use MailOS from Claude, ChatGPT or another AI app</a></h2>
-<p>In <strong>Settings → API keys</strong>, copy the address under <strong>Use MailOS from Claude, ChatGPT or another AI app</strong>. In Claude (Free plan too) go to Settings → Connectors → Add custom connector; in ChatGPT (plans with developer mode) go to Settings → Apps → Advanced → Developer mode → Create app. Paste the address, then sign in on the MailOS screen that opens and choose what the AI may do and in which mailboxes. Every permission is ticked to start with, including <strong>Send and schedule without asking</strong> and <strong>Bulk campaigns</strong>. Untick what the AI should not do. To disconnect, select <strong>Revoke</strong> next to the app in Settings → API keys. More in <a href="https://github.com/14technologies/mailos/blob/main/docs/email-assistant-and-mcp.md" rel="noopener">Email assistant and MCP</a>.</p>
+<p>In <strong>Settings → API keys</strong>, copy the address under <strong>Use MailOS from Claude, ChatGPT or another AI app</strong>. In Claude (Free plan too) go to Settings → Connectors → Add custom connector; in ChatGPT (plans with developer mode) go to Settings → Apps → Advanced settings → Developer mode → Create app. Paste the address, then sign in on the MailOS screen that opens and choose what the AI may do and in which mailboxes. Every permission is ticked to start with, including <strong>Send and schedule without asking</strong> and <strong>Bulk campaigns</strong>. Untick what the AI should not do. To disconnect, select <strong>Revoke</strong> next to the app in Settings → API keys. More in <a href="https://github.com/14technologies/mailos/blob/main/docs/email-assistant-and-mcp.md" rel="noopener">Email assistant and MCP</a>.</p>
 <h2 id="11-moving-from-gmail-outlook-or-another-provider"><a class="anchor" href="#11-moving-from-gmail-outlook-or-another-provider">11. Moving from Gmail, Outlook or another provider</a></h2>
 <ul>
 <li><strong>Import old mail</strong>: <strong>Settings → Import</strong> (Gmail Takeout <code>.mbox</code>, IMAP, or a zip export).</li>
-<li><strong>Switching MX</strong>: step 4 can replace the old provider's MX records. Mail starts arriving in MailOS within minutes; keep the old account open for a week in case a sender's server cached the old records.</li>
+<li><strong>Switching MX</strong>: step 3 can replace the old provider's MX records. Mail starts arriving in MailOS within minutes; keep the old account open for a week in case a sender's server cached the old records.</li>
 </ul>
 <h2 id="gmail-outlook-apple-mail-and-thunderbird"><a class="anchor" href="#gmail-outlook-apple-mail-and-thunderbird">Gmail, Outlook, Apple Mail and Thunderbird</a></h2>
-<p>These apps reach MailOS through the optional <strong>MailOS bridge</strong>, a small extra server on Linux (a free one is enough): see <a href="https://github.com/14technologies/mailos/blob/main/bridge/README.md" rel="noopener">bridge/README.md</a>. People then make a password under <strong>Settings → App passwords</strong>; the same page shows the server names and ports. Gmail in a web browser can only send this way.</p>
+<p>These apps reach MailOS through the optional <strong>MailOS bridge</strong>, a small extra server on Linux (a free one is enough): see <a href="https://github.com/14technologies/mailos/blob/main/bridge/README.md" rel="noopener">bridge/README.md</a>. People then make a password under <strong>Settings → App passwords</strong>; the same page shows the ports. Tell them the server name, which is the address of your bridge. Gmail in a web browser can only send this way.</p>
 <h2 id="12-run-and-update-mailos"><a class="anchor" href="#12-run-and-update-mailos">12. Run and update MailOS</a></h2>
 <figure><img src="../../guide/images/admin.png" alt="The Admin overview" width="1520" height="738" loading="lazy"><figcaption>The Admin overview</figcaption></figure>
 <ul>
@@ -400,12 +402,16 @@ asking me first.
 <td><strong>Admin → Domains</strong> → open the domain → check the routing status and DNS checks.</td>
 </tr>
 <tr>
-<td>Can't send</td>
+<td class="n">Can't send</td>
 <td>Turn on sending for the domain, see step 4. Resend is free; Cloudflare Email Sending needs Workers Paid.</td>
 </tr>
 <tr>
 <td>Forgot password</td>
-<td>Use <strong>Forgot password?</strong> on the sign-in page, or ask an admin to reset it under <strong>Admin → Accounts</strong>.</td>
+<td><strong>Forgot password?</strong> on the sign-in page works if a recovery email was saved. Otherwise an admin sets a new password under <strong>Admin → Accounts</strong>.</td>
+</tr>
+<tr>
+<td>Passkey does not work after changing the address</td>
+<td>Sign in with your password, or with <strong>Forgot password?</strong>, and add a new passkey. No password? Remove the variable <code>APP_URL</code>, sign in on the old address with the passkey, add a password, then set <code>APP_URL</code> again.</td>
 </tr>
 </tbody>
 </table></div>

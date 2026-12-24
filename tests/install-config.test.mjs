@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { buildConfigProblem } from "../scripts/check-build-config.mjs";
+import { keepDeployedStorage } from "../scripts/keep-deployed-storage.mjs";
 import { keepInstallConfig, parseJsonc } from "../scripts/keep-install-config.mjs";
 
 const shipped = parseJsonc(readFileSync("wrangler.jsonc", "utf8"));
@@ -53,6 +54,24 @@ test("a build stops before it can give an old Worker a new database", () => {
 	assert.equal(buildConfigProblem({ WRANGLER_CI_OVERRIDE_NAME: "acme" }, { name: "mailos" }), null);
 	assert.equal(buildConfigProblem({}, { name: "mailos" }), null);
 	assert.throws(() => execFileSync(process.execPath, ["scripts/check-build-config.mjs"], { env: { ...process.env, WRANGLER_CI_OVERRIDE_NAME: "mailflare" }, stdio: "pipe" }));
+});
+
+test("without a database id the deploy keeps the storage the Worker already uses, whatever its name", () => {
+	const deployed = keepDeployedStorage(shipped, "acme");
+	assert.equal(deployed.d1_databases[0].binding, "DB");
+	assert.equal(deployed.d1_databases[0].database_name, undefined);
+	assert.equal(deployed.d1_databases[0].migrations_dir, "drizzle/migrations");
+	assert.deepEqual(deployed.r2_buckets, [{ binding: "BUCKET" }]);
+	assert.deepEqual(deployed.queues, shipped.queues);
+	assert.equal(deployed.vars.CF_EMAIL_WORKER_NAME, "acme");
+	assert.equal(keepDeployedStorage(shipped).vars.CF_EMAIL_WORKER_NAME, "mailos");
+	assert.equal(shipped.d1_databases[0].database_name, "mailos");
+	// An installation's own config says exactly what it wants.
+	const own = structuredClone(shipped);
+	own.d1_databases[0].database_id = "11111111-2222-3333-4444-555555555555";
+	assert.deepEqual(keepDeployedStorage(own, "acme"), own);
+	// Both ways of deploying go through the build.
+	assert.match(JSON.parse(readFileSync("package.json", "utf8")).scripts.build, /vp build && node scripts\/keep-deployed-storage\.mjs$/);
 });
 
 test("comments and trailing commas are read, text inside strings is left alone", () => {

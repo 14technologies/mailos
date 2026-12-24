@@ -28,9 +28,10 @@
 <ol>
 <li>Open your MailOS address, usually <code>https://mail.yourcompany.com</code>. Your admin gives you the address, your email address and a first password.</li>
 <li>Type your email address and password, then sign in.</li>
-<li>Open <strong>Settings → Security</strong>. Change the first password, or add a passkey, so you sign in with your fingerprint, face or device PIN.</li>
+<li>Open <strong>Settings → Security</strong>. Change the first password, or add a passkey, so you sign in with your fingerprint, face or device PIN. If you use the Android app, keep a password too: passkeys may not work in it.</li>
+<li>Open <strong>Settings → Account</strong> and save a <strong>Recovery email</strong>, a private address you can always open. <strong>Forgot password?</strong> sends its link there.</li>
 </ol>
-<p>Forgot your password? Use <strong>Forgot password?</strong> on the sign-in page, or ask your admin for a recovery link.</p>
+<p>Forgot your password? Use <strong>Forgot password?</strong> on the sign-in page. It works only if you saved a recovery email; otherwise ask your admin to set a new password.</p>
 <h3 id="find-your-way-around"><a class="anchor" href="#find-your-way-around">Find your way around</a></h3>
 <figure><img src="../guide/images/inbox.png" alt="The inbox on a computer: apps on the left, folders beside them, and the list of emails" width="1520" height="950" loading="lazy"><figcaption>The inbox on a computer: apps on the left, folders beside them, and the list of emails</figcaption></figure>
 <p><strong>On a computer</strong> the black bar on the left holds the apps: Mail, Calendar, Contacts, Campaigns and Drive. Help, Admin (only for admins) and Settings are at the bottom. The column beside it shows the folders or pages of the app you are in. The button at its top makes it narrow. Your profile picture at the top right switches between inboxes and accounts, and signs you out.</p>
@@ -46,7 +47,7 @@
 </thead>
 <tbody>
 <tr>
-<td>iPhone, iPad</td>
+<td class="n">iPhone, iPad</td>
 <td>Open your MailOS address in Safari → Share → <strong>Add to Home Screen</strong> (iOS 16.4 or later)</td>
 </tr>
 <tr>
@@ -59,7 +60,12 @@
 </tr>
 </tbody>
 </table></div>
-<p>Then turn on <strong>Settings → Inbox → Notifications → Notifications on this device</strong>. You get new email and calendar reminders, also when MailOS is closed. In the Android app, notifications can take up to about 15 minutes when the app is closed.</p>
+<p>To be told about new email:</p>
+<ul>
+<li><strong>iPhone Home Screen app, or a browser:</strong> turn on <strong>Settings → Inbox → Notifications → Notifications on this device</strong>. You also get calendar reminders, even when MailOS is closed.</li>
+<li><strong>Android app:</strong> allow notifications when Android asks. When the app is closed, new email can take up to about 15 minutes to show.</li>
+<li><strong>Computer app:</strong> keep it running; closing the window leaves it in the tray. After <strong>Quit</strong> there are no notifications.</li>
+</ul>
 <h2 id="read-and-sort-email"><a class="anchor" href="#read-and-sort-email">Read and sort email</a></h2>
 <ul>
 <li><strong>Open</strong> an email with a click. The whole conversation is on one screen, with the newest message open.</li>
@@ -71,7 +77,7 @@
 </ul>
 <h3 id="folders-and-rules"><a class="anchor" href="#folders-and-rules">Folders and rules</a></h3>
 <p>Press <strong>+</strong> beside <strong>Folders</strong>, give the folder a name and a color, then drag emails onto it. An email is in one folder at a time.</p>
-<p>A rule sorts new email for you. <strong>Settings → Rules &amp; Routing → New rule</strong>: choose what to look at (sender, title or content), what it must contain, and where the email goes: a folder, Spam, Trash, or <strong>Forward to an address…</strong>. Your admin must first confirm the forwarding address in Cloudflare.</p>
+<p>A rule sorts new email for you. <strong>Settings → Rules &amp; Routing → New rule</strong>: choose what to look at (sender, title or content), what it must contain, and where the email goes: a folder, Spam, Trash, or <strong>Forward to an address…</strong>. Forwarding works for rules on sender or title, not on content. Your admin must first confirm the forwarding address in Cloudflare.</p>
 <h3 id="search"><a class="anchor" href="#search">Search</a></h3>
 <p>Press <code>/</code> and type. MailOS searches the folder you are in; press <strong>Search all mail</strong> to look everywhere except drafts, spam and trash.</p>
 <div class="table"><table>
@@ -104,7 +110,7 @@
 </tr>
 <tr>
 <td><code>after:2026-12-01</code>, <code>before:2027-01-01</code></td>
-<td>a period</td>
+<td class="n">a period</td>
 </tr>
 <tr>
 <td><code>&quot;exact words&quot;</code></td>
@@ -133,10 +139,10 @@
 <tbody>
 <tr>
 <td>Attach a file</td>
-<td>Press the paperclip. Files over 3 MB go as a download link that works for 30 days.</td>
+<td>Press the paperclip. Up to 10 files and 25 MB together, unless your admin set a lower limit. If your company sends through Cloudflare, files over 3 MB go as a download link that works for 30 days.</td>
 </tr>
 <tr>
-<td>Send later</td>
+<td class="n">Send later</td>
 <td>Press the arrow beside <strong>Send</strong> and pick a time. The email waits in <strong>Scheduled</strong>, where you can change or cancel it.</td>
 </tr>
 <tr>
@@ -148,7 +154,7 @@
 <td>Press the eye. Treat the answer as a hint: some mail apps hide it or report it wrongly.</td>
 </tr>
 <tr>
-<td>Add a button</td>
+<td class="n">Add a button</td>
 <td>Press the button icon and choose the link, color and shape.</td>
 </tr>
 <tr>
@@ -220,7 +226,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Gmail</td>
+<td class="n">Gmail</td>
 <td>A Google Takeout file: at <a href="https://takeout.google.com" rel="noopener">takeout.google.com</a> choose only <strong>Mail</strong>, then pick the <code>.zip</code> here. Gmail labels can become folders.</td>
 </tr>
 <tr>
@@ -228,14 +234,14 @@
 <td><strong>IMAP</strong>: the server name, your username and an app password from that provider.</td>
 </tr>
 <tr>
-<td>A backup</td>
+<td class="n">A backup</td>
 <td><code>.eml</code> or <code>.mbox</code> files.</td>
 </tr>
 </tbody>
 </table></div>
 <p>Keep the tab open while files upload. An IMAP import runs on the server, so you can close the page. Messages you already have are skipped.</p>
 <h2 id="use-another-mail-app"><a class="anchor" href="#use-another-mail-app">Use another mail app</a></h2>
-<p><strong>Settings → App passwords</strong> makes a password for one app only. MailOS shows it once. The Gmail phone app, Outlook, Apple Mail and Thunderbird also need the MailOS bridge, a small extra server your admin can set up. The same page shows the server names and ports to type in.</p>
+<p><strong>Settings → App passwords</strong> makes a password for one app only. MailOS shows it once. The Gmail phone app, Outlook, Apple Mail and Thunderbird also need the MailOS bridge, a small extra server your admin can set up. The same page shows the ports to type in; ask your admin for the server name.</p>
 <h2 id="connect-claude-or-chatgpt"><a class="anchor" href="#connect-claude-or-chatgpt">Connect Claude or ChatGPT</a></h2>
 <figure><img src="../guide/images/ai-apps.png" alt="The address to paste into Claude or ChatGPT" width="1520" height="950" loading="lazy"><figcaption>The address to paste into Claude or ChatGPT</figcaption></figure>
 <ol>
@@ -278,7 +284,7 @@
 </tr>
 <tr>
 <td>No notifications</td>
-<td>Turn on <strong>Notifications on this device</strong> and allow notifications in your phone or browser settings. On an iPhone, add MailOS to the Home Screen first.</td>
+<td>In a browser or on an iPhone, turn on <strong>Notifications on this device</strong> (on an iPhone, add MailOS to the Home Screen first). In the Android app, allow notifications for MailOS in the phone's settings. The computer app must be running.</td>
 </tr>
 <tr>
 <td>Pictures are missing in an email</td>
@@ -290,7 +296,7 @@
 </tr>
 <tr>
 <td>You signed in on a lost phone</td>
-<td><strong>Settings → Security → Mobile devices</strong>, sign it out, and change your password.</td>
+<td>Change your password under <strong>Settings → Security</strong>. This signs out every other device.</td>
 </tr>
 </tbody>
 </table></div>

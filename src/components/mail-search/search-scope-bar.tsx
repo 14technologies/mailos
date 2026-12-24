@@ -2,7 +2,7 @@
 
 import { useLanguage } from "@/components/language-provider";
 import { parseSearchQuery, setSearchAllFolders } from "@/lib/search/query-utils";
-import { useMailSearch } from "./mail-search-context";
+import { useMailSearch } from "@/components/mail-search/mail-search-context";
 
 /** Shown above search results: says where the search looks and switches between the open folder and all mail. */
 export function SearchScopeBar() {

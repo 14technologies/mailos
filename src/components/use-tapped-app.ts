@@ -15,8 +15,8 @@ export function useTappedApp(): { tapped: string | null; onTap: (event: MouseEve
 	return {
 		tapped,
 		onTap: (event, href) => {
-			if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || href === pathname) return;
-			setTapped(href);
+			if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			setTapped(href === pathname ? null : href);
 		},
 	};
 }

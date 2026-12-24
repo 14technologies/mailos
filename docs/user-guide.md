@@ -8,9 +8,10 @@ For everyone who reads and writes email in MailOS. Setting up MailOS for a compa
 
 1. Open your MailOS address, usually `https://mail.yourcompany.com`. Your admin gives you the address, your email address and a first password.
 2. Type your email address and password, then sign in.
-3. Open **Settings → Security**. Change the first password, or add a passkey, so you sign in with your fingerprint, face or device PIN.
+3. Open **Settings → Security**. Change the first password, or add a passkey, so you sign in with your fingerprint, face or device PIN. If you use the Android app, keep a password too: passkeys may not work in it.
+4. Open **Settings → Account** and save a **Recovery email**, a private address you can always open. **Forgot password?** sends its link there.
 
-Forgot your password? Use **Forgot password?** on the sign-in page, or ask your admin for a recovery link.
+Forgot your password? Use **Forgot password?** on the sign-in page. It works only if you saved a recovery email; otherwise ask your admin to set a new password.
 
 ### Find your way around
 
@@ -30,7 +31,11 @@ Forgot your password? Use **Forgot password?** on the sign-in page, or ask your 
 | Android 8 or later | Install the [Android app](https://14technologies.github.io/mailos/#apps), type your MailOS address and press **Open inbox** |
 | Windows, Mac, Linux | Install the [computer app](https://14technologies.github.io/mailos/#apps) and enter your MailOS address |
 
-Then turn on **Settings → Inbox → Notifications → Notifications on this device**. You get new email and calendar reminders, also when MailOS is closed. In the Android app, notifications can take up to about 15 minutes when the app is closed.
+To be told about new email:
+
+- **iPhone Home Screen app, or a browser:** turn on **Settings → Inbox → Notifications → Notifications on this device**. You also get calendar reminders, even when MailOS is closed.
+- **Android app:** allow notifications when Android asks. When the app is closed, new email can take up to about 15 minutes to show.
+- **Computer app:** keep it running; closing the window leaves it in the tray. After **Quit** there are no notifications.
 
 ## Read and sort email
 
@@ -45,7 +50,7 @@ Then turn on **Settings → Inbox → Notifications → Notifications on this de
 
 Press **+** beside **Folders**, give the folder a name and a color, then drag emails onto it. An email is in one folder at a time.
 
-A rule sorts new email for you. **Settings → Rules & Routing → New rule**: choose what to look at (sender, title or content), what it must contain, and where the email goes: a folder, Spam, Trash, or **Forward to an address…**. Your admin must first confirm the forwarding address in Cloudflare.
+A rule sorts new email for you. **Settings → Rules & Routing → New rule**: choose what to look at (sender, title or content), what it must contain, and where the email goes: a folder, Spam, Trash, or **Forward to an address…**. Forwarding works for rules on sender or title, not on content. Your admin must first confirm the forwarding address in Cloudflare.
 
 ### Search
 
@@ -72,7 +77,7 @@ Press `/` and type. MailOS searches the folder you are in; press **Search all ma
 
 | You want to | Do this |
 |---|---|
-| Attach a file | Press the paperclip. Files over 3 MB go as a download link that works for 30 days. |
+| Attach a file | Press the paperclip. Up to 10 files and 25 MB together, unless your admin set a lower limit. If your company sends through Cloudflare, files over 3 MB go as a download link that works for 30 days. |
 | Send later | Press the arrow beside **Send** and pick a time. The email waits in **Scheduled**, where you can change or cancel it. |
 | Be reminded if nobody answers | Press the bell, **Remind me if no reply**, and choose 1 day, 3 days or 1 week. |
 | Know if it was opened | Press the eye. Treat the answer as a hint: some mail apps hide it or report it wrongly. |
@@ -166,7 +171,7 @@ Keep the tab open while files upload. An IMAP import runs on the server, so you 
 
 ## Use another mail app
 
-**Settings → App passwords** makes a password for one app only. MailOS shows it once. The Gmail phone app, Outlook, Apple Mail and Thunderbird also need the MailOS bridge, a small extra server your admin can set up. The same page shows the server names and ports to type in.
+**Settings → App passwords** makes a password for one app only. MailOS shows it once. The Gmail phone app, Outlook, Apple Mail and Thunderbird also need the MailOS bridge, a small extra server your admin can set up. The same page shows the ports to type in; ask your admin for the server name.
 
 ## Connect Claude or ChatGPT
 
@@ -199,7 +204,7 @@ Press `?` to see them all. `/` starts a search, and `Ctrl+K` (`⌘K` on a Mac) j
 | An email did not arrive | Look in **Spam** and with **Search all mail**. Then ask the sender for the exact address they used. |
 | An email came back | Check the address for a typing mistake. The returned message says why. |
 | An email is still in **Scheduled** | It has a later time, or today's sending limit is reached. |
-| No notifications | Turn on **Notifications on this device** and allow notifications in your phone or browser settings. On an iPhone, add MailOS to the Home Screen first. |
+| No notifications | In a browser or on an iPhone, turn on **Notifications on this device** (on an iPhone, add MailOS to the Home Screen first). In the Android app, allow notifications for MailOS in the phone's settings. The computer app must be running. |
 | Pictures are missing in an email | Press the button above the message to load them. |
 | Your email lands in other people's spam | Tell your admin. The domain's SPF, DKIM and DMARC may need attention. |
-| You signed in on a lost phone | **Settings → Security → Mobile devices**, sign it out, and change your password. |
+| You signed in on a lost phone | Change your password under **Settings → Security**. This signs out every other device. |

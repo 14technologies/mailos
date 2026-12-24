@@ -223,6 +223,11 @@ test("between the update and Update database the license still counts", async t 
 	assert.equal((await service.getLicenseEntitlements(f.env)).plan, "team");
 	await service.runLicenseCheck(f.env);
 	assert.equal((await service.getLicenseEntitlements(f.env)).plan, "team");
+	// A key is refused before the store hears of it, so nothing is half done there.
+	f.store.keys.set("NEW-KEY", yearly());
+	await assert.rejects(service.activateLicense(f.env, "NEW-KEY", f.site), /license_settings|no such column/);
+	await assert.rejects(service.deactivateLicense(f.env), /license_settings|no such column/);
+	assert.deepEqual(f.store.calls, []);
 });
 
 test("a new key replaces an active or ended one and frees the old key", async t => {

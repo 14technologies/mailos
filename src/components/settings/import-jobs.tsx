@@ -21,7 +21,6 @@ const STATUS_STYLE: Record<ImportJobSummary["status"], string> = {
 export function ImportJobs({ refreshKey }: { refreshKey: number }) {
 	const { t } = useLanguage();
 	const [jobs, setJobs] = useState<ImportJobSummary[]>([]);
-	const [loaded, setLoaded] = useState(false);
 	const [resuming, setResuming] = useState<string | null>(null);
 	const [password, setPassword] = useState("");
 	const [resumeError, setResumeError] = useState<string | null>(null);
@@ -40,7 +39,6 @@ export function ImportJobs({ refreshKey }: { refreshKey: number }) {
 		} catch {
 			// Keep the last list; the next poll retries.
 		} finally {
-			setLoaded(true);
 		}
 	}, []);
 
@@ -83,7 +81,7 @@ export function ImportJobs({ refreshKey }: { refreshKey: number }) {
 		}
 	}
 
-	if (loaded && jobs.length === 0) return null;
+	if (jobs.length === 0) return null;
 
 	return (
 		<section className="space-y-4" aria-live="polite">

@@ -96,7 +96,7 @@ export default function AdminAgentPage() {
 	if (!licensed) return <div className="space-y-6">
 		<div><h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("agentAdmin.title")}</h1><p className="mt-2 text-sm text-neutral-500">{t("agentAdmin.description")}</p></div>
 		<Card className="rounded-3xl border-0 bg-white p-6">
-			<CardHeader className="py-0"><CardTitle className="flex items-center gap-2"><LockKeyhole className="h-5 w-5" />{t("agentAdmin.needsPlan")}</CardTitle><CardDescription>{t("agentAdmin.needsPlanHint")}</CardDescription></CardHeader>
+			<CardHeader className="py-0"><CardTitle className="flex items-center gap-2"><LockKeyhole className="h-5 w-5 shrink-0" />{t("agentAdmin.needsPlan")}</CardTitle><CardDescription>{t("agentAdmin.needsPlanHint")}</CardDescription></CardHeader>
 			<CardContent className="pt-6"><Button asChild className="max-md:h-11"><Link href="/licenses">{t("licenses.seePlans")}</Link></Button></CardContent>
 		</Card>
 	</div>;

@@ -54,6 +54,8 @@ D1 database IDs belong to a specific Cloudflare account. This error commonly mea
 
 For a reusable one-click deployment repository, remove the committed `database_id` and keep only `database_name`. Cloudflare can then provision the database in the target account.
 
+Without a `database_id`, `npm run deploy` keeps the database and bucket the deployed Worker already uses, also when their names differ from the file. A Worker that has none gets new ones, named after the Worker (`mailos-db`, `mailos-bucket`).
+
 For remote migrations after the first deployment:
 
 1. Open the Worker's **Settings → Bindings** page in Cloudflare.

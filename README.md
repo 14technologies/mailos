@@ -107,7 +107,8 @@ Install MailOS for me from https://github.com/14technologies/mailos on my Cloudf
    Never print it, commit it, or pass it as a command argument.
 3. Keep the Worker name exactly "mailos". Create or reuse the D1 database
    "mailos", the R2 bucket "mailos-raw", and the queues "mailos-inbound",
-   "mailos-outbound" and "mailos-agent".
+   "mailos-outbound" and "mailos-agent". Put the D1 database_id in the local
+   wrangler.jsonc, and do not commit it.
 4. Install dependencies and run `npm run deploy`.
    Do not run remote database migrations yourself. The /setup page does that.
 5. Give me the app URL and anything I still need to do. I will open the app, connect
@@ -131,7 +132,7 @@ The optional [MailOS bridge](bridge/) adds IMAP, POP3 and SMTP so desktop and ph
 
 ## Features
 
-- **Email**: plain emails that look like you typed them in Gmail, with an optional HTML mode and buttons for designed ones; personal and shared mailboxes on your domain, conversations, instant search, snooze, follow-up reminders, read receipts, signatures and profile pictures.
+- **Email**: plain emails that look like you typed them in Gmail, with an optional HTML mode and buttons for designed ones; mailboxes on your domain, shared inboxes with permissions (Team), conversations, instant search, snooze, follow-up reminders, read receipts, signatures and profile pictures.
 - **AI in the inbox** (Pro and Team): a short summary of a conversation with what is waiting on you, three suggested replies, and **Write with AI** for the rest. Nothing is sent until you press Send.
 - **Easy to find your way**: one bar holds Mail, Calendar, Contacts, Campaigns and Drive, on the left on a computer and at the bottom on a phone. Light and dark, with an accent color you choose.
 - **On a phone**: full-screen emails, folder tabs, a Back button and a swipe from the left edge to go back.
@@ -153,7 +154,7 @@ The optional [MailOS bridge](bridge/) adds IMAP, POP3 and SMTP so desktop and ph
 
 ## Optional upgrade
 
-The free plan has one login. If you grow past 10 mailboxes or want logins for other people, **MailOS Pro** and **MailOS Team** add more mailboxes and logins, extra domains, more Drive space, the AI assistant, your own branding and priority help. A license key unlocks them in **Admin → Licenses**; nothing is reinstalled.
+The free plan has one login. If you grow past 10 mailboxes or want logins for other people, **MailOS Pro** and **MailOS Team** add more mailboxes and logins, extra domains, more Drive space, the AI assistant and your own branding. Team also adds shared inboxes and priority support. A license key unlocks them in **Admin → Licenses**; nothing is reinstalled.
 
 | Plan | Price |
 |---|---|

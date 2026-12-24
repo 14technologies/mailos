@@ -43,7 +43,11 @@ MailOS opens its setup by itself.
 
 1. **System.** In **Connect your Cloudflare account**, press **Open Cloudflare with MailOS’s permissions filled in**. If Email Routing Rules or Email Routing Addresses are not ticked, add them with **Edit**. Choose **Continue to summary → Create Token**, copy the token, paste it into MailOS and press **Connect**. When the checks are green, press **Continue**.
 2. **Domain.** Type your domain and leave the field; MailOS finds it in Cloudflare. Leave **Send through Cloudflare** off if you use Resend. Press **Continue**.
-3. **Account.** Choose your first address, a password or a passkey, and a recovery email. If your domain still has another provider's MX records, tick **Replace existing MX records**; from then on new mail comes to MailOS. Press **Create account** and sign in.
+3. **Account.** Choose your first address, a password and a recovery email. If your domain still has another provider's MX records, tick **Replace existing MX records**; from then on new mail comes to MailOS. **Create account** stays off until you tick it. Press it and sign in.
+
+Not ready to move your mail yet? Turn on **Skip DNS setup** on the Domain step. MailOS then changes no DNS. Set up receiving and the sign-in address later under **Admin → Domains**.
+
+Add a passkey later, when you sign in at `mail.yourcompany.com` (step 5). A passkey works only on the address where it was made.
 
 You can now **receive** mail. Sending is the next step.
 
@@ -60,13 +64,13 @@ Amazon SES and Cloudflare Email Sending (needs Workers Paid) also work; see [pro
 
 MailOS puts itself on `mail.yourcompany.com` when you connect a domain. Allow a minute or two for the certificate, then check **Admin → Domains → your domain → Sign-in address**. It shows **Ready** with **Open** and **Copy link**, or **Not set up** with the reason and a **Set up** button.
 
-| Reason shown | Fix |
+| Reason | Fix |
 |---|---|
 | Needs Workers Routes permission | Edit the MailOS token in Cloudflare and add **Zone → Workers Routes: Edit** and **Account → Workers Scripts: Edit**, then press **Set up**. |
 | Already has a DNS record | Delete the old `mail` record in Cloudflare DNS (often left by a previous provider), then press **Set up**. |
 | Attached to another Worker | `mail.` is used by another app. Remove it there, or add another name in Cloudflare: **Workers & Pages → mailos → Settings → Domains & Routes → Add → Custom domain**. |
 
-Recommended: set the Worker variable **`APP_URL`** to `https://mail.yourcompany.com` (**Workers & Pages → mailos → Settings → Variables and Secrets**), so links in emails and invitations use it.
+Recommended: set the Worker variable **`APP_URL`** to `https://mail.yourcompany.com` (**Workers & Pages → mailos → Settings → Variables and Secrets**), so links in emails and invitations use it. Passkeys made on another address, such as `…workers.dev`, stop working then, so keep a password until you have added a new one.
 
 ## 6. Activate Pro or Team
 
@@ -81,7 +85,7 @@ MailOS checks the key every day, so a renewal needs no action; **Check license**
 
 ## 7. Add your team
 
-**A person with their own login** (Pro and Team): **Admin → Accounts → New account**. Choose the address, a first password of at least 8 characters and the role. This also makes their mailbox. Give them the [user guide](user-guide.md).
+**A person with their own login** (Pro and Team): **Admin → Accounts → New account**. Choose the address, a first password of at least 8 characters and the role. This also makes their mailbox. Give them the [user guide](user-guide.md), and ask them to save a **Recovery email** under **Settings → Account**; without it **Forgot password?** cannot send them a link.
 
 ![The Accounts page](screenshots/guide/accounts.png)
 
@@ -95,7 +99,7 @@ MailOS checks the key every day, so a renewal needs no action; **Check license**
 - **Can read and send**: also write and answer.
 - **Full access**: also move and delete mail and change settings.
 
-**Someone leaves:** **Admin → Accounts**, open the person and turn off **Account enabled**. They are signed out and their login becomes free for someone else. This works on every plan.
+**Someone leaves:** **Admin → Accounts**, open the person and turn off **Account enabled** and press **Save details**. They are signed out and their login becomes free for someone else. This works on every plan.
 
 **Forwarding:** the setting **Forwarding email** in a person's account sends a copy of all their mail (Pro and Team). A rule that forwards only some mail is free. In both cases the address must first be confirmed in Cloudflare under **Email Routing → Destination addresses**.
 
@@ -217,16 +221,16 @@ All apps are free and open your own MailOS server: enter `mail.yourcompany.com` 
 
 ## Use MailOS from Claude, ChatGPT or another AI app
 
-In **Settings → API keys**, copy the address under **Use MailOS from Claude, ChatGPT or another AI app**. In Claude (Free plan too) go to Settings → Connectors → Add custom connector; in ChatGPT (plans with developer mode) go to Settings → Apps → Advanced → Developer mode → Create app. Paste the address, then sign in on the MailOS screen that opens and choose what the AI may do and in which mailboxes. Every permission is ticked to start with, including **Send and schedule without asking** and **Bulk campaigns**. Untick what the AI should not do. To disconnect, select **Revoke** next to the app in Settings → API keys. More in [Email assistant and MCP](email-assistant-and-mcp.md).
+In **Settings → API keys**, copy the address under **Use MailOS from Claude, ChatGPT or another AI app**. In Claude (Free plan too) go to Settings → Connectors → Add custom connector; in ChatGPT (plans with developer mode) go to Settings → Apps → Advanced settings → Developer mode → Create app. Paste the address, then sign in on the MailOS screen that opens and choose what the AI may do and in which mailboxes. Every permission is ticked to start with, including **Send and schedule without asking** and **Bulk campaigns**. Untick what the AI should not do. To disconnect, select **Revoke** next to the app in Settings → API keys. More in [Email assistant and MCP](email-assistant-and-mcp.md).
 
 ## 11. Moving from Gmail, Outlook or another provider
 
 - **Import old mail**: **Settings → Import** (Gmail Takeout `.mbox`, IMAP, or a zip export).
-- **Switching MX**: step 4 can replace the old provider's MX records. Mail starts arriving in MailOS within minutes; keep the old account open for a week in case a sender's server cached the old records.
+- **Switching MX**: step 3 can replace the old provider's MX records. Mail starts arriving in MailOS within minutes; keep the old account open for a week in case a sender's server cached the old records.
 
 ## Gmail, Outlook, Apple Mail and Thunderbird
 
-These apps reach MailOS through the optional **MailOS bridge**, a small extra server on Linux (a free one is enough): see [bridge/README.md](../bridge/README.md). People then make a password under **Settings → App passwords**; the same page shows the server names and ports. Gmail in a web browser can only send this way.
+These apps reach MailOS through the optional **MailOS bridge**, a small extra server on Linux (a free one is enough): see [bridge/README.md](../bridge/README.md). People then make a password under **Settings → App passwords**; the same page shows the ports. Tell them the server name, which is the address of your bridge. Gmail in a web browser can only send this way.
 
 ## 12. Run and update MailOS
 
@@ -278,6 +282,7 @@ asking me first.
 | `mail.` address shows "Not set up" | See the table in step 5. |
 | Mail is not arriving | **Admin → Domains** → open the domain → check the routing status and DNS checks. |
 | Can't send | Turn on sending for the domain, see step 4. Resend is free; Cloudflare Email Sending needs Workers Paid. |
-| Forgot password | Use **Forgot password?** on the sign-in page, or ask an admin to reset it under **Admin → Accounts**. |
+| Forgot password | **Forgot password?** on the sign-in page works if a recovery email was saved. Otherwise an admin sets a new password under **Admin → Accounts**. |
+| Passkey does not work after changing the address | Sign in with your password, or with **Forgot password?**, and add a new passkey. No password? Remove the variable `APP_URL`, sign in on the old address with the passkey, add a password, then set `APP_URL` again. |
 
 More detail: [deployment.md](deployment.md), [providers.md](providers.md), [troubleshooting.md](troubleshooting.md).
