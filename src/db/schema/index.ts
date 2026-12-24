@@ -1155,6 +1155,8 @@ export const licenseSettings = sqliteTable("license_settings", {
 	// The license server's signed reply from the last successful activate/validate, as {token, signature} JSON.
 	// Public by design (see /api/license/proof): it only lets others verify, never create, a license.
 	licenseProof: text("license_proof"),
+	// The licence key, encrypted (see lib/security/stored-secret.ts), so the daily check can renew the proof.
+	licenseKeyEncrypted: text("license_key_encrypted"),
 	activatedAt: timestamp("activated_at"),
 	validatedAt: timestamp("validated_at"),
 	updatedAt: timestamp("updated_at")

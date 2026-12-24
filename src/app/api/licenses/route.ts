@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getEnv } from "@/lib/cloudflare";
+import { getPlanUsage } from "@/lib/licenses/seats";
 import { getLicenseStatus } from "@/lib/licenses/service";
 import { getLicenseErrorResponse, requireLicenseAdmin } from "./utils";
 
@@ -9,7 +10,8 @@ export async function GET(request: Request) {
 	if (forbidden) return forbidden;
 
 	try {
-		return NextResponse.json({ license: await getLicenseStatus(env) }, {
+		const [license, usage] = await Promise.all([getLicenseStatus(env), getPlanUsage(env)]);
+		return NextResponse.json({ license, usage }, {
 			headers: { "Cache-Control": "no-store" },
 		});
 	} catch (error) {

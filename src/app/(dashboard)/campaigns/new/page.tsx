@@ -7,6 +7,7 @@ import { CampaignAiWriter } from "@/components/campaigns/campaign-ai-writer";
 import { contactRequest, useContactGroups } from "@/components/contacts/contact-book-client";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
+import { canSendFrom } from "@/components/mailbox-provider-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -170,7 +171,7 @@ export default function NewCampaignPage() {
 	const [beforeAi, setBeforeAi] = useState<{ name: string; subject: string; body: string; design: CampaignDesign } | null>(null);
 	const [submitError, setSubmitError] = useState<string | null>(null);
 
-	const senderOptions = useMemo(() => mailboxes.flatMap((mailbox) => {
+	const senderOptions = useMemo(() => mailboxes.filter(canSendFrom).flatMap((mailbox) => {
 		const addresses = mailbox.senderAddresses?.length ? mailbox.senderAddresses : [`${mailbox.localPart}@${mailbox.hostname}`];
 		return addresses.map((address) => ({ value: `${mailbox.id}|${address}`, mailboxId: mailbox.id, address, label: mailbox.displayName ? `${mailbox.displayName} <${address}>` : address, displayName: mailbox.displayName }));
 	}), [mailboxes]);
@@ -416,13 +417,13 @@ export default function NewCampaignPage() {
 						) : (
 							<p className="text-sm text-neutral-700">{t("campaigns.file.drop")}</p>
 						)}
-						<input ref={fileInput} type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={onFile} aria-label={t("campaigns.file.choose")} />
+						<input ref={fileInput} id="campaign-file" name="campaign-file" type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={onFile} aria-label={t("campaigns.file.choose")} />
 						<Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>{sheet ? t("campaigns.file.replace") : t("campaigns.file.choose")}</Button>
 					</div>
 					{lists.length > 0 && (
 						<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
 							<Label htmlFor="campaign-list">{t("campaigns.list.label")}</Label>
-							<Select id="campaign-list" containerClassName="flex h-10 w-full sm:w-72" value={listId} disabled={reading} onChange={(event) => void loadList(event.target.value)}>
+							<Select id="campaign-list" aria-label={t("campaigns.list.label")} containerClassName="flex h-10 w-full sm:w-72" value={listId} disabled={reading} onChange={(event) => void loadList(event.target.value)}>
 								<option value="" disabled>{t("campaigns.list.choose")}</option>
 								{lists.map((list) => <option key={list.id} value={list.id}>{list.name} ({list.count})</option>)}
 							</Select>
@@ -689,8 +690,8 @@ export default function NewCampaignPage() {
 								<p className="text-xs text-neutral-500">{t("campaigns.send.dailyLimitHint")}</p>
 							</div>
 							<div className="space-y-1.5">
-								<Label>{t("campaigns.send.gap")}</Label>
-								<div className="flex items-center gap-2">
+								<Label id="campaign-gap">{t("campaigns.send.gap")}</Label>
+								<div role="group" aria-labelledby="campaign-gap" className="flex items-center gap-2">
 									<Input aria-label={t("campaigns.send.gapMin")} type="number" min={SCHEDULE_LIMITS.minGapSeconds} value={schedule.minGapSeconds} onChange={(event) => updateSchedule({ minGapSeconds: Math.max(SCHEDULE_LIMITS.minGapSeconds, Number(event.target.value) || SCHEDULE_LIMITS.minGapSeconds) })} />
 									<span className="text-sm text-neutral-600">–</span>
 									<Input aria-label={t("campaigns.send.gapMax")} type="number" min={schedule.minGapSeconds} value={schedule.maxGapSeconds} onChange={(event) => updateSchedule({ maxGapSeconds: Math.max(schedule.minGapSeconds, Number(event.target.value) || schedule.minGapSeconds) })} />
@@ -716,8 +717,8 @@ export default function NewCampaignPage() {
 							</div>
 						</fieldset>
 						<div className="space-y-1.5">
-							<Label>{t("campaigns.send.hours")}</Label>
-							<div className="flex items-center gap-2">
+							<Label id="campaign-hours">{t("campaigns.send.hours")}</Label>
+							<div role="group" aria-labelledby="campaign-hours" className="flex items-center gap-2">
 								<Input aria-label={t("campaigns.send.hoursFrom")} type="time" value={schedule.windowStart} onChange={(event) => updateSchedule({ windowStart: event.target.value || "00:00" })} />
 								<span className="text-sm text-neutral-600">–</span>
 								<Input aria-label={t("campaigns.send.hoursTo")} type="time" value={schedule.windowEnd} onChange={(event) => updateSchedule({ windowEnd: event.target.value || "00:00" })} />

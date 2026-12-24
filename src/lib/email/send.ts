@@ -1,4 +1,4 @@
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messages, outboundJobs } from "@/db/schema";
 import { newId } from "@/lib/ids";
@@ -15,6 +15,7 @@ import { getOutboundAttachmentMaxMb } from "@/lib/email/attachment-policy";
 import { getOutboundProviderConfig, sendThroughProvider } from "@/lib/email/outbound-provider";
 import { isDailyLimitError, nextUsageReset } from "@/lib/email/overflow";
 import { prepareCloudflareAttachments } from "@/lib/email/cloud-attachment-utils";
+import { holdCampaignRecipient, withdrawBlockedCampaignMessage } from "@/lib/campaigns/delivery";
 import { ensureTrackingToken, getTrackingHostForSender } from "@/lib/tracking/open-tracking";
 import { setFollowUp } from "@/lib/follow-ups/service";
 import { buildTrackingPixelUrl, injectTrackingPixel, resolveTrackingOrigin } from "@/lib/tracking/open-tracking-utils";
@@ -57,9 +58,25 @@ export type SendEmailInput = {
 	 * sender asks for it: mail people write goes out as written, like Gmail, never inside a branded card.
 	 */
 	brandLayout?: boolean;
+	/** The recipients were typed in by a stranger (a booking page): don't add them to the sender's trusted contacts. */
+	skipContacts?: boolean;
+	/**
+	 * The campaign recipient this message belongs to. Campaign mail always goes through the queue, is
+	 * checked against the unsubscribe list just before delivery, and keeps to the campaign's own hours.
+	 */
+	campaignRecipientId?: string;
 };
 
-/** How long a send started from the composer waits before it is delivered. */
+export type SendEmailResult = {
+	messageId: string;
+	scheduled?: boolean;
+	undoSeconds?: number;
+	undoRemainingMs?: number;
+	scheduledAt?: string;
+	/** Today's sending limit is reached: the message waits in Scheduled until `scheduledAt`. */
+	held?: boolean;
+};
+
 const MAX_RECIPIENTS = 50;
 const MAX_QUEUE_DELAY_SECONDS = 24 * 60 * 60;
 
@@ -92,7 +109,7 @@ function toRecipientList(value: string | string[] | undefined): string[] {
 export async function sendEmail(
 	env: CloudflareEnv,
 	input: SendEmailInput,
-): Promise<{ messageId: string; scheduled?: boolean; undoSeconds?: number; undoRemainingMs?: number; scheduledAt?: string }> {
+): Promise<SendEmailResult> {
 	const db = getDb(env);
 	const sender = await getAuthorizedSenderAddress(env, input);
 	const attachments = input.attachments ?? [];
@@ -112,7 +129,7 @@ export async function sendEmail(
 	if (to.length + cc.length + bcc.length > MAX_RECIPIENTS) {
 		throw new Error(`A message can have at most ${MAX_RECIPIENTS} recipients`);
 	}
-	for (const address of [...to, ...cc, ...bcc]) {
+	if (!input.skipContacts) for (const address of [...to, ...cc, ...bcc]) {
 		await upsertContactFromAddress(env, { userId: input.userId, address, source: "outbound" });
 	}
 
@@ -129,7 +146,7 @@ export async function sendEmail(
 
 	const messageId = newId("msg");
 	const requestedSchedule = input.scheduledAt ? new Date(input.scheduledAt) : null;
-	const userScheduledAt = requestedSchedule && requestedSchedule.getTime() > Date.now()
+	const userScheduledAt = requestedSchedule && (requestedSchedule.getTime() > Date.now() || input.campaignRecipientId)
 		? requestedSchedule
 		: null;
 	// An explicit schedule wins; otherwise an undoable send waits out the user's undo window.
@@ -170,7 +187,8 @@ export async function sendEmail(
 		id: jobId,
 		userId: input.userId,
 		messageId,
-		status: "queued",
+		// An immediate send is claimed from the start, so the sweep never takes it for a waiting one.
+		status: scheduledAt ? "queued" : "sending",
 		payload: JSON.stringify({
 			...input,
 			from: sender.fromAddr,
@@ -209,18 +227,40 @@ export async function sendEmail(
 		};
 	}
 
-	await deliverEmail(env, delivery);
-	return { messageId };
+	// A person writing in the composer can wait for tomorrow's limit; API callers get the error at once.
+	const heldUntil = await deliverEmail(env, delivery, { holdWhenFull: !!input.undoSend });
+	return heldUntil ? { messageId, scheduled: true, held: true, scheduledAt: heldUntil.toISOString() } : { messageId };
 }
 
 /**
- * `holdWhenFull`: a queued (scheduled or campaign) message that finds every sending service at its
- * daily limit goes back in the queue for just after midnight UTC instead of failing.
+ * Stored in `outbound_jobs.error` just before the message is given to a sending service. A job that
+ * stops while it says this may or may not have been sent, so it is never sent again automatically.
  */
-async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, options: { holdWhenFull?: boolean } = {}): Promise<void> {
+export const HANDED_OFF = "handed-off";
+
+/**
+ * Records that this worker is about to hand the message over. Only one worker can do so for a job, so a
+ * job the sweep returned to the queue cannot also be sent by the worker that had stalled on it.
+ */
+async function markHandedOff(db: ReturnType<typeof getDb>, jobId: string): Promise<boolean> {
+	const rows = await db
+		.update(outboundJobs)
+		.set({ error: HANDED_OFF, updatedAt: new Date() })
+		.where(and(eq(outboundJobs.id, jobId), eq(outboundJobs.status, "sending"), isNull(outboundJobs.error)))
+		.returning({ id: outboundJobs.id });
+	return rows.length > 0;
+}
+
+/**
+ * `holdWhenFull`: a message that finds every sending service at its daily limit goes back in the queue
+ * for just after midnight UTC (campaign mail: the campaign's next sending hours) instead of failing.
+ * Returns the new send time of a held message, or null.
+ */
+async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, options: { holdWhenFull?: boolean } = {}): Promise<Date | null> {
 	const { input, messageId, jobId, from, mailboxId, to, cc, bcc, headers, attachments } = delivery;
 	const db = getDb(env);
 	const toAddr = joinEmailAddressList(to);
+	let accepted = false;
 	try {
 		const provider = await getOutboundProviderConfig(env, from);
 		const branding = await getBranding(env);
@@ -246,6 +286,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, opti
 			await db.update(messages).set({ textBody: prepared.text ?? null, htmlBody: prepared.html ?? null }).where(eq(messages.id, messageId));
 		}
 		const html = input.trackOpens && prepared.html ? await withTrackingPixel(env, messageId, from, prepared.html, input.publicOrigin) : prepared.html;
+		if (!(await markHandedOff(db, jobId))) return null;
 		const response = await sendThroughProvider(
 			env,
 			provider,
@@ -268,6 +309,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, opti
 			},
 			jobId,
 		);
+		accepted = true;
 
 		// A fresh message starts its own conversation; Cloudflare's Message-ID is what
 		// any reply will name in In-Reply-To, so key the thread by it.
@@ -279,7 +321,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, opti
 				threadId: input.threadId ?? normalizeMessageId(response.messageId) ?? messageId,
 			})
 			.where(eq(messages.id, messageId));
-		await db.update(outboundJobs).set({ status: "sent", updatedAt: new Date() }).where(eq(outboundJobs.id, jobId));
+		await db.update(outboundJobs).set({ status: "sent", error: null, updatedAt: new Date() }).where(eq(outboundJobs.id, jobId));
 		if (input.followUpDays) {
 			// The message is already out; a reminder that cannot be stored must not fail the send.
 			await setFollowUp(env, { messageId, userId: input.userId, days: input.followUpDays }).catch((error) => console.error("Follow-up reminder skipped", error));
@@ -298,13 +340,20 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, opti
 			action: "email.send",
 			metadata: { to: toAddr, cc: cc.length ? joinEmailAddressList(cc) : undefined, subject: input.subject },
 		});
+		return null;
 	} catch (err) {
 		const error = err instanceof Error ? err.message : "Send failed";
+		if (accepted) {
+			// The email is out: a webhook, log or status update that failed must not report it as unsent.
+			console.error("Follow-up work after a sent email failed", { messageId, error });
+			return null;
+		}
 		if (options.holdWhenFull && isDailyLimitError(err)) {
-			const retryAt = nextUsageReset();
+			const reset = nextUsageReset();
+			const retryAt = (input.campaignRecipientId ? await holdCampaignRecipient(env, input.campaignRecipientId, reset).catch(() => null) : null) ?? reset;
 			await db.update(outboundJobs).set({ status: "queued", scheduledAt: retryAt, error, updatedAt: new Date() }).where(eq(outboundJobs.id, jobId));
 			await enqueueOutboundJob(env, jobId, messageId, retryAt);
-			return;
+			return retryAt;
 		}
 		await db.update(messages).set({ status: "failed" }).where(eq(messages.id, messageId));
 		await db
@@ -340,7 +389,10 @@ export type OutboundQueueMessage = {
 	scheduledAt: string;
 };
 
-/** Wakes the outbound queue when a job is due; runs again at the delay cap for later times. */
+/**
+ * Wakes the outbound queue when a job is due; runs again at the delay cap for later times. The stored job is
+ * what gets sent, so a queue that cannot be reached is not an error: the 5-minute sweep finds the job.
+ */
 export async function enqueueOutboundJob(
 	env: CloudflareEnv,
 	jobId: string,
@@ -351,15 +403,19 @@ export async function enqueueOutboundJob(
 		MAX_QUEUE_DELAY_SECONDS,
 		Math.max(1, Math.ceil((scheduledAt.getTime() - Date.now()) / 1000)),
 	);
-	await env.OUTBOUND_QUEUE.send(
-		{
-			kind: "email.scheduled",
-			jobId,
-			messageId,
-			scheduledAt: scheduledAt.toISOString(),
-		},
-		{ delaySeconds },
-	);
+	try {
+		await env.OUTBOUND_QUEUE.send(
+			{
+				kind: "email.scheduled",
+				jobId,
+				messageId,
+				scheduledAt: scheduledAt.toISOString(),
+			},
+			{ delaySeconds },
+		);
+	} catch (error) {
+		console.error("Outbound job not queued; the sweep will pick it up", { jobId, error });
+	}
 }
 
 async function enqueueScheduledDelivery(
@@ -401,7 +457,7 @@ function deliveryFromJob(jobId: string, messageId: string, payload: string): Pre
 function claimJob(db: ReturnType<typeof getDb>, jobId: string, dueAt?: Date | null) {
 	return db
 		.update(outboundJobs)
-		.set({ status: "sending", updatedAt: new Date() })
+		.set({ status: "sending", error: null, updatedAt: new Date() })
 		.where(and(
 			eq(outboundJobs.id, jobId),
 			eq(outboundJobs.status, "queued"),
@@ -413,24 +469,28 @@ function claimJob(db: ReturnType<typeof getDb>, jobId: string, dueAt?: Date | nu
 /**
  * Sends a scheduled message before its due time. The job is claimed the same way
  * the queue consumer claims it, so send-now and the queued delivery cannot both send.
- * Returns false when the message has already left the queue.
+ * Returns null when the message has already left the queue. When today's sending limit is reached the
+ * message goes back to waiting and `heldUntil` says until when.
  */
-export async function sendScheduledMessageNow(env: CloudflareEnv, messageId: string): Promise<boolean> {
+export async function sendScheduledMessageNow(env: CloudflareEnv, messageId: string): Promise<{ heldUntil: Date | null } | null> {
 	const db = getDb(env);
 	const [job] = await db
 		.select({ id: outboundJobs.id, payload: outboundJobs.payload })
 		.from(outboundJobs)
 		.where(and(eq(outboundJobs.messageId, messageId), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt)))
 		.limit(1);
-	if (!job) return false;
+	if (!job) return null;
 	const delivery = deliveryFromJob(job.id, messageId, job.payload);
+	if (await withdrawBlockedCampaignMessage(env, delivery.input.campaignRecipientId, messageId)) return null;
 	// Load first: a failure here must leave the job queued so the scheduled send can retry.
 	delivery.attachments = await loadMessageAttachmentContents(env, messageId);
 	const claimed = await claimJob(db, job.id);
-	if (!claimed.length) return false;
-	await deliverEmail(env, delivery);
-	return true;
+	if (!claimed.length) return null;
+	return { heldUntil: await deliverEmail(env, delivery, { holdWhenFull: true }) };
 }
+
+/** A waiting message moved here by hand is not sent any more. */
+const DISCARDED_STATUSES = new Set(["trash", "spam", "draft"]);
 
 export async function processOutboundQueue(
 	env: CloudflareEnv,
@@ -438,11 +498,17 @@ export async function processOutboundQueue(
 ): Promise<void> {
 	const db = getDb(env);
 	const [job] = await db
-		.select({ status: outboundJobs.status, payload: outboundJobs.payload, scheduledAt: outboundJobs.scheduledAt })
+		.select({ status: outboundJobs.status, payload: outboundJobs.payload, scheduledAt: outboundJobs.scheduledAt, messageStatus: messages.status })
 		.from(outboundJobs)
+		.leftJoin(messages, eq(outboundJobs.messageId, messages.id))
 		.where(eq(outboundJobs.id, payload.jobId))
 		.limit(1);
 	if (!job || job.status !== "queued") return;
+	if (!job.messageStatus || DISCARDED_STATUSES.has(job.messageStatus)) {
+		// The message was deleted or thrown away while it waited; that means "do not send".
+		await db.delete(outboundJobs).where(and(eq(outboundJobs.id, payload.jobId), eq(outboundJobs.status, "queued")));
+		return;
+	}
 	// The job row is authoritative: rescheduling edits it while queued messages
 	// already in flight still carry the old time.
 	const scheduledAt = job.scheduledAt ?? new Date(payload.scheduledAt);
@@ -451,6 +517,9 @@ export async function processOutboundQueue(
 		await enqueueScheduledDelivery(env, delivery, scheduledAt);
 		return;
 	}
+	if (await withdrawBlockedCampaignMessage(env, delivery.input.campaignRecipientId, payload.messageId)) return;
+	// Load first: once the job is claimed a retry no longer picks it up.
+	delivery.attachments = await loadMessageAttachmentContents(env, payload.messageId);
 	// Claim the job before delivering. Cancelling deletes only a job that is still
 	// "queued", so exactly one of cancel and delivery wins.
 	const claimed = await claimJob(db, payload.jobId, job.scheduledAt);
@@ -461,6 +530,5 @@ export async function processOutboundQueue(
 		if (current?.status === "queued") await processOutboundQueue(env, payload);
 		return;
 	}
-	delivery.attachments = await loadMessageAttachmentContents(env, payload.messageId);
 	await deliverEmail(env, delivery, { holdWhenFull: true });
 }

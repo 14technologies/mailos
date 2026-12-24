@@ -246,7 +246,9 @@ function storedZip(files: [string, string][]): Uint8Array<ArrayBuffer> {
 }
 
 function xmlText(value: string): string {
-	return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+	// Control characters are not allowed in XML; Excel refuses a file that has one.
+	// eslint-disable-next-line no-control-regex
+	return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function columnName(index: number): string {
@@ -258,7 +260,7 @@ function columnName(index: number): string {
 /** A one-sheet .xlsx workbook with text cells and a bold header row. */
 export function gridToXlsx(grid: string[][], sheetName = "Contacts"): Uint8Array<ArrayBuffer> {
 	const rows = grid.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => `<c r="${columnName(c)}${r + 1}" t="inlineStr"${r === 0 ? " s=\"1\"" : ""}><is><t xml:space="preserve">${xmlText(cell)}</t></is></c>`).join("")}</row>`).join("");
-	const widths = (grid[0] ?? []).map((_, c) => `<col min="${c + 1}" max="${c + 1}" width="${Math.min(60, Math.max(12, ...grid.map((row) => (row[c] ?? "").length + 2)))}" customWidth="1"/>`).join("");
+	const widths = (grid[0] ?? []).map((_, c) => `<col min="${c + 1}" max="${c + 1}" width="${Math.min(60, grid.reduce((width, row) => Math.max(width, (row[c] ?? "").length + 2), 12))}" customWidth="1"/>`).join("");
 	return storedZip([
 		["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
 		["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],

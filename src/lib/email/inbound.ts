@@ -10,6 +10,7 @@ import { getMessageContactNames, upsertContactFromAddress } from "@/lib/contacts
 import { getEmailAddress } from "@/lib/email/address";
 import { sendMailboxAutoReply } from "@/lib/email/auto-reply";
 import { getMailboxAccessLevel } from "@/lib/mailboxes/access";
+import { getSentByNames } from "@/lib/mailboxes/sent-by";
 import { listMessageAttachments, storeMessageAttachments } from "@/lib/email/attachments";
 import { inboundAttachmentLimitReason } from "@/lib/email/inbound-attachments";
 import { inboundMessageId } from "@/lib/email/inbound-id";
@@ -38,15 +39,19 @@ export type InboundQueueMessage = {
 	senderIp?: string;
 };
 
-/** True when the address is a mailbox or alias owned by the user, so their own mail never counts as unread. */
+function headerValue(headers: Record<string, string> | undefined, name: string): string | null {
+	const entry = Object.entries(headers ?? {}).find(([key]) => key.toLowerCase() === name);
+	return entry?.[1] ?? null;
+}
+
 export async function processInboundMessage(
 	env: CloudflareEnv,
 	payload: InboundQueueMessage,
 ): Promise<void> {
 	const db = getDb(env);
-	// The sender is passed so that sender-based block rules resolve the same way here as they
-	// do in the Worker email handler.
-	const decision = await resolveInboundAddress(db, payload.to, payload.from);
+	// The sender and subject are passed so that domain rules resolve the same way here as they
+	// did in the handler that received the message.
+	const decision = await resolveInboundAddress(db, payload.to, payload.from, { subject: headerValue(payload.headers, "subject") });
 
 	// Nothing references the raw object on these paths, so keep it from piling up in storage.
 	const dropRaw = () => env.BUCKET.delete(payload.rawR2Key).catch((error) => console.error(`Raw cleanup failed for ${payload.rawR2Key}`, error));
@@ -316,7 +321,7 @@ export async function getMessageWithBody(env: CloudflareEnv, userId: string, mes
 	const unsubscribe = await getUnsubscribeUrlFromRawR2Key(env, message.rawR2Key);
 	const [scheduledJob] = message.direction === "outbound" && message.status === "queued"
 		? await db
-			.select({ scheduledAt: outboundJobs.scheduledAt })
+			.select({ scheduledAt: outboundJobs.scheduledAt, error: outboundJobs.error })
 			.from(outboundJobs)
 			.where(and(eq(outboundJobs.messageId, messageId), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt)))
 			.limit(1)
@@ -328,6 +333,7 @@ export async function getMessageWithBody(env: CloudflareEnv, userId: string, mes
 		unsubscribeUrl: unsubscribe?.url ?? null,
 		unsubscribeViaBody: unsubscribe ? null : extractUnsubscribeLinkFromBody(message.htmlBody, message.textBody),
 		scheduledAt: scheduledJob?.scheduledAt?.toISOString() ?? null,
+		heldForLimit: !!scheduledJob?.error,
 	};
 }
 
@@ -337,13 +343,14 @@ export async function getMessageWithBodyForUser(env: CloudflareEnv, user: Sessio
 	if (!message?.mailboxId) return null;
 	const access = await getMailboxAccessLevel(db, user, message.mailboxId, { adminView: true });
 	if (!access?.canRead) return null;
-	const [contactNames, attachments, unsubscribe, [scheduledJob]] = await Promise.all([
+	const [contactNames, attachments, unsubscribe, sentByNames, [scheduledJob]] = await Promise.all([
 		getMessageContactNames(env, message.userId, message.fromAddr, message.toAddr),
 		listMessageAttachments(env, messageId),
 		getUnsubscribeUrlFromRawR2Key(env, message.rawR2Key),
+		getSentByNames(db, message.mailboxId, message.direction === "outbound" ? [message.id] : []),
 		message.direction === "outbound" && message.status === "queued"
 			? db
-				.select({ scheduledAt: outboundJobs.scheduledAt })
+				.select({ scheduledAt: outboundJobs.scheduledAt, error: outboundJobs.error })
 				.from(outboundJobs)
 				.where(and(eq(outboundJobs.messageId, messageId), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt)))
 				.limit(1)
@@ -352,12 +359,13 @@ export async function getMessageWithBodyForUser(env: CloudflareEnv, user: Sessio
 	const { rawR2Key, textBody, htmlBody, ...header } = message;
 	void rawR2Key;
 	return {
-		message: { ...header, ...contactNames },
+		message: { ...header, ...contactNames, sentByName: sentByNames.get(message.id) ?? null },
 		body: { textBody: textBody ?? null, htmlBody: htmlBody ?? null },
 		attachments,
 		unsubscribeUrl: unsubscribe?.url ?? null,
 		unsubscribeViaBody: unsubscribe ? null : extractUnsubscribeLinkFromBody(htmlBody, textBody),
 		scheduledAt: scheduledJob?.scheduledAt?.toISOString() ?? null,
+		heldForLimit: !!scheduledJob?.error,
 	};
 }
 

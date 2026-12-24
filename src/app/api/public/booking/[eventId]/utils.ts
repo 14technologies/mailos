@@ -5,12 +5,16 @@ import { parseBookingTimeRanges, parseBookingWeekdays } from "@/lib/booking/util
 import type { BookingEventRecord } from "@/lib/booking/types";
 import { getEnv } from "@/lib/cloudflare";
 import { parseBookingHostIds } from "@/lib/booking/hosts";
+import { isGuestAddress } from "@/lib/calendar/invitations";
+
+/** Each guest gets a confirmation email, so the number stays small. */
+const MAX_BOOKING_GUESTS = 10;
 
 export function parseBookingGuestEmails(value: unknown, bookerEmail: string): string[] | null {
 	if (value === undefined || value === "") return [];
 	if (typeof value !== "string" || value.length > 2000) return null;
 	const emails = value.split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
-	if (emails.length > 20 || emails.some((email) => email.length > 254 || !/^\S+@\S+\.\S+$/.test(email))) return null;
+	if (emails.length > MAX_BOOKING_GUESTS || !emails.every(isGuestAddress)) return null;
 	return [...new Set(emails.filter((email) => email !== bookerEmail))];
 }
 

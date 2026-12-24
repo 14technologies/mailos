@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Download, Loader2, Pause, Play, Send, Trash2, X } from "@/components/icons";
+import { AlertTriangle, Download, Loader2, Pause, Pencil, Play, Send, Trash2, X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { returnTo } from "@/lib/back-stack";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { authFetch } from "@/lib/auth/client";
 import type { CampaignRecipientStatus, CampaignRecipientView, CampaignSummary } from "@/lib/campaigns/types";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
+import { CampaignEditForm } from "./campaign-edit-form";
 
 const PAGE = 100;
 const FILTERS: (CampaignRecipientStatus | "all")[] = ["all", "pending", "queued", "sent", "failed", "skipped", "unsubscribed"];
@@ -27,6 +28,7 @@ export default function CampaignDetailPage() {
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [editing, setEditing] = useState(false);
 
 	// Arriving from "Save and send me a test" on the new-campaign page.
 	useEffect(() => {
@@ -110,6 +112,7 @@ export default function CampaignDetailPage() {
 	}
 
 	const s = campaign.settings.schedule;
+	const editable = campaign.status === "draft" || campaign.status === "paused";
 	const counts: Record<CampaignRecipientStatus, number> = { pending: campaign.pending, queued: campaign.queued, sent: campaign.sent, failed: campaign.failed, skipped: campaign.skipped, unsubscribed: campaign.unsubscribed };
 	const stats: [CampaignRecipientStatus, string][] = [["sent", "text-green-800"], ["queued", "text-blue-700"], ["pending", "text-neutral-800"], ["failed", "text-red-700"], ["skipped", "text-amber-800"], ["unsubscribed", "text-purple-700"]];
 	const shownTotal = filter === "all" ? campaign.total : counts[filter];
@@ -129,6 +132,7 @@ export default function CampaignDetailPage() {
 					{campaign.status === "draft" && <Button size="sm" disabled={!!busy} onClick={() => void act("start")}><Play className="mr-1.5 h-4 w-4" />{t("campaigns.action.start")}</Button>}
 					{campaign.status === "paused" && <Button size="sm" disabled={!!busy} onClick={() => void act("resume")}><Play className="mr-1.5 h-4 w-4" />{t("campaigns.action.resume")}</Button>}
 					{campaign.status === "running" && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void act("pause")}><Pause className="mr-1.5 h-4 w-4" />{t("campaigns.action.pause")}</Button>}
+					{editable && !editing && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => { setNotice(null); setEditing(true); }}><Pencil className="mr-1.5 h-4 w-4" />{t("booking.edit")}</Button>}
 					{(campaign.status === "draft" || campaign.status === "paused" || campaign.status === "running") && (
 						<Button size="sm" variant="outline" disabled={!!busy} onClick={() => void sendTest()}>{busy === "test" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Send className="mr-1.5 h-4 w-4" />}{t("campaigns.action.test")}</Button>
 					)}
@@ -141,6 +145,18 @@ export default function CampaignDetailPage() {
 			{error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 			{notice && <p role="status" className="mt-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800">{notice}</p>}
 			{campaign.pauseReason && <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{campaign.pauseReason}</p>}
+
+			{editable && editing && (
+				<CampaignEditForm
+					campaign={campaign}
+					onClose={() => setEditing(false)}
+					onSaved={() => {
+						setEditing(false);
+						setNotice(t("campaigns.edit.saved"));
+						void load().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : t("campaigns.loadFailed")));
+					}}
+				/>
+			)}
 
 			<div className="mt-6 rounded-2xl border border-neutral-200 p-5">
 				<CampaignProgressBar campaign={campaign} />

@@ -515,7 +515,88 @@ button {
 	.dark .mailos-mobile-searchbar { background-color: #383a3e; }
 	.mailos-mobile-searchbar form[role="search"] { background-color: transparent !important; }
 }
-/* Gmail-style reader on phones: each message is a soft card, replies are tonal pills at the bottom. */
+/* MailOS's own look. The sweep of the tail fin in the logo marks where you are: the open app on the
+   rail, the open folder, the open tab. It appears nowhere else. */
+:root {
+	--mailos-sweep: 14px;
+	--rail: #111111;
+	--rail-text: #b9bdc2;
+	--rail-tab: #f7f7f7;
+	--rail-tab-text: #111111;
+}
+.dark {
+	--rail: #050607;
+	--rail-text: #9aa0a6;
+	--rail-tab: #e8eaed;
+	--rail-tab-text: #111111;
+}
+.mailos-shell-wide { --rail-tab: #ffffff; }
+.dark .mailos-shell-wide { --rail-tab: #e8eaed; }
+.mailos-rail { background: var(--rail); color: var(--rail-text); }
+.dark .mailos-rail { border-inline-end: 1px solid var(--border); }
+.mailos-rail-link { transition: color var(--motion-duration-fast) ease; }
+.mailos-rail-link:hover { color: #ffffff; }
+.mailos-rail :focus-visible { outline: 2px solid #ffffff; outline-offset: -4px; border-radius: 8px; }
+.mailos-rail-count { background: #ffffff; color: #111111; }
+.mailos-rail-active, .mailos-rail-active:hover {
+	background: var(--rail-tab);
+	color: var(--rail-tab-text);
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	padding-inline: 10px 0;
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%);
+}
+.mailos-rail-active .mailos-rail-count { background: #111111; color: #ffffff; }
+.mailos-rail .mailos-rail-active:focus-visible { outline-color: #111111; }
+[dir="rtl"] .mailos-rail-active { clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+
+/* Solid brand surface: Compose, New, counts. */
+.mailos-solid { background: var(--primary); color: var(--primary-foreground); }
+button.mailos-solid:hover { background: color-mix(in srgb, var(--primary) 86%, var(--primary-foreground)); }
+button.mailos-solid:active { transform: scale(0.98); }
+
+.mailos-nav-item:hover { background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.mailos-nav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.mailos-nav-active, .mailos-nav-active:hover {
+	background: var(--primary);
+	color: var(--primary-foreground);
+	clip-path: polygon(0 0, calc(100% - var(--mailos-sweep)) 0, 100% 100%, 0 100%);
+}
+.mailos-nav-active:focus-visible { outline-color: var(--primary-foreground); outline-offset: -4px; }
+[dir="rtl"] .mailos-nav-active { clip-path: polygon(var(--mailos-sweep) 0, 100% 0, 100% 100%, 0 100%); }
+.mailos-tab-active {
+	background: var(--primary);
+	color: var(--primary-foreground);
+	clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 100%, 9px 100%);
+}
+[dir="rtl"] .mailos-tab-active { clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+.mailos-folder-tab::after {
+	content: "";
+	position: absolute;
+	inset-inline: 0.5rem;
+	bottom: 0;
+	height: 4px;
+	background: var(--primary);
+	clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 100%, 0 100%);
+}
+[dir="rtl"] .mailos-folder-tab::after { clip-path: polygon(5px 0, 100% 0, 100% 100%, 0 100%); }
+
+/* Unread mail carries a dot at the start of its row. */
+.mailos-unread::before {
+	content: "";
+	position: absolute;
+	inset-inline-start: 7px;
+	top: 50%;
+	width: 7px;
+	height: 7px;
+	margin-top: -3.5px;
+	border-radius: 999px;
+	background: var(--primary);
+	pointer-events: none;
+}
+@media (max-width: 767px) { .mailos-unread::before { inset-inline-start: 4px; top: 2.2rem; } }
+
+/* Reader on phones: each message is a soft card, replies are tonal pills at the bottom. */
 :root {
 	--mailos-thread-card: #ffffff;
 	--mailos-thread-card-border: #e3e7ec;

@@ -45,13 +45,18 @@ Paste only the token secret into the `CF_TOKEN` field in step 2. Do not include 
 5. Start the deployment and wait for Cloudflare to finish provisioning and deploying the Worker.
 
 
-### Optional Web Push configuration
+### Web Push
 
-To enable background new-mail notifications, run `npm run push:keys` once and
-store `VAPID_PRIVATE_KEY` as a Worker secret. Configure `VAPID_PUBLIC_KEY` and
-`VAPID_SUBJECT` as Worker variables; the subject must be a `mailto:` URI or the
-public HTTPS URL of the installation. The same VAPID key pair should be kept
-across deployments so existing browser subscriptions remain valid.
+Notifications for new mail and calendar reminders need no setup. MailOS creates
+its own key pair the first time it is needed and keeps it in the private R2
+bucket, so it stays the same across deployments.
+
+To use your own keys, run `npm run push:keys` once, store `VAPID_PRIVATE_KEY` as
+a Worker secret and set `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` as Worker
+variables. The subject is a `mailto:` address or the public HTTPS URL of the
+installation. These values win over the stored pair. After a change of keys,
+each browser subscribes again the next time its user opens the notification
+settings.
 
 ## Step 3: Complete mailos setup
 
@@ -211,9 +216,23 @@ New application releases must remain compatible with the previous schema until a
 
 When adding a schema change, create a new uniquely named SQL file in `drizzle/migrations` and do not edit an applied migration. Build and development commands generate the Worker migration bundle from those files. `npm run db:bundle` can generate it explicitly.
 
-## Branding license
+## Pro and Team license
 
-Activate a purchased Pro or Team key from **Admin → Licenses**. MailOS checks the key with the 14 Technologies store (`https://14technologies.com/wp-json/fourteen/v1/license/…`) and stores only a one-way hash and the activation state. Replies are Ed25519-signed; the store's public key is built into MailOS (`FOURTEEN_STORE_PUBLIC_KEY` in `src/lib/licenses/mailos-plans.ts`), so no variables are needed. A self-run store can override it with `FOURTEEN_LICENSE_PUBLIC_KEY` and `FOURTEEN_LICENSE_SERVER`. Apply all D1 migrations before activating a license.
+Enter a purchased Pro or Team key under **Admin → Licenses** and select **Activate**. Do this from the address you will keep, because a key works on one address. MailOS checks the key with the 14 Technologies store (`https://14technologies.com/wp-json/fourteen/v1/license/…`). Replies are Ed25519-signed; the store's public key is built into MailOS (`FOURTEEN_STORE_PUBLIC_KEY` in `src/lib/licenses/mailos-plans.ts`), so no variables are needed. A self-run store can override it with `FOURTEEN_LICENSE_PUBLIC_KEY` and `FOURTEEN_LICENSE_SERVER`. Apply all database migrations before activating a license.
+
+What is stored: the last signed reply, a one-way hash of the key, and the key itself encrypted with AES-GCM. The encryption secret is made on first use and kept in the storage bucket (`config/encryption-secret`), not in the database. If it is lost, the license keeps working and the page asks for the key again.
+
+How long a license runs:
+
+- The license is checked every day at 02:00 UTC, so a renewal is picked up without any action. **Check license** does the same at once.
+- A yearly plan that has ended keeps its paid features for 7 more days. After that they pause until the plan is renewed or another key is entered. Nothing is deleted, and nobody is signed out.
+- A lifetime license does not end.
+- If the store cannot be reached, nothing changes. A plan is only paused after the store has confirmed that it ended or was suspended. If no key is saved, the end date of the last signed reply counts.
+- Installations activated before MailOS saved the signed reply keep working. **Admin → Licenses** asks for the key once.
+
+On any plan an administrator can list, disable, delete, sign out and reset the existing accounts. After moving to a smaller plan everything stays; only adding more is refused until the numbers fit.
+
+**Deactivate** frees the key for another address. If the key is not saved, enter it there, or free it under My Account on 14technologies.com.
 
 ## Installations from before the rename (Mailflare)
 

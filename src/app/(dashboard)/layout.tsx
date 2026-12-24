@@ -2,6 +2,8 @@
 
 import { SkipToContent } from "@/components/skip-to-content";
 import { BackButton } from "@/components/back-button";
+import { AppRail } from "@/components/app-rail";
+import { hasMailSidebar } from "@/components/app-sections";
 import { ScreenMain } from "@/components/screen-main";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
@@ -42,7 +44,10 @@ export default function DashboardLayout({
   const assistantEnabled = useAssistantAvailability();
   const assistantVisible = assistantEnabled === true && assistantOpen;
   // Phones read an open message full screen, like Gmail: the message's own bar replaces the search bar.
-  const reading = isMessageReadingPath(usePathname() ?? "");
+  const pathname = usePathname() ?? "";
+  const reading = isMessageReadingPath(pathname);
+  // Contacts and Campaigns use the whole page; on phones their own title replaces the mail search.
+  const mailSidebar = hasMailSidebar(pathname);
   useAppBadge();
 
   useEffect(() => {
@@ -60,27 +65,22 @@ export default function DashboardLayout({
             <MailSearchProvider>
               <ShortcutsProvider>
                 <RouteTitle />
-                <div className="grid h-dvh grid-cols-[minmax(0,1fr)] overflow-hidden bg-[#f7f7f7] transition-[grid-template-columns] md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" style={{ transitionDuration: "var(--sidebar-transition-duration)" }}>
+                <div className={clsx("mailos-shell grid h-dvh grid-cols-[minmax(0,1fr)] overflow-hidden bg-[#f7f7f7] transition-[grid-template-columns]", mailSidebar ? "md:grid-cols-[80px_var(--sidebar-width)_minmax(0,1fr)]" : "mailos-shell-wide md:grid-cols-[80px_minmax(0,1fr)]")} style={{ transitionDuration: "var(--sidebar-transition-duration)" }}>
                   <SkipToContent />
-                  <SidebarAside>
+                  <AppRail />
+                  <SidebarAside className={mailSidebar ? undefined : "md:hidden"}>
                     <div className="h-full">
                       <DashboardNav />
                     </div>
                     <SidebarResizeBoundary />
                   </SidebarAside>
                   <div className="flex min-h-0 min-w-0 flex-col">
-                    {/* Phones: one Gmail-style bar — menu, "Search in mail", inbox avatar. */}
-                    <header className={clsx(reading && "max-md:hidden", "flex h-16 w-full shrink-0 items-center gap-3 pr-4 text-sm max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:pl-1 max-md:pr-1 mailos-mobile-searchbar")}>
-                      <BackButton className="max-md:-mr-2 md:ml-1" />
-                      <MobileMenuButton />
-                      <MailSearchInput mobileBar />
-                      {/* <Link
-                        href="/settings/account"
-                        className="flex h-10 w-10 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200"
-                        title="Account Settings"
-                      >
-                        <HelpCircle className="h-5 w-5" />
-                      </Link> */}
+                    {/* Phones: one bar with the menu, the search and the inbox picture. */}
+                    <header className={clsx(reading && "max-md:hidden", "flex h-16 w-full shrink-0 items-center gap-3 bg-white pe-4 ps-4 text-sm md:border-b md:border-neutral-200", mailSidebar ? "mailos-mobile-searchbar max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:px-1" : "max-md:h-14 max-md:justify-between max-md:px-2")}>
+                      <BackButton className="max-md:-me-2 md:-ms-2" />
+                      {mailSidebar && <MobileMenuButton />}
+                      <div className={clsx("min-w-0 flex-1 md:max-w-2xl", !mailSidebar && "max-md:hidden")}><MailSearchInput mobileBar /></div>
+                      <span className="flex-1 max-md:hidden" />
                       <LicenseIndicator />
                       {assistantEnabled && <Button type="button" variant="ghost" size="sm" className={assistantOpen ? "bg-blue-50 text-blue-700" : "text-neutral-600"} onClick={() => { setAssistantOpen((current) => !current); setAssistantFullSize(false); }} aria-label={assistantOpen ? t("agent.assistant.close") : t("agent.assistant.open")} aria-expanded={assistantOpen} aria-controls="email-assistant-panel"><Sparkles className="h-5 w-5" /></Button>}
                       <MailboxSelector />
@@ -88,11 +88,11 @@ export default function DashboardLayout({
                     <DnsSkippedBanner />
                     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
                       <AssistantOpenContext.Provider value={assistantVisible}>
-                        <ScreenMain className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-y-auto rounded-t-3xl bg-white overscroll-contain scrollbar-gutter-stable" aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>
+                        <ScreenMain className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-y-auto bg-white overscroll-contain scrollbar-gutter-stable" aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>
                           {children}
                         </ScreenMain>
                       </AssistantOpenContext.Provider>
-                      <aside className={clsx(assistantFullSize ? "pl-0" : "pl-4", `min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none pr-2 pb-2 max-md:p-0`, assistantVisible ? "" : "opacity-0")} style={{ width: assistantVisible ? assistantFullSize ? "100%" : "min(390px, 100%)" : "0px" }} aria-hidden={!assistantVisible} inert={!assistantVisible}>
+                      <aside className={clsx("min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none", assistantVisible ? clsx("pb-2 pe-2 max-md:p-0", !assistantFullSize && "ps-4") : "opacity-0")} style={{ width: assistantVisible ? assistantFullSize ? "100%" : "min(390px, 100%)" : "0px" }} aria-hidden={!assistantVisible} inert={!assistantVisible}>
                         {assistantEnabled && <AgentPanel open={assistantVisible} fullSize={assistantFullSize} onToggleFullSize={() => setAssistantFullSize((current) => !current)} onClose={() => { setAssistantOpen(false); setAssistantFullSize(false); }} />}
                       </aside>
                     </div>

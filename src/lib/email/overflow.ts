@@ -163,7 +163,7 @@ export function nextUsageReset(now = new Date(), spreadMs = Math.floor(Math.rand
 
 /** Every sending service is at its daily limit, so the mail should wait for the counts to reset. */
 export function isDailyLimitError(error: unknown): boolean {
-	return error instanceof AllProvidersFullError || error instanceof ProviderQuotaError;
+	return error instanceof AllProvidersFullError || error instanceof ProviderQuotaError || isQuotaMessage(error);
 }
 
 export type ProviderUsage = { sent: number; exhausted: boolean; /** This calendar month, today included. */ sentMonth?: number };

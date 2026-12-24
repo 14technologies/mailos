@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { SidebarHeader } from "@/components/sidebar-header";
-import { AppSwitcherLinks } from "@/components/app-switcher-links";
+import { useLanguage } from "@/components/language-provider";
 import { useSidebar } from "@/components/sidebar-state";
 import { UpcomingSidebar } from "./upcoming-sidebar";
 
@@ -11,12 +11,12 @@ import { UpcomingSidebar } from "./upcoming-sidebar";
 // opening refreshes it in the background.
 export function CalendarMobileUpcoming() {
 	const { mobile, mobileOpen, toggle } = useSidebar();
+	const { t } = useLanguage();
 	const router = useRouter();
 	if (!mobile) return null;
 	return (
 		<div className="flex h-full min-h-0 flex-col">
-			<div className="shrink-0 px-3 pt-4"><SidebarHeader href="/inbox" /></div>
-			<AppSwitcherLinks current="calendar" className="shrink-0 border-b border-neutral-200/70 py-2" />
+			<div className="shrink-0 px-3 pt-4"><SidebarHeader href="/calendar" label={t("bottomNav.calendar")} /></div>
 			<div className="min-h-0 flex-1">
 				<UpcomingSidebar drawer refreshKey={mobileOpen} onSelect={(event) => {
 					toggle();

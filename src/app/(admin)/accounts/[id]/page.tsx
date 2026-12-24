@@ -9,6 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { ProgressiveAvatarImage } from "@/components/progressive-avatar-image";
 import { Label } from "@/components/ui/label";
+import { PlanLimitMessage } from "@/components/plan-limit-message";
+import { ClientRequestError } from "@/lib/http/client-error";
 import type { ManagedAccount } from "./types";
 import {
 	fetchManagedAccount,
@@ -23,6 +25,7 @@ export default function AccountDetailsPage() {
 	const [account, setAccount] = useState<ManagedAccount | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
+	const [planLimit, setPlanLimit] = useState(false);
 	const [avatarVersion, setAvatarVersion] = useState(0);
 
 	useEffect(() => {
@@ -35,11 +38,13 @@ export default function AccountDetailsPage() {
 		if (!account) return;
 		setSaving(true);
 		setMessage(null);
+		setPlanLimit(false);
 		try {
 			await saveManagedAccount(account);
 			setMessage(t("account.updated"));
 		} catch (error) {
 			setMessage(error instanceof Error ? error.message : t("account.updateFailed"));
+			setPlanLimit(error instanceof ClientRequestError && error.code === "PLAN_LIMIT");
 		} finally {
 			setSaving(false);
 		}
@@ -130,7 +135,7 @@ export default function AccountDetailsPage() {
 					</Button>
 				)}
 			</section>
-			{message && <p role="status" className="text-sm text-neutral-500">{message}</p>}
+			{message && (planLimit ? <PlanLimitMessage message={message} planLimit /> : <p role="status" className="text-sm text-neutral-500">{message}</p>)}
 		</div>
 	);
 }

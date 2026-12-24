@@ -24,16 +24,15 @@ origin, so they need `APP_URL` (or a direct HTTPS connection) to work.
 
 ### PWA and push notifications
 
-MailOS can be installed as a PWA and can deliver new-mail notifications
-after the browser is closed. Generate one VAPID key pair for the installation:
+MailOS can be installed as a PWA and can deliver notifications for new mail and
+calendar reminders after the browser is closed. It creates the key pair for this
+the first time it is needed and keeps it with the stored files
+(`config/web-push-keys`), so there is nothing to set up. Several servers that
+share a store use the same pair.
 
-```bash
-npm run push:keys
-```
-
-Set the printed `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` values in the
-runtime environment, plus `VAPID_SUBJECT` as either a `mailto:` contact or the
-public HTTPS URL of the installation. Keep the private key secret. Browsers
+To use your own keys, run `npm run push:keys` and set `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (a `mailto:` contact or the public HTTPS
+URL) in the runtime environment. They win over the stored pair. Browsers
 require HTTPS for service workers and Web Push (localhost is the development
 exception). Users can then enable push under **Settings → Inbox → Notifications**.
 
@@ -111,9 +110,9 @@ and the DNS page shows what to set by hand.
 | `INBOUND_WEBHOOK_SECRET` | unset | Enables `/api/inbound` for the relay Worker |
 | `INBOUND_REQUIRE_SIGNED_HEADERS` | unset | Set to `1` once the relay Worker is updated: refuses relays that do not sign the header map with a timestamp (older relays stay accepted without it, and their requests can be replayed) |
 | `TURNSTILE_SECRET_KEY` | unset | Bot protection on login and reset forms (`NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build time) |
-| `VAPID_PUBLIC_KEY` | unset | Public Web Push application-server key |
-| `VAPID_PRIVATE_KEY` | unset | Secret Web Push application-server key |
-| `VAPID_SUBJECT` | unset | Web Push contact URI (`mailto:` or HTTPS) |
+| `VAPID_PUBLIC_KEY` | unset | Your own public Web Push key; MailOS makes a pair when unset |
+| `VAPID_PRIVATE_KEY` | unset | The private key that belongs to it |
+| `VAPID_SUBJECT` | unset | Web Push contact (`mailto:` or HTTPS); taken from `APP_URL` or the first domain when unset |
 | `AI_BASE_URL` | unset | OpenAI-compatible model API base URL for the assistant |
 | `AI_API_KEY` | unset | Server-only key for that model API |
 | `AI_MODEL` | `gpt-4o-mini` | Model ID supported by the configured API |

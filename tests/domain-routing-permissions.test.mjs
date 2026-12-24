@@ -68,6 +68,16 @@ test("primary/domain admins retain CRUD, same-domain destinations and owner isol
 	}
 	setup(manager); assert.equal((await domain.GET(request("/api/routing-rules/domain?domainId=d-self"))).status, 200);
 });
+test("a rule on the body from before can be switched off, but not created", async () => {
+	setup(owner);
+	sqlite.exec("UPDATE routing_rules SET match_field='content', match_value='hello' WHERE id='r-domain'");
+	const body = input({ matchField: "content", matchValue: "hello", enabled: false });
+	assert.equal((await domainItem.PATCH(request("/api/routing-rules/domain/r-domain", "PATCH", body), context("r-domain"))).status, 200);
+	assert.deepEqual({ ...sqlite.prepare("SELECT enabled, match_field FROM routing_rules WHERE id='r-domain'").get() }, { enabled: 0, match_field: "content" });
+	assert.equal((await domain.POST(request("/api/routing-rules/domain", "POST", body))).status, 400);
+	assert.equal((await domainItem.PATCH(request("/api/routing-rules/domain/r-domain", "PATCH", { ...body, matchField: "title" }), context("r-domain"))).status, 200);
+	assert.equal((await domainItem.PATCH(request("/api/routing-rules/domain/r-domain", "PATCH", body), context("r-domain"))).status, 400);
+});
 test("mailbox routes cannot modify domain rules even with the destination inbox permission", async () => {
 	setup(ordinary);
 	const payload = { mailboxId: "m-user", matchField: "email", matchOperator: "contains", matchValue: "news", destination: "spam", priority: 100 };

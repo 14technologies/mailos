@@ -20,7 +20,7 @@ const PERMISSIONS: { scope: McpOAuthScope; label: TranslationKey; description: T
 	{ scope: "mcp:send", label: "apiKeys.mcpSend.label", description: "apiKeys.mcpSend.description" },
 	{ scope: "mcp:campaigns", label: "apiKeys.mcpCampaigns.label", description: "apiKeys.mcpCampaigns.description" },
 ];
-/** Full control: the AI sends without asking. Offered on the screen but left for the person to tick. */
+/** Full control: the AI sends without asking. Ticked from the start like the rest; the screen says so and warns while either is ticked. */
 const FULL_CONTROL: McpOAuthScope[] = ["mcp:send", "mcp:campaigns"];
 
 type Props =
@@ -30,6 +30,7 @@ type Props =
 export function OAuthConsentClient(props: Props) {
 	const { t } = useLanguage();
 	const [scopes, setScopes] = useState<McpOAuthScope[]>(() => [...new Set([...(props.requestedScopes?.length ? props.requestedScopes : PERMISSIONS.map((item) => item.scope)), ...FULL_CONTROL])]);
+	const [everythingTicked] = useState(() => scopes.length === PERMISSIONS.length);
 	const [mailboxIds, setMailboxIds] = useState<string[]>(() => props.mailboxes?.map((mailbox) => mailbox.id) ?? []);
 	const [busy, setBusy] = useState<"allow" | "deny" | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -69,6 +70,7 @@ export function OAuthConsentClient(props: Props) {
 			<div className="space-y-5">
 				<fieldset className="space-y-1">
 					<legend className="mb-2 text-sm font-medium">{t("oauth.permissions")}</legend>
+					<p className="pb-1 text-sm text-neutral-700">{t(everythingTicked ? "oauth.allTicked" : "oauth.requestedTicked")}</p>
 					{PERMISSIONS.map((item) => (
 						<label key={item.scope} className="flex items-start gap-3 py-1.5 text-sm">
 							<Checkbox checked={scopes.includes(item.scope)} onChange={(event) => setScopes((current) => event.target.checked ? [...current, item.scope] : current.filter((scope) => scope !== item.scope))} />
@@ -82,14 +84,14 @@ export function OAuthConsentClient(props: Props) {
 						<legend className="mb-2 text-sm font-medium">{t("oauth.mailboxes")}</legend>
 						{mailboxes.length === 0 && <p className="text-sm text-neutral-500">{t("apiKeys.noMailboxes")}</p>}
 						{mailboxes.map((mailbox) => (
-							<label key={mailbox.id} className="flex items-center gap-3 py-1 text-sm">
+							<label key={mailbox.id} className="flex items-center gap-3 py-1 text-sm max-md:min-h-11">
 								<Checkbox checked={mailboxIds.includes(mailbox.id)} onChange={(event) => setMailboxIds((current) => event.target.checked ? [...current, mailbox.id] : current.filter((id) => id !== mailbox.id))} />
 								{mailbox.address}
 							</label>
 						))}
 					</fieldset>
 				)}
-				<p className="rounded-2xl bg-neutral-100 px-4 py-3 text-xs text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">{t(scopes.some((scope) => FULL_CONTROL.includes(scope)) ? "oauth.safetyFull" : "oauth.safety", { host: client.returnHost })}</p>
+				<p className="rounded-2xl bg-neutral-100 px-4 py-3 text-xs text-neutral-600">{t(scopes.some((scope) => FULL_CONTROL.includes(scope)) ? "oauth.safetyFull" : "oauth.safety", { host: client.returnHost })}</p>
 				{error && <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</p>}
 				<div className="flex flex-col gap-2 sm:flex-row-reverse">
 					<Button type="button" className="h-11 flex-1 rounded-full" disabled={!!busy || !scopes.length || (needsMailbox && !mailboxIds.length)} onClick={() => void answer("allow")}>{busy === "allow" ? t("oauth.allowing") : t("oauth.allow")}</Button>

@@ -9,7 +9,7 @@ import type { HeaderSearchProps } from "./header-search-types";
 // The header search shared by every layout. On phones it is an icon beside the menu button
 // until tapped, then covers the header at full width; the wrapper still fills the row so
 // whatever follows it stays pushed to the right. With `mobileBar` (mail) it is instead always
-// visible, Gmail-style, inside a rounded header bar.
+// visible inside a rounded header bar.
 export function HeaderSearch({ value, onChange, label, placeholder, onSubmit, trailing, inputProps, mobileEnd, mobileBar }: HeaderSearchProps) {
 	const [expanded, setExpanded] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -20,7 +20,7 @@ export function HeaderSearch({ value, onChange, label, placeholder, onSubmit, tr
 
 	return (
 		<div className={clsx("flex min-w-0 flex-1 items-center", mobileEnd && !expanded && !mobileBar && "max-md:justify-end")}>
-			{/* Gmail-style phone bar: the search field is always there, inside the header pill. */}
+			{/* Phone bar: the search field is always there, inside the header pill. */}
 			{!mobileBar && <button
 				type="button"
 				onClick={() => setExpanded(true)}
@@ -32,7 +32,7 @@ export function HeaderSearch({ value, onChange, label, placeholder, onSubmit, tr
 			<form
 				role="search"
 				onSubmit={(event) => { event.preventDefault(); onSubmit?.(); }}
-				className={clsx("h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-[#ececec] px-4 text-neutral-600 focus-within:ring-2 focus-within:ring-blue-500/30 md:flex",
+				className={clsx("h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-neutral-100 px-4 text-neutral-600 max-md:h-12 focus-within:ring-2 focus-within:ring-blue-500/30 md:flex",
 					mobileBar ? "flex max-md:px-1 max-md:focus-within:ring-0" : expanded ? "flex max-md:fixed max-md:inset-x-2 max-md:top-2 max-md:z-[60] max-md:shadow-md" : "max-md:hidden")}
 			>
 				<Search className={clsx("h-5 w-5 shrink-0", mobileBar && "max-md:hidden")} />

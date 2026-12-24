@@ -4,8 +4,7 @@ import { getDb } from "@/db";
 import { calendarEvents } from "@/db/schema";
 import { getEnv } from "@/lib/cloudflare";
 import { newId } from "@/lib/ids";
-import { sendEmail } from "@/lib/email/send";
-import { createCalendarInvitation } from "@/lib/calendar/utils";
+import { findInvitationSender, MAX_EVENT_GUESTS, parseGuests, sendInvitations } from "@/lib/calendar/invitations";
 import { normalizeCalendarColor } from "@/lib/calendar/colors";
 import { normalizeReminderMinutes } from "@/lib/calendar/reminder-utils";
 import { DEFAULT_REPEAT_DAYS, normalizeCalendarRepeat, normalizeCalendarRepeatDays } from "@/lib/calendar/recurrence";
@@ -35,14 +34,18 @@ export async function POST(request: Request) {
 	const repeat = normalizeCalendarRepeat(input.repeat);
 	const repeatDays = repeat === "weekdays" ? normalizeCalendarRepeatDays(input.repeatDays ?? DEFAULT_REPEAT_DAYS) : [];
 	if (repeat === "weekdays" && repeatDays.length === 0) return NextResponse.json({ error: "Choose at least one weekday" }, { status: 400 });
-	const attendees = (input.attendees ?? []).map((email) => email.trim()).filter((email) => /^\S+@\S+\.\S+$/.test(email));
+	const { guests: attendees, invalid } = parseGuests(input.attendees);
+	if (attendees.length > MAX_EVENT_GUESTS) return NextResponse.json({ error: `An event can have at most ${MAX_EVENT_GUESTS} guests` }, { status: 400 });
 	if (attendees.length && input.mailboxId && !calendarKeyCanSendInvitations(key, input.mailboxId)) return NextResponse.json({ error: "Sending invitations requires mail send permission for this mailbox" }, { status: 403 });
-	const event = { id: newId("evt"), userId: user.id, mailboxId: input.mailboxId ?? null, title: input.title.trim(), description: input.description?.trim() ?? "", location: input.location?.trim() ?? "", attendees: JSON.stringify(attendees), color: normalizeCalendarColor(input.color), repeat, repeatDays: JSON.stringify(repeatDays), repeatAnchorDay: repeat === "monthly" && Number.isInteger(input.repeatAnchorDay) && input.repeatAnchorDay! >= 1 && input.repeatAnchorDay! <= 31 ? input.repeatAnchorDay : null, reminderMinutes: normalizeReminderMinutes(input.reminderMinutes), startsAt, endsAt };
+	// An API key only emails guests from a mailbox it names; a person's events fall back to their main mailbox.
+	const sender = attendees.length && (input.mailboxId || !key) ? await findInvitationSender(env, user, { mailboxId: input.mailboxId, from: input.from, fallback: !key }) : null;
+	const now = new Date();
+	const event = { id: newId("evt"), userId: user.id, mailboxId: sender?.mailboxId ?? input.mailboxId ?? null, title: input.title.trim(), description: input.description?.trim() ?? "", location: input.location?.trim() ?? "", attendees: JSON.stringify(attendees), color: normalizeCalendarColor(input.color), repeat, repeatDays: JSON.stringify(repeatDays), repeatAnchorDay: repeat === "monthly" && Number.isInteger(input.repeatAnchorDay) && input.repeatAnchorDay! >= 1 && input.repeatAnchorDay! <= 31 ? input.repeatAnchorDay : null, reminderMinutes: normalizeReminderMinutes(input.reminderMinutes), startsAt, endsAt };
 	const savedEvent = { ...event, timeZone: input.timeZone ? normalizeTimeZone(input.timeZone) : getRequestTimeZone(request, user.timeZone) };
-	await getDb(env).insert(calendarEvents).values(savedEvent);
-	if (attendees.length && input.mailboxId) {
-		const calendarFile = createCalendarInvitation({ ...event, uid: event.id });
-		await Promise.all(attendees.map((to) => sendEmail(env, { userId: user.id, mailboxId: input.mailboxId!, from: input.from ?? "", to, subject: `Invitation: ${event.title}`, text: event.description || `You are invited to ${event.title}.`, attachments: [{ filename: "invite.ics", type: "text/calendar; charset=utf-8", content: calendarFile }] })));
-	}
-	return NextResponse.json({ event: savedEvent });
+	const row = { ...savedEvent, repeatUntil: null, excludedOccurrences: "[]", lastRemindedStart: null, createdAt: now, updatedAt: now };
+	await getDb(env).insert(calendarEvents).values(row);
+	// The event is saved: from here on a mail problem is reported, never turned into an error that invites a second save.
+	const wantsMail = attendees.length > 0 && (!key || !!input.mailboxId);
+	const failed = sender ? await sendInvitations(env, { event: row, sender, guests: attendees, kind: "invite" }) : wantsMail ? attendees : [];
+	return NextResponse.json({ event: savedEvent, undelivered: [...invalid, ...failed] });
 }

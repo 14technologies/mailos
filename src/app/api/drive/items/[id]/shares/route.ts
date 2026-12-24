@@ -39,7 +39,7 @@ export async function POST(request: Request, { params }: DriveItemParams) {
 	const role = body.role === "edit" ? "edit" : "view";
 	if (!email) return NextResponse.json({ error: "Enter an email address" }, { status: 400 });
 	const [target] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-	if (!target) return NextResponse.json({ error: "No account uses that email address" }, { status: 404 });
+	if (!target) return NextResponse.json({ error: "No MailOS account uses that email address. To share with other people, create a link.", code: "noAccount" }, { status: 404 });
 	if (target.id === user.id) return NextResponse.json({ error: "You already own this item" }, { status: 400 });
 	await db.insert(driveShares).values({ id: newId("dshr"), itemId: item.id, userId: target.id, role }).onConflictDoUpdate({ target: [driveShares.itemId, driveShares.userId], set: { role } });
 	return NextResponse.json({ shares: await listShares(db, item.id) });

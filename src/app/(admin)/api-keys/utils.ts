@@ -9,6 +9,11 @@ export const ADMIN_KEY_PERMISSIONS: { value: AdminApiKeyScope; labelKey: Transla
 	{ value: "contacts:write", labelKey: "adminKeys.perm.contacts", descriptionKey: "adminKeys.perm.contactsDesc" },
 ];
 
+/** An MCP key manages MailOS; saving website contacts goes through the API, so it needs a standard key. */
+export function worksWithMcp(scope: AdminApiKeyScope): boolean {
+	return scope !== "contacts:write";
+}
+
 export function parseApiKeyScopes(scopes: string): string[] {
 	try {
 		const parsed = JSON.parse(scopes);

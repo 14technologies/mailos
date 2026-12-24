@@ -1,7 +1,9 @@
 import { generateText } from "ai";
 import { NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/api/auth";
+import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getEnv } from "@/lib/cloudflare";
+import { allowAgentRequest } from "@/lib/agent/rate-limit";
 import { getAgentEnabled } from "@/lib/agent/provider";
 import { getAgentModel } from "@/lib/agent/model";
 import { agentProviderErrorMessage } from "@/lib/agent/errors";
@@ -15,8 +17,10 @@ import { campaignAssistPrompt, campaignAssistSystemPrompt, normalizeAssistInput,
  */
 export async function POST(request: Request) {
 	const env = getEnv();
-	const { error } = await requireSessionUser(env, request);
+	const { user, error } = await requireSessionUser(env, request);
 	if (error) return error;
+	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+	if (!await allowAgentRequest(env, `assist:${user.id}`)) return NextResponse.json({ error: "Too many AI requests. Wait a minute and try again." }, { status: 429 });
 	const input = normalizeAssistInput(await request.json().catch(() => null));
 	if (!input) return NextResponse.json({ error: "Describe the campaign in a few words" }, { status: 400 });
 	if (!await getAgentEnabled(env)) return NextResponse.json({ error: "AI is turned off", code: "AI_DISABLED" }, { status: 503 });

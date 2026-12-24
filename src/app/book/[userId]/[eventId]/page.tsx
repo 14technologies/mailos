@@ -41,6 +41,7 @@ export default function PublicBookingEventPage() {
 	const [loading, setLoading] = useState(true);
 	const [submitting, setSubmitting] = useState(false);
 	const [done, setDone] = useState(false);
+	const [confirmationSent, setConfirmationSent] = useState(false);
 	const [error, setError] = useState("");
 	const slotsByDate = useMemo(() => {
 		const grouped = new Map<string, BookingSlot[]>();
@@ -97,7 +98,8 @@ export default function PublicBookingEventPage() {
 		setSubmitting(true);
 		setError("");
 		try {
-			await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes);
+			const result = await submitPublicBooking(endpoint, selectedSlot.startsAt, name, email, guestEmails, notes, timeZone);
+			setConfirmationSent(result.confirmationSent);
 			setDone(true);
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : t("public.bookFailed"));
@@ -133,7 +135,7 @@ export default function PublicBookingEventPage() {
 							<span className="truncate font-semibold">{branding.appName}</span>
 						</div>
 					</aside>
-					{done ? <section className="flex min-h-0 flex-col items-center justify-center px-8 py-20 text-center"><div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-700"><Check className="h-7 w-7" /></div><h2 className="text-2xl font-semibold">{t("public.booked")}</h2><p className="mt-3 text-sm text-neutral-500">{t("public.scheduledFor", { when: selectedSlot ? new Intl.DateTimeFormat(getDisplayLocale(), { dateStyle: "full", timeStyle: "short", timeZone }).format(new Date(selectedSlot.startsAt)) : "" })}</p></section> : selectedSlot ?
+					{done ? <section className="flex min-h-0 flex-col items-center justify-center px-8 py-20 text-center"><div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-700"><Check className="h-7 w-7" /></div><h2 className="text-2xl font-semibold">{t("public.booked")}</h2><p className="mt-3 text-sm text-neutral-500">{t("public.scheduledFor", { when: selectedSlot ? new Intl.DateTimeFormat(getDisplayLocale(), { dateStyle: "full", timeStyle: "short", timeZone }).format(new Date(selectedSlot.startsAt)) : "" })}</p>{confirmationSent && <p className="mt-2 max-w-full break-words text-sm text-neutral-500">{t("public.confirmationSent", { email: email.trim() })}</p>}</section> : selectedSlot ?
 						<form onSubmit={(formEvent) => { formEvent.preventDefault(); void book(); }} className="page-transition-enter min-h-0 space-y-6 overflow-y-auto p-7 max-sm:p-5 sm:p-10">
 							<h2 className="text-2xl font-medium">{t("public.enterDetails")}</h2>
 							<label className="block text-sm font-medium text-neutral-700">{t("public.name")} <span aria-hidden="true">*</span><Input required value={name} onChange={(input) => setName(input.target.value)} maxLength={120} autoComplete="name" className="mt-2" /></label>

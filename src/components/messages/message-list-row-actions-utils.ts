@@ -1,11 +1,14 @@
 import type { TranslationKey } from "@/lib/i18n/types";
 import { authFetch } from "@/lib/auth/client";
+import { formatScheduledSend } from "@/components/compose/schedule-send-utils";
 import type { MessageCountsDelta } from "@/hooks/types";
 import { dateFromZonedFields, formatUserDateTimeLocal, getUserTimeZone, parseUserDateTimeLocal, zonedDateFields } from "@/lib/time/utils";
 
 export type SnoozePreset = {
 	labelKey: TranslationKey;
 	value: string;
+	/** Day and time as shown on the button, for example "Mon, Dec 28, 8:00 AM". */
+	time: string;
 };
 
 export function formatSnoozeDateTime(date: Date): string {
@@ -13,18 +16,24 @@ export function formatSnoozeDateTime(date: Date): string {
 }
 
 export function getSnoozePresets(now = new Date()): SnoozePreset[] {
-	const today = zonedDateFields(now, getUserTimeZone());
-	const tomorrow = new Date(today);
-	tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-	const nextWeek = new Date(today);
-	nextWeek.setUTCDate(nextWeek.getUTCDate() + 7);
-	const nextMonth = new Date(today);
-	nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
+	const zone = getUserTimeZone();
+	const today = zonedDateFields(now, zone);
+	const morningIn = (days: number) => {
+		const fields = new Date(today);
+		fields.setUTCDate(fields.getUTCDate() + days);
+		fields.setUTCHours(8, 0, 0, 0);
+		return dateFromZonedFields(fields, zone);
+	};
+	const later = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+	const sameDay = zonedDateFields(later, zone).getUTCDate() === today.getUTCDate();
+	// The next Monday; on a Sunday that is tomorrow, so next week is the Monday after it.
+	const untilMonday = (8 - today.getUTCDay()) % 7 || 7;
+	const preset = (labelKey: TranslationKey, date: Date): SnoozePreset => ({ labelKey, value: formatSnoozeDateTime(date), time: formatScheduledSend(date) });
 
 	return [
-		{ labelKey: "snooze.tomorrow", value: formatSnoozeDateTime(dateFromZonedFields(tomorrow, getUserTimeZone())) },
-		{ labelKey: "snooze.nextWeek", value: formatSnoozeDateTime(dateFromZonedFields(nextWeek, getUserTimeZone())) },
-		{ labelKey: "snooze.nextMonth", value: formatSnoozeDateTime(dateFromZonedFields(nextMonth, getUserTimeZone())) },
+		preset(sameDay ? "schedule.laterToday" : "schedule.in3Hours", later),
+		preset("snooze.tomorrow", morningIn(1)),
+		preset("snooze.nextWeek", morningIn(untilMonday === 1 ? 8 : untilMonday)),
 	];
 }
 

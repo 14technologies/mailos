@@ -1,6 +1,5 @@
 import { getServerTranslator } from "@/lib/i18n/server";
 import { Check, ExternalLink } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -22,7 +21,7 @@ export default async function LicensesPage() {
           {t("licenses.description")}
         </p>
       </div>
-      <LicenseActivation>
+      <LicenseActivation />
       <div className="grid gap-4 md:grid-cols-2">
         {LICENSE_PLANS.map((plan) => {
           const Icon = plan.icon;
@@ -32,26 +31,12 @@ export default async function LicensesPage() {
               className="rounded-3xl border-0 bg-white p-6 flex flex-col"
             >
               <CardHeader className="space-y-4 py-0">
-                <div className="flex items-center justify-between">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-                    <Icon className="h-5 w-5" />
-                  </span>
-                </div>
-                <div className="relative">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div>
                   <CardTitle>{plan.name}</CardTitle>
-                  {plan.price !== undefined ? (
-                    <p className="mt-2 text-6xl text-neutral-950 flex">
-                      <span className="text-[12px] mt-2">$</span>
-                      <b>{plan.price}</b>
-                      {plan.originalPrice && (
-                        <span className="absolute right-0 bottom-6 line-through text-base opacity-40">
-                          ${plan.originalPrice}
-                        </span>
-                      )}
-                    </p>
-                  ) : (
-                    <p className="mt-2 text-sm text-neutral-500">Monthly, annual and lifetime plans. Pay by card or local bank transfer on 14technologies.com.</p>
-                  )}
+                  <p className="mt-2 text-sm text-neutral-500">{t(plan.termsKey)}</p>
                 </div>
                 <CardDescription>{t(plan.descriptionKey)}</CardDescription>
               </CardHeader>
@@ -66,22 +51,23 @@ export default async function LicensesPage() {
                   </p>
                 ))}
                 <span className="flex-1" />
-                <Button asChild className="mt-4 w-full">
-                  <a
-                    href={plan.checkoutUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t("licenses.get", { plan: plan.name })}
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
-                </Button>
+                {plan.checkouts.map((checkout, index) => (
+                  <Button key={checkout.url} asChild variant={index === 0 ? "default" : "outline"} className="w-full max-md:h-11">
+                    <a
+                      href={checkout.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t(checkout.labelKey, { plan: plan.name })}
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                  </Button>
+                ))}
               </CardContent>
             </Card>
           );
         })}
       </div>
-      </LicenseActivation>
     </div>
   );
 }

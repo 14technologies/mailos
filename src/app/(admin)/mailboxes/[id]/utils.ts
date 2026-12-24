@@ -1,6 +1,18 @@
 import { authFetch } from "@/lib/auth/client";
 import { clearMailboxesCache } from "@/components/mailbox-provider-utils";
-import type { MailboxAliasesResponse, MailboxDetail, MailboxDetailResponse, SharedInboxAccessResponse } from "./types";
+import type { TranslationKey } from "@/lib/i18n/types";
+import type { MailboxAliasesResponse, MailboxDetail, MailboxDetailResponse, SharedInboxAccessResponse, SharedInboxMember, SharedInboxPermission } from "./types";
+
+export const SHARED_INBOX_PERMISSIONS: { value: SharedInboxPermission; labelKey: TranslationKey }[] = [
+	{ value: "read_only", labelKey: "mailbox.permission.read" },
+	{ value: "send_as", labelKey: "mailbox.permission.send" },
+	{ value: "full_access", labelKey: "mailbox.permission.full" },
+];
+
+/** A member added through the API as "send on behalf" reads and sends too, so the page shows that choice. */
+export function toSharedInboxPermission(permission: SharedInboxMember["permission"]): SharedInboxPermission {
+	return permission === "send_on_behalf" ? "send_as" : permission;
+}
 
 export function getMailboxAddress(mailbox: Pick<MailboxDetail, "localPart" | "hostname">): string {
 	return `${mailbox.localPart}@${mailbox.hostname}`;
@@ -43,11 +55,11 @@ export async function fetchSharedInboxAccess(id: string): Promise<SharedInboxAcc
 	return json;
 }
 
-export async function grantSharedInboxAccess(id: string, userId: string): Promise<void> {
+export async function grantSharedInboxAccess(id: string, userId: string, permission: SharedInboxPermission): Promise<void> {
 	const res = await authFetch(`/api/mailboxes/${id}/access`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ userId, permission: "full_access" }),
+		body: JSON.stringify({ userId, permission }),
 	});
 	const json = (await res.json()) as { error?: string };
 	if (!res.ok) throw new Error(json.error ?? "Failed to add account");

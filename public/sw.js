@@ -79,6 +79,19 @@ async function syncAppBadge() {
 	}
 }
 
+/** A calendar reminder carries its start time, so it reads in the device's language; other pushes keep their text. */
+function notificationBody(payload) {
+	if (!payload.startsAt) return payload.body;
+	try {
+		const time = new Intl.DateTimeFormat(self.navigator.language, {
+			weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: payload.timeZone,
+		}).format(new Date(payload.startsAt));
+		return payload.location ? `${time} · ${payload.location}` : time;
+	} catch {
+		return payload.body;
+	}
+}
+
 self.addEventListener("push", (event) => {
 	event.waitUntil(
 		(async () => {
@@ -94,7 +107,7 @@ self.addEventListener("push", (event) => {
 
 			await Promise.all([
 				self.registration.showNotification(payload.title, {
-					body: payload.body,
+					body: notificationBody(payload),
 					icon: payload.icon,
 					badge: payload.badge,
 					tag: payload.tag,

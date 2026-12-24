@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { apiKeys, pushDevices } from "@/db/schema";
 import { createDeviceKey } from "@/lib/auth/device-keys";
 import { newId } from "@/lib/ids";
-import type { NewMessageNotification } from "@/lib/realtime/types";
+import type { CalendarReminderNotification, NewMessageNotification } from "@/lib/realtime/types";
 import { encryptPreview, importApnsKey, signApnsJwt } from "./native-crypto";
 import { isRelayHandle, relayBaseUrl, sendViaRelay } from "./relay";
 
@@ -100,28 +100,51 @@ async function fcmAccessToken(config: FcmConfig): Promise<string> {
 	return result.access_token;
 }
 
-async function sendFcm(config: FcmConfig, device: typeof pushDevices.$inferSelect, message: NewMessageNotification): Promise<"sent" | "gone" | "failed"> {
+type FcmMessage = { data: Record<string, string>; ttlSeconds: number };
+
+function fcmMailMessage(device: typeof pushDevices.$inferSelect, message: NewMessageNotification): FcmMessage {
+	return {
+		ttlSeconds: 86_400,
+		data: {
+			title: device.previews ? (message.fromName || message.from || "New email") : "MailOS",
+			body: device.previews ? (message.subject || "New message") : "New message",
+			url: `${(device.clientRef || "").replace(/\/$/, "")}/inbox/${encodeURIComponent(message.messageId)}`,
+			messageId: message.messageId,
+			mailboxId: message.mailboxId,
+			// Gmail-style notifications (app 1.0.15+): sender, subject and a preview, with actions.
+			...(device.previews ? {
+				sender: message.fromName || message.from || "",
+				fromAddr: message.from || "",
+				subject: message.subject || "",
+				snippet: (message.snippet || "").slice(0, 400),
+			} : {}),
+		},
+	};
+}
+
+/** Sent without a messageId: app versions that only know mail skip it instead of showing it as an email. */
+export function fcmReminderMessage(device: Pick<typeof pushDevices.$inferSelect, "previews" | "clientRef">, reminder: CalendarReminderNotification): FcmMessage {
+	return {
+		ttlSeconds: 3_600,
+		data: {
+			kind: "calendar_reminder",
+			reminderId: reminder.eventId,
+			title: device.previews ? reminder.title : "MailOS",
+			body: device.previews ? reminder.summary : "Calendar reminder",
+			url: `${(device.clientRef || "").replace(/\/$/, "")}${reminder.url}`,
+		},
+	};
+}
+
+async function sendFcm(config: FcmConfig, device: typeof pushDevices.$inferSelect, message: FcmMessage): Promise<"sent" | "gone" | "failed"> {
 	const accessToken = await fcmAccessToken(config);
 	const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(config.projectId)}/messages:send`, {
 		method: "POST",
 		headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
 		body: JSON.stringify({ message: {
 			token: device.token,
-			data: {
-				title: device.previews ? (message.fromName || message.from || "New email") : "MailOS",
-				body: device.previews ? (message.subject || "New message") : "New message",
-				url: `${(device.clientRef || "").replace(/\/$/, "")}/inbox/${encodeURIComponent(message.messageId)}`,
-				messageId: message.messageId,
-				mailboxId: message.mailboxId,
-				// Gmail-style notifications (app 1.0.15+): sender, subject and a preview, with actions.
-				...(device.previews ? {
-					sender: message.fromName || message.from || "",
-					fromAddr: message.from || "",
-					subject: message.subject || "",
-					snippet: (message.snippet || "").slice(0, 400),
-				} : {}),
-			},
-			android: { priority: "HIGH", ttl: "86400s" },
+			data: message.data,
+			android: { priority: "HIGH", ttl: `${message.ttlSeconds}s` },
 		} }),
 	});
 	if (response.ok) return "sent";
@@ -185,8 +208,43 @@ export async function buildApnsPayload(device: { publicKey: string | null; previ
 	};
 }
 
+/**
+ * The APNs JSON for a calendar reminder. The preview uses the fields of a mail preview, so apps that already
+ * decrypt those show the event name and time; without previews, or without decryption, the text stays general.
+ */
+export async function buildApnsReminderPayload(device: { publicKey: string | null; previews: boolean }, accountId: string, reminder: CalendarReminderNotification) {
+	const aps = { alert: { title: "MailOS", body: "Calendar reminder" }, "mutable-content": 1, sound: "default", "thread-id": "calendar" };
+	const base = { v: 1, accountId, kind: "calendar_reminder", mailboxId: "", url: reminder.url };
+	if (!device.previews || !device.publicKey) return { aps, mf: base };
+	const preview = new TextEncoder().encode(JSON.stringify({ from: reminder.title, fromName: reminder.title, subject: reminder.summary, messageId: "" }));
+	return { aps, mf: { ...base, enc: await encryptPreview(device.publicKey, preview) } };
+}
+
+/** What to send for each platform; `collapseId` replaces an earlier notification about the same thing. */
+type NativeContent = {
+	collapseId: string;
+	fcm: (device: typeof pushDevices.$inferSelect) => FcmMessage;
+	apns: (device: typeof pushDevices.$inferSelect) => Promise<unknown>;
+};
+
 /** Sends a new-message push to every registered device of `userIds`. Expired tokens are dropped. */
 export async function sendNativePush(env: CloudflareEnv, userIds: string[], message: NewMessageNotification): Promise<void> {
+	await sendToDevices(env, userIds, {
+		collapseId: message.messageId.slice(0, 64),
+		fcm: (device) => fcmMailMessage(device, message),
+		apns: (device) => buildApnsPayload(device, device.clientRef ?? device.userId, message),
+	});
+}
+
+export async function sendNativeReminder(env: CloudflareEnv, userId: string, reminder: CalendarReminderNotification): Promise<void> {
+	await sendToDevices(env, [userId], {
+		collapseId: reminder.eventId.slice(-64),
+		fcm: (device) => fcmReminderMessage(device, reminder),
+		apns: (device) => buildApnsReminderPayload(device, device.clientRef ?? device.userId, reminder),
+	});
+}
+
+async function sendToDevices(env: CloudflareEnv, userIds: string[], content: NativeContent): Promise<void> {
 	if (userIds.length === 0) return;
 	const db = getDb(env);
 	const devices = await db.select().from(pushDevices).where(inArray(pushDevices.userId, userIds));
@@ -213,13 +271,13 @@ export async function sendNativePush(env: CloudflareEnv, userIds: string[], mess
 					console.warn("FCM push skipped: FCM_SERVICE_ACCOUNT_JSON is not configured");
 					return;
 				}
-				const result = await sendFcm(firebase, device, message);
+				const result = await sendFcm(firebase, device, content.fcm(device));
 				if (result === "gone") stale.push(device.id);
 				else if (result === "sent") console.info("FCM push sent");
 				return;
 			}
-			const payload = await buildApnsPayload(device, device.clientRef ?? device.userId, message);
-			const collapseId = message.messageId.slice(0, 64);
+			const payload = await content.apns(device);
+			const collapseId = content.collapseId;
 			if (isRelayHandle(device.token)) {
 				if (!relay) {
 					console.warn("Native push skipped: a device registered through a push relay but APNS_RELAY_URL is not set");

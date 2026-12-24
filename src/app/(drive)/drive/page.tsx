@@ -253,7 +253,7 @@ export default function DrivePage() {
 			<input ref={fileInput} type="file" multiple hidden onChange={(event) => { void upload([...(event.target.files ?? [])]); event.target.value = ""; }} />
 			{canWrite && <DropdownMenu.Root>
 				<DropdownMenu.Trigger asChild>
-					<button type="button" aria-label={t("drive.new")} className="fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-900/20 transition hover:bg-blue-700 active:scale-95 md:hidden" style={{ bottom: "calc(var(--bottom-nav, 4rem) + 1rem)" }}><Plus size={24} /></button>
+					<button type="button" aria-label={t("drive.new")} className="mailos-solid fixed end-4 z-40 flex h-14 w-14 items-center justify-center rounded-full shadow-[0_6px_16px_rgb(0_0_0/0.22)] md:hidden" style={{ bottom: "calc(var(--bottom-nav, 4rem) + 1rem)" }}><Plus size={24} /></button>
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Portal>
 					<DropdownMenu.Content align="end" sideOffset={10} className="z-[200] min-w-52 rounded-xl border border-neutral-200 bg-white p-1.5 shadow-xl">
@@ -262,7 +262,7 @@ export default function DrivePage() {
 					</DropdownMenu.Content>
 				</DropdownMenu.Portal>
 			</DropdownMenu.Root>}
-			<div className="flex min-h-0 flex-1 flex-col rounded-t-3xl bg-white">
+			<div className="flex min-h-0 flex-1 flex-col bg-white">
 				<div className="flex min-h-[4.25rem] shrink-0 items-center justify-between gap-3 border-b border-neutral-200 px-5 py-3">
 				<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
 					<nav aria-label={title} className="flex min-w-0 flex-wrap items-center gap-1 text-xl text-neutral-800 max-md:text-lg">

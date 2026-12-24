@@ -4,6 +4,7 @@ import {
 	getClientSessionToken,
 } from "@/lib/auth/client";
 import type {
+	CalendarReminderEvent,
 	MessageRealtimeState,
 	NewMessageEvent,
 	RealtimeChannelMessage,
@@ -11,15 +12,23 @@ import type {
 import {
 	getRealtimeWebSocketUrl,
 	getReconnectDelay,
+	parseCalendarReminderEvent,
 	parseNewMessageEvent,
 	REALTIME_FALLBACK_INTERVAL_MS,
 	REALTIME_HEARTBEAT_INTERVAL_MS,
+	showBrowserCalendarReminder,
 	showBrowserNewMessageNotification,
 } from "./message-realtime-utils";
+
+/** A reminder stays on screen longer than a new-mail popup: the event is about to start. */
+const REMINDER_VISIBLE_MS = 120_000;
+const MAX_VISIBLE_REMINDERS = 3;
 
 export function useMessagePolling(): MessageRealtimeState {
 	const [notification, setNotification] = useState<NewMessageEvent | null>(null);
 	const dismissNotification = useCallback(() => setNotification(null), []);
+	const [reminders, setReminders] = useState<CalendarReminderEvent[]>([]);
+	const dismissReminder = useCallback((eventId: string) => setReminders((current) => current.filter((item) => item.eventId !== eventId)), []);
 
 	useEffect(() => {
 		let socket: WebSocket | null = null;
@@ -83,6 +92,16 @@ export function useMessagePolling(): MessageRealtimeState {
 					return;
 				}
 			} catch { return; }
+			const reminder = parseCalendarReminderEvent(payload);
+			if (reminder) {
+				setReminders((current) => [reminder, ...current.filter((item) => item.eventId !== reminder.eventId)].slice(0, MAX_VISIBLE_REMINDERS));
+				window.setTimeout(() => dismissReminder(reminder.eventId), REMINDER_VISIBLE_MS);
+				if (fromSocket) {
+					void showBrowserCalendarReminder(reminder);
+					channel?.postMessage({ type: "notification", payload } satisfies RealtimeChannelMessage);
+				}
+				return;
+			}
 			const event = parseNewMessageEvent(payload);
 			if (!event) return;
 			dispatchMessagesChanged();
@@ -164,6 +183,7 @@ export function useMessagePolling(): MessageRealtimeState {
 			reconnectAttempt = 0;
 			revision = null;
 			setNotification(null);
+			setReminders([]);
 			requestLeadership();
 		}
 
@@ -225,7 +245,7 @@ export function useMessagePolling(): MessageRealtimeState {
 				socket.close(1000, "Client closed");
 			}
 		};
-	}, []);
+	}, [dismissReminder]);
 
 	useEffect(() => {
 		if (!notification) return;
@@ -233,5 +253,5 @@ export function useMessagePolling(): MessageRealtimeState {
 		return () => window.clearTimeout(timer);
 	}, [notification]);
 
-	return { notification, dismissNotification };
+	return { notification, dismissNotification, reminders, dismissReminder };
 }

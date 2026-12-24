@@ -76,8 +76,9 @@ export function MessageListRowActions({ message, onAction }: MessageListRowActio
 					<div className="space-y-4">
 						<div className="grid gap-2 sm:grid-cols-3">
 							{snoozePresets.map((preset) => (
-								<Button key={preset.labelKey} type="button" variant="outline" size="sm" aria-pressed={snoozedUntil === preset.value} onClick={() => setSnoozedUntil(preset.value)}>
-									{t(preset.labelKey)}
+								<Button key={preset.labelKey} type="button" variant="outline" size="sm" className="h-auto min-h-11 flex-col gap-0 py-1.5" aria-pressed={snoozedUntil === preset.value} onClick={() => setSnoozedUntil(preset.value)}>
+									<span className="block">{t(preset.labelKey)}</span>
+								<span className="block text-xs font-normal opacity-75">{preset.time}</span>
 								</Button>
 							))}
 						</div>

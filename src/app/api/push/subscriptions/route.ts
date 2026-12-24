@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 	const env = getEnv();
 	const auth = await requireSessionUser(env, request);
 	if (auth.error) return auth.error;
-	if (!getVapidPublicKey(env)) {
+	if (!await getVapidPublicKey(env)) {
 		return NextResponse.json({ error: "Push notifications are not configured" }, { status: 503 });
 	}
 

@@ -8,6 +8,6 @@ export async function GET(request: Request) {
 	const auth = await requireSessionUser(env, request);
 	if (auth.error) return auth.error;
 
-	const publicKey = getVapidPublicKey(env);
+	const publicKey = await getVapidPublicKey(env);
 	return NextResponse.json({ enabled: !!publicKey, publicKey });
 }

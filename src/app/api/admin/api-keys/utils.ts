@@ -47,6 +47,7 @@ export async function POST(request: Request) {
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const parsed = createKeySchema.safeParse(await request.json().catch(() => null));
 	if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+	if (parsed.data.mcpAllowed && parsed.data.scopes.includes("contacts:write")) return NextResponse.json({ error: "Saving website contacts needs a standard key. Turn off MCP access or untick that permission." }, { status: 400 });
 	const db = getDb(access.env);
 	const { fullKey, prefix, hash, sha256 } = await generateApiKey();
 	const id = newId("key");

@@ -22,8 +22,10 @@ import { Select } from "@/components/ui/select";
 import { List, ListRow } from "@/components/ui/list";
 import { SectionRowSkeleton } from "@/components/page-skeletons";
 import { clearMailboxesCache } from "@/components/mailbox-provider-utils";
+import { PlanLimitMessage } from "@/components/plan-limit-message";
 import { ProgressiveAvatarImage } from "@/components/progressive-avatar-image";
 import { authFetch } from "@/lib/auth/client";
+import { ClientRequestError, requestError } from "@/lib/http/client-error";
 import type { CurrentAccountResponse, Domain, MailboxOwner, MailboxesResponse } from "./types";
 import { formatAccountDateTime } from "../accounts/utils";
 import { getMailboxAddress, getMailboxesBase, getMailboxName } from "./utils";
@@ -100,8 +102,8 @@ export default function MailboxesPage() {
 					type: mailboxType,
 				}),
 			});
-			const json = (await res.json()) as { id?: string; error?: string };
-			if (!res.ok) throw new Error(json.error ?? t("mailboxes.failed"));
+			const json = (await res.json()) as { id?: string; error?: string; code?: string };
+			if (!res.ok) throw requestError(json, t("mailboxes.failed"));
 			setDisplayName("");
 			setLocalPart("");
 			setDomainId("");
@@ -130,6 +132,10 @@ export default function MailboxesPage() {
 		});
 	}
 
+	const canCreateShared = !!mailboxes.data?.canCreateShared;
+	const sharedNeedsTeam = mailboxType === "shared" && !canCreateShared;
+	const canCreateAccounts = !!account.data?.user?.isPrimaryAdmin || !!account.data?.user?.canManageUsers;
+
 	return (
 		<div className="space-y-6">
 			<div className="flex items-center justify-between gap-4">
@@ -147,20 +153,30 @@ export default function MailboxesPage() {
 							<DialogDescription>{t("mailboxes.createDescription")}</DialogDescription>
 						</DialogHeader>
 						<div className="space-y-4">
-							{mailboxes.data?.canCreateShared && (
-								<div className="space-y-2">
-									<Label htmlFor="mailbox-type">{t("mailboxes.type")}</Label>
-									<Select
-										id="mailbox-type"
-										value={mailboxType}
-										onChange={(event) => setMailboxType(event.target.value as "personal" | "shared")}
-										className="flex h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm shadow-sm shadow-neutral-200/50 focus-visible:border-blue-600 focus-visible:outline-none"
-									>
-										<option value="personal">{t("mailboxes.personalInbox")}</option>
-										<option value="shared">{t("mailboxes.sharedInbox")}</option>
-									</Select>
+							<fieldset>
+								<legend className="text-sm font-medium">{t("mailboxes.type")}</legend>
+								<div className="mt-2 grid gap-2 sm:grid-cols-2">
+									{(["personal", "shared"] as const).map((type) => (
+										<label
+											key={type}
+											className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-neutral-200 px-3 py-2 text-sm has-checked:border-blue-600 has-checked:bg-blue-50"
+										>
+											<input
+												type="radio"
+												name="mailbox-type"
+												value={type}
+												checked={mailboxType === type}
+												onChange={() => setMailboxType(type)}
+												className="h-4 w-4 shrink-0 accent-blue-600"
+											/>
+											{t(type === "shared" ? "mailboxes.sharedInbox" : "mailboxes.personalInbox")}
+											{type === "shared" && mailboxes.data && !canCreateShared && (
+												<span className="ml-auto rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">Team</span>
+											)}
+										</label>
+									))}
 								</div>
-							)}
+							</fieldset>
 							{mailboxType === "personal" ? (
 							<div className="space-y-2">
 								<Label htmlFor="mailbox-owner">{t("mailboxes.account")}</Label>
@@ -182,8 +198,16 @@ export default function MailboxesPage() {
 								</Select>
 							</div>
 							) : (
-								<p className="rounded-2xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
-									{t("mailboxes.sharedHint")}
+								sharedNeedsTeam
+									? <PlanLimitMessage message={t("mailboxes.sharedNeedsTeam")} planLimit className="rounded-2xl bg-blue-50 px-4 py-3 text-blue-800" />
+									: <p className="rounded-2xl bg-blue-50 px-4 py-3 text-sm text-blue-800">{t("mailboxes.sharedHint")}</p>
+							)}
+							{canCreateAccounts && (
+								<p className="text-sm text-neutral-500">
+									{t("mailboxes.signInHint")}{" "}
+									<Link href="/accounts" className="inline-flex min-h-11 items-center font-medium text-blue-700 hover:underline md:min-h-0">
+										{t("mailboxes.createAccountInstead")}
+									</Link>
 								</p>
 							)}
 							<div className="space-y-2">
@@ -222,11 +246,15 @@ export default function MailboxesPage() {
 								</div>
 							</div>
 							{create.isError && (
-								<p role="alert" className="text-sm text-red-600">{(create.error as Error).message}</p>
+								<PlanLimitMessage
+									message={(create.error as Error).message}
+									planLimit={create.error instanceof ClientRequestError && create.error.code === "PLAN_LIMIT"}
+								/>
 							)}
 							<Button
 								onClick={() => create.mutate()}
-								disabled={(mailboxType === "personal" && !ownerUserId) || !displayName.trim() || !domainId || !localPart || create.isPending}
+								className="max-md:h-11"
+								disabled={sharedNeedsTeam || (mailboxType === "personal" && !ownerUserId) || !displayName.trim() || !domainId || !localPart || create.isPending}
 							>
 								{create.isPending ? t("accounts.creating") : t("mailboxes.createButton")}
 							</Button>

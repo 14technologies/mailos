@@ -66,18 +66,29 @@ export function evaluateToken(
 	now = Date.now(),
 ): PaymugLicenseResponse {
 	if (token.nonce !== expected.nonce || token.site !== expected.site || (token.instance && token.instance !== expected.instance)) {
-		return { valid: false, state: "invalid" };
+		return { valid: false, matches: false, state: "invalid" };
 	}
 	const plan = planForProduct(token.product);
 	let state: Exclude<LicenseState, "inactive"> = "active";
-	if (token.expires && token.expires * 1000 <= now) state = "expired";
-	else if (token.status !== "active" || plan !== expected.plan) state = "invalid";
-	return { valid: state === "active", state, plan: plan ?? undefined, seatLimit: MAILOS_PLANS[expected.plan].seats };
+	if ((token.status !== "active" && token.status !== "expired") || plan !== expected.plan) state = "invalid";
+	else if (token.status === "expired" || (token.expires && token.expires * 1000 <= now)) state = "expired";
+	return { valid: state === "active", matches: true, state, plan: plan ?? undefined, seatLimit: MAILOS_PLANS[expected.plan].seats };
 }
 
 function randomNonce(): string {
 	const bytes = crypto.getRandomValues(new Uint8Array(24));
 	return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Refusals the store gives after looking the key up, as opposed to being busy, broken or rate limited. */
+const REFUSAL_CODE = /^(not_found|not_activated|site_blocked|site_limit|license_\w+)$/;
+
+/** The store answered, but did not accept the request. `code` is set only when it really looked at the key. */
+export class LicenseRefusedError extends Error {
+	constructor(message: string, readonly code: string | null) {
+		super(message);
+		this.name = "LicenseRefusedError";
+	}
 }
 
 async function post(server: string, action: string, body: unknown): Promise<Response> {
@@ -95,8 +106,9 @@ async function post(server: string, action: string, body: unknown): Promise<Resp
 
 /** The server explains refusals (expired, suspended, already used on another site…); show its message. */
 async function failure(response: Response): Promise<Error> {
-	const body = (await response.json().catch(() => null)) as { message?: unknown } | null;
-	if (body && typeof body.message === "string" && body.message) return new Error(body.message);
+	const body = (await response.json().catch(() => null)) as { code?: unknown; message?: unknown } | null;
+	const code = body && typeof body.code === "string" && REFUSAL_CODE.test(body.code) ? body.code : null;
+	if (body && typeof body.message === "string" && body.message) return new LicenseRefusedError(body.message, code);
 	if (response.status === 429) return new Error("Too many attempts. Try again in a few minutes.");
 	if (response.status >= 500) return new Error("14technologies.com is temporarily unavailable. Try again later.");
 	return new Error("14technologies.com could not process this license request.");
@@ -116,7 +128,7 @@ export async function callFourteenLicenseApi(
 			const response = await post(config.server, "deactivate", base);
 			if (!response.ok && response.status !== 404) throw await failure(response);
 		}
-		return { valid: false, state: "deactivated" };
+		return { valid: false, matches: true, state: "deactivated" };
 	}
 
 	const nonce = randomNonce();
@@ -136,5 +148,6 @@ export async function callFourteenLicenseApi(
 		throw new Error("14technologies.com returned an invalid license reply.");
 	}
 	const result = evaluateToken(token, { plan: input.plan, site, instance: input.instanceId, nonce });
-	return result.valid ? { ...result, proof: JSON.stringify({ token: reply.token, signature: reply.signature }) } : result;
+	// An ended plan's reply is kept too: it carries the date the plan ended.
+	return result.valid || (result.state === "expired" && token.expires) ? { ...result, proof: JSON.stringify({ token: reply.token, signature: reply.signature }) } : result;
 }

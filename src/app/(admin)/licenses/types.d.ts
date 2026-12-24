@@ -1,23 +1,31 @@
 import type { TranslationKey } from "@/lib/i18n/types";
 import type { LucideIcon } from "@/components/icons";
-import type { LicenseStatus } from "@/lib/licenses/types";
+import type { LicenseStatus, PlanUsage } from "@/lib/licenses/types";
 
 export type LicensePlan = {
 	name: string;
-	/** Optional; omit to let 14technologies.com show its own tier prices. */
-	price?: number;
+	/** How the plan is sold; the prices themselves are only on 14technologies.com. */
+	termsKey: TranslationKey;
 	descriptionKey: TranslationKey;
 	featureKeys: TranslationKey[];
 	icon: LucideIcon;
-	checkoutUrl: string;
-	originalPrice?: number,
+	checkouts: { labelKey: TranslationKey; url: string }[];
 };
 
 export type LicenseAction = "activate" | "validate" | "deactivate";
 
-export type ActivatableLicensePlan = "pro" | "team";
+/** A license as it arrives from the API, with its dates as text. */
+export type LicenseView = Omit<LicenseStatus, "expiresAt" | "pausesAt" | "activatedAt" | "validatedAt"> & {
+	expiresAt: string | null;
+	pausesAt: string | null;
+	activatedAt: string | null;
+	validatedAt: string | null;
+};
 
 export type LicenseResponse = {
-	license?: LicenseStatus;
+	license?: LicenseView;
+	usage?: PlanUsage;
 	error?: string;
 };
+
+export type LicenseNotice = { tone: "ok" | "warning"; text: string };

@@ -68,6 +68,13 @@ test("a window with no time left waits for the queue's result", () => {
 	}
 });
 
+test("an email held for the daily limit says so instead of claiming it was sent", () => {
+	assert.deepEqual(
+		resolveSendNotice({ messageId: "msg_4", scheduled: true, held: true, scheduledAt: at(43_200_000) }, now),
+		{ kind: "held", messageId: "msg_4" },
+	);
+});
+
 test("an explicit schedule carries its time for the cancel toast", () => {
 	assert.deepEqual(
 		resolveSendNotice({ messageId: "msg_2", scheduled: true, scheduledAt: at(86_400_000) }, now),

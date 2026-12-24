@@ -44,10 +44,11 @@ function ComposeNoticeToast({ notice }: { notice: ComposeNotice }) {
 				const response = await authFetch(`/api/messages/${poll.messageId}/send-status`);
 				if (cancelled) return;
 				if (response.ok) {
-					const data = await response.json() as { status?: string };
+					const data = await response.json() as { status?: string; heldUntil?: string };
 					if (data.status === "sent") { poll.onStatus("sent"); return; }
 					if (data.status === "failed") { poll.onStatus("failed"); return; }
 					if (data.status === "draft") { poll.onStatus("cancelled"); return; }
+					if (data.heldUntil) { poll.onStatus("held"); return; }
 				}
 			} catch {
 				// A transient poll failure keeps the toast waiting until the next attempt.
@@ -82,7 +83,7 @@ function ComposeNoticeToast({ notice }: { notice: ComposeNotice }) {
 			aria-atomic="false"
 			className={cn(
 				"fixed right-6 top-6 z-[60] flex max-w-[calc(100vw-3rem)] items-center gap-4 rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg",
-				notice.tone === "error" ? "bg-red-600" : notice.tone === "loading" ? "bg-neutral-800" : "bg-green-600",
+				notice.tone === "error" ? "bg-red-600" : notice.tone === "loading" || notice.tone === "info" ? "bg-neutral-800" : "bg-green-600",
 			)}
 		>
 			{notice.tone === "loading" && <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />}

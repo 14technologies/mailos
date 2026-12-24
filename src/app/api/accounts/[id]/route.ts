@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { updateManagedAccountSchema } from "@/lib/validators";
-import { requireTeamAdmin } from "../utils";
+import { requireAccountsAdmin } from "../utils";
 import { getAccountSeatError } from "@/lib/licenses/seats";
 import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { canManageUserAccount, canManageUsers, isPrimaryAdmin } from "@/lib/auth/admin";
@@ -16,7 +16,7 @@ import { createAuditLog } from "@/lib/mailboxes/audit";
 import { authError } from "@/lib/http/auth-error";
 
 export async function GET(request: Request, { params }: AccountRouteParams) {
-	const access = await requireTeamAdmin(request);
+	const access = await requireAccountsAdmin(request);
 	if (access.error) return access.error;
 	const { id } = await params;
 	const account = await selectAccountById(getDb(access.env), id);
@@ -49,7 +49,7 @@ export async function GET(request: Request, { params }: AccountRouteParams) {
 }
 
 export async function PATCH(request: Request, { params }: AccountRouteParams) {
-	const access = await requireTeamAdmin(request);
+	const access = await requireAccountsAdmin(request);
 	if (access.error) return access.error;
 	const { id } = await params;
 	const db = getDb(access.env);
@@ -80,7 +80,7 @@ export async function PATCH(request: Request, { params }: AccountRouteParams) {
 	}
 	if (account.disabled && !parsed.data.disabled) {
 		const seatError = await getAccountSeatError(access.env);
-		if (seatError) return NextResponse.json({ error: seatError }, { status: 403 });
+		if (seatError) return NextResponse.json({ error: seatError, code: "PLAN_LIMIT" }, { status: 403 });
 	}
 	// A passkey-only account must be recovered through a passkey enrolment link,
 	// not by silently giving it a password that bypasses its recovery policy.

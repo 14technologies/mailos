@@ -32,7 +32,7 @@ export async function intakeIncomingMail(env: CloudflareEnv, input: IntakeInput,
 	}
 
 	if (!alreadyForwarded) {
-		const destination = await getAccountForwardingDestination(env, input.to);
+		const destination = await getAccountForwardingDestination(env, input.to, { from: input.from, subject: input.headers.subject });
 		if (destination) await actions.forward?.(destination, marker);
 	}
 

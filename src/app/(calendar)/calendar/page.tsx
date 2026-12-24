@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
@@ -35,6 +36,17 @@ import {
 } from "./utils";
 import clsx from "clsx";
 import { DialogFrame } from "@/components/dialog-frame";
+
+/** The change is saved, but these guests got no email about it: name them so the user can tell them another way. */
+async function warnAboutGuests(response: Response, message: (addresses: string) => string) {
+  const result = await response.json().catch(() => null) as { undelivered?: string[] } | null;
+  if (result?.undelivered?.length) toast.error(message(result.undelivered.join(", ")), { duration: 15_000, style: { overflowWrap: "anywhere" } });
+}
+
+/** False once this browser may show notifications, and in the phone apps, which have their own. */
+function canTurnOnNotifications() {
+  return typeof window !== "undefined" && "Notification" in window && Notification.permission !== "granted";
+}
 
 const eventFieldClass = "h-9 border-transparent bg-transparent px-2 shadow-none hover:bg-white/60 focus:border-blue-600 focus:bg-white focus:shadow-sm";
 
@@ -76,12 +88,12 @@ export default function CalendarPage() {
   const router = useRouter();
   const eventFromUrl = useSearchParams().get("event");
   const { selectedMailbox } = useSelectedMailbox();
-  const { minimal: sidebarMinimal, mobile } = useSidebar();
-  const minimal = sidebarMinimal || mobile;
+  const senderAddress = selectedMailbox?.senderAddresses?.[0] ?? (selectedMailbox ? `${selectedMailbox.localPart}@${selectedMailbox.hostname}` : "");
 
   const now = new Date(currentTime);
   const todayTime = startOfDay(now).getTime();
   const today = useMemo(() => new Date(todayTime), [todayTime]);
+  const { mobile } = useSidebar();
   const weekStart = useMemo(() => startOfWeek(visibleDate), [visibleDate]);
   // A phone has no room for seven columns: its week view shows three days from the chosen day, so today is in view and nothing scrolls sideways.
   const compactWeek = mobile && view === "week";
@@ -216,13 +228,13 @@ export default function CalendarPage() {
           description,
           location,
           mailboxId: selectedMailbox?.id,
-          from: selectedMailbox?.senderAddresses?.[0] ??
-            (selectedMailbox ? `${selectedMailbox.localPart}@${selectedMailbox.hostname}` : ""),
+          from: senderAddress,
         }),
       });
       if (response.ok) {
         setEventsVersion((version) => version + 1);
         setClosingEventEditor(true);
+        await warnAboutGuests(response, (addresses) => t("calendar.guestsNotMailed", { addresses }));
       } else {
         const result = (await response.json()) as { error?: string };
         toast.error(result.error ?? t("calendar.saveFailed"));
@@ -236,14 +248,17 @@ export default function CalendarPage() {
 
   async function deleteEvent(id: string) {
     const recurring = editing && editing.repeat !== "none";
-    if (!window.confirm(recurring ? t("calendar.deleteFuture") : t("calendar.deleteEvent"))) return;
+    const tellsGuests = editing?.mailboxId && JSON.parse(editing.attendees || "[]").length > 0 && (recurring || new Date(editing.endsAt).getTime() > Date.now());
+    const question = recurring ? t("calendar.deleteFuture") : t("calendar.deleteEvent");
+    if (!window.confirm(tellsGuests ? `${question} ${t("calendar.deleteTellsGuests")}` : question)) return;
     setPendingAction(id);
     try {
       const effectiveFrom = recurring ? new Date().toISOString() : undefined;
-      const response = await authFetch(`/api/calendar/events/${id}`, { method: "DELETE", headers: effectiveFrom ? { "Content-Type": "application/json" } : undefined, body: effectiveFrom ? JSON.stringify({ effectiveFrom }) : undefined });
+      const response = await authFetch(`/api/calendar/events/${id}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ effectiveFrom, from: senderAddress }) });
       if (response.ok) {
         setEventsVersion((version) => version + 1);
         setClosingEventEditor(true);
+        await warnAboutGuests(response, (addresses) => t("calendar.guestsNotTold", { addresses }));
       } else {
         const result = (await response.json()) as { error?: string };
         toast.error(result.error ?? t("calendar.deleteFailed"));
@@ -316,8 +331,7 @@ export default function CalendarPage() {
           moveOccurrenceToPast: movingToPast,
           startsAt: savedStart.toISOString(),
           endsAt: savedEnd.toISOString(),
-          from: selectedMailbox?.senderAddresses?.[0] ??
-            (selectedMailbox ? `${selectedMailbox.localPart}@${selectedMailbox.hostname}` : ""),
+          from: senderAddress,
         }),
       });
       if (!response.ok) {
@@ -326,6 +340,7 @@ export default function CalendarPage() {
       }
       saved = true;
       setEventsVersion((version) => version + 1);
+      await warnAboutGuests(response, (addresses) => t("calendar.guestsNotMailed", { addresses }));
     } catch {
       toast.error(t("calendar.updateTimeFailed"));
     } finally {
@@ -406,7 +421,7 @@ export default function CalendarPage() {
   const activeEventId = draggedEvent?.id ?? resizingEvent?.id ?? null;
 
   return (
-    <div className={clsx("flex h-full min-h-0 flex-col bg-[#f7f7f7] pl-3 max-md:pl-0 lg:flex-row transition-[gap] duration-200 ease-in-out motion-reduce:transition-none", minimal ? "gap-0" : "gap-3")}>
+    <div className="flex h-full min-h-0 flex-col bg-white lg:flex-row">
       <Toaster position="bottom-left" />
       <h1 className="sr-only">{t("account.calendar")}</h1>
       {loading && <RouteLoadingBarPortal />}
@@ -492,7 +507,7 @@ export default function CalendarPage() {
       )}
       <UpcomingSidebar events={events} onSelect={editEvent} />
 
-      <section aria-busy={loading} className="min-h-0 min-w-0 flex-1 rounded-t-3xl bg-white flex flex-col overflow-hidden">
+      <section aria-busy={loading} className="min-h-0 min-w-0 flex-1 bg-white flex flex-col overflow-hidden">
         <div ref={gridScroller} className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain">
           {view === "month" ? (
             <div className="flex min-h-full flex-col">
@@ -628,7 +643,10 @@ export default function CalendarPage() {
                       <option key={minutes} value={minutes}>{t(`calendar.reminder.m${minutes}` as TranslationKey)}</option>
                     ))}
                   </select>
-                  <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+                  <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-[18px] h-4 w-4 -translate-y-1/2 text-neutral-500" />
+                  {reminderMinutes !== null && canTurnOnNotifications() && (
+                    <Link href="/settings/inbox" className="flex min-h-11 items-center px-2 text-xs text-blue-700 hover:underline sm:min-h-0 sm:py-1">{t("calendar.reminderHint")}</Link>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3">

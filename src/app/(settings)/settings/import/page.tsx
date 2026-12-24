@@ -1,7 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Folder, Server, Upload } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import type { TranslationKey } from "@/lib/i18n/types";
@@ -21,6 +21,18 @@ import { Select } from "@/components/ui/select";
 import { ImportJobs } from "@/components/settings/import-jobs";
 import { importMessageFiles } from "@/components/settings/import-messages-utils";
 import { TakeoutImport } from "@/components/settings/takeout-import";
+import {
+  addTakeoutSummaries,
+  clearTakeoutProgress,
+  createTakeoutUploader,
+  emptyTakeoutSummary,
+  getTakeoutProgress,
+  saveTakeoutProgress,
+} from "@/components/settings/takeout-import-utils";
+import { listFileNames, sortBackupFiles } from "@/lib/import/backup-file-utils";
+import type { TakeoutImportSummary } from "@/lib/import/gmail-takeout-types";
+import { runTakeoutImport, splitMbox } from "@/lib/import/gmail-takeout-utils";
+import { readStreamChunks } from "@/lib/import/zip-utils";
 import type {
   ImapFormState,
   ImportSourceItem,
@@ -74,6 +86,10 @@ export default function SettingsImportPage() {
   const [sourceDropdownOpen, setSourceDropdownOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [fileStarted, setFileStarted] = useState(false);
+  const [fileNotes, setFileNotes] = useState<string[]>([]);
+  const [fileSummary, setFileSummary] = useState<TakeoutImportSummary | null>(null);
+  const [readingMbox, setReadingMbox] = useState(false);
+  const mboxController = useRef<AbortController | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [fileLoading, setFileLoading] = useState(false);
   const [fileProgress, setFileProgress] = useState<ImportProgress | null>(null);
@@ -92,6 +108,57 @@ export default function SettingsImportPage() {
     selectedSources.length > 0
       ? selectedSources.map(sourceLabel).join(", ")
       : t("importPage.selectSections");
+
+  // An .mbox file is read by this tab, so closing it would stop the import.
+  useEffect(() => {
+    if (!readingMbox) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [readingMbox]);
+  useEffect(() => () => mboxController.current?.abort(), []);
+
+  /** Reads .mbox files here in small parts, so their size and number of messages do not matter. */
+  async function importMboxFiles(mailboxId: string, mboxFiles: File[], destination: string): Promise<void> {
+    const controller = new AbortController();
+    mboxController.current = controller;
+    setReadingMbox(true);
+    const upload = createTakeoutUploader(mailboxId);
+    const [type, ...rest] = destination.split(":");
+    const value = rest.join(":");
+    const total = mboxFiles.reduce((sum, file) => sum + file.size, 0);
+    let bytesRead = 0;
+    let summary = emptyTakeoutSummary();
+    try {
+      for (const file of mboxFiles) {
+        const source = { key: `${file.name}:${file.size}:${file.lastModified}:${destination}`, label: file.name, size: file.size, open: async () => file.stream() as ReadableStream<Uint8Array> };
+        const before = summary;
+        const showProgress = () => setFileProgress({ completed: Math.min(100, Math.round((bytesRead / total) * 100)), total: 100, label: t("importPage.uploading") });
+        const result = await runTakeoutImport(splitMbox(readStreamChunks(await source.open(), (bytes) => { bytesRead += bytes; })), {
+          destination: type === "folder" ? { type: "folder", name: value } : { type: "system", section: value as Exclude<ImportSourceSection, "others"> },
+          // The destination already names the folder by its id.
+          resolveFolder: async (id) => id,
+          startAt: getTakeoutProgress(mailboxId, source),
+          signal: controller.signal,
+          upload,
+          onProgress: (progress) => {
+            saveTakeoutProgress(mailboxId, source, progress.committed);
+            setFileSummary(addTakeoutSummaries(before, progress));
+            showProgress();
+          },
+        });
+        summary = addTakeoutSummaries(before, result);
+        setFileSummary(summary);
+        if (result.aborted) return;
+        clearTakeoutProgress(mailboxId, source);
+        if (result.read === 0) setFileNotes((notes) => [...notes, t("importPage.noMessages", { files: file.name })]);
+      }
+    } finally {
+      mboxController.current = null;
+      setReadingMbox(false);
+      window.dispatchEvent(new Event("mailos:messages-changed"));
+    }
+  }
 
   function toggleSection(section: ImportSourceSection, checked: boolean) {
     setSelectedSections((current) => {
@@ -113,22 +180,35 @@ export default function SettingsImportPage() {
     setFileLoading(true);
     setFileError(null);
     setFileStarted(false);
+    setFileSummary(null);
+    const sorted = sortBackupFiles(files);
+    setFileNotes([
+      ...(sorted.unsupported.length ? [t("importPage.unsupportedFiles", { files: listFileNames(sorted.unsupported) })] : []),
+      ...(sorted.tooLarge.length ? [t("importPage.emlTooLarge", { files: listFileNames(sorted.tooLarge) })] : []),
+    ]);
+    if (sorted.emlBatches.length === 0 && sorted.mbox.length === 0) {
+      setFileLoading(false);
+      return;
+    }
     setFileProgress({ completed: 0, total: 100, label: t("importPage.preparing") });
     try {
       const destination = await getDestination(fileImportSource);
-      await importMessageFiles(
-        selectedMailbox.id,
-        files,
-        destination,
-        (percentage) =>
-          setFileProgress({
-            completed: percentage,
-            total: 100,
-            label: t("importPage.uploading"),
-          }),
-      );
-      setFileStarted(true);
-      setJobsRefresh((count) => count + 1);
+      for (const [index, batch] of sorted.emlBatches.entries()) {
+        await importMessageFiles(
+          selectedMailbox.id,
+          batch,
+          destination,
+          (percentage) =>
+            setFileProgress({
+              completed: Math.round((index * 100 + percentage) / sorted.emlBatches.length),
+              total: 100,
+              label: t("importPage.uploading"),
+            }),
+        );
+        setFileStarted(true);
+        setJobsRefresh((count) => count + 1);
+      }
+      if (sorted.mbox.length > 0) await importMboxFiles(selectedMailbox.id, sorted.mbox, destination);
     } catch (error) {
       setFileError(
         error instanceof Error ? error.message : t("importPage.fileFailed"),
@@ -239,8 +319,8 @@ export default function SettingsImportPage() {
                   onClick={() => setSourceDropdownOpen((open) => !open)}
                   className="flex w-full items-center justify-between rounded-md border border-neutral-200 bg-white px-3 py-2 text-left text-sm shadow-sm shadow-neutral-200/50"
                 >
-                  <label className="flex-1">{t("importPage.selected")}</label>
-                  <span className="truncate">{sourceSummary}</span>
+                  <span className="mr-2 shrink-0 text-neutral-500">{t("importPage.selected")}</span>
+                  <span className="min-w-0 flex-1 truncate">{sourceSummary}</span>
                   <span className="text-neutral-500 px-2">▾</span>
                 </button>
                 {sourceDropdownOpen && (
@@ -287,6 +367,11 @@ export default function SettingsImportPage() {
                       {t("importPage.fileHint", { section: sourceLabel(fileImportSource) })}
                     </p>
                   </div>
+                  {files.some((file) => /\.mbo?x$/i.test(file.name)) && (
+                    <p className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs leading-5 text-neutral-500">
+                      {t("importPage.takeoutKeepOpen")}
+                    </p>
+                  )}
                   {selectedSections.includes("others") && (
                     <p className="rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">
                       {t("importPage.othersNote")}
@@ -303,6 +388,11 @@ export default function SettingsImportPage() {
                   >
                     {fileLoading ? t("import.importing") : t("importPage.importFiles")}
                   </Button>
+                  {readingMbox && (
+                    <Button type="button" variant="outline" className="ms-2 max-sm:min-h-11" onClick={() => mboxController.current?.abort()}>
+                      {t("importPage.takeoutStop")}
+                    </Button>
+                  )}
                   {fileProgress && (
                     <div
                       className="space-y-1 text-xs text-neutral-500"
@@ -325,6 +415,26 @@ export default function SettingsImportPage() {
                       {t("importJobs.started")}
                     </p>
                   )}
+                  {fileSummary && (
+                    <div className="space-y-1 text-sm text-neutral-700" role="status">
+                      {fileSummary.aborted && <p className="font-medium">{t("importPage.takeoutStopped")}</p>}
+                      <p>{t("importPage.takeoutCounts", { read: fileSummary.read, imported: fileSummary.imported, skipped: fileSummary.skipped })}</p>
+                      {fileSummary.tooLarge > 0 && <p>{t("importPage.takeoutTooLarge", { count: fileSummary.tooLarge })}</p>}
+                      {fileSummary.failed > 0 && (
+                        <div className="text-red-700">
+                          <p>{t("importPage.takeoutFailed", { count: fileSummary.failed })}</p>
+                          <ul className="mt-1 list-disc space-y-0.5 break-words pl-5 text-xs">
+                            {fileSummary.errors.slice(0, 5).map((item, index) => <li key={index}>{item}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {fileNotes.map((note) => (
+                    <p key={note} role="status" className="break-words rounded-lg border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                      {note}
+                    </p>
+                  ))}
                   {fileError && (
                     <p className="rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
                       {fileError}

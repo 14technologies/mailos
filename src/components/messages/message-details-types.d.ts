@@ -12,6 +12,7 @@ export type MessageDetailsMessage = Pick<
 	| "replyTo"
 	| "subject"
 	| "createdAt"
+	| "sentByName"
 >;
 
 export type MessageDetailsPanelProps = {

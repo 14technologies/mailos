@@ -8,6 +8,6 @@ export async function POST(request: Request, { params }: AccountRouteParams) {
 	if (access.error) return access.error;
 	const { id } = await params;
 	const result = await restoreAccount(access.env, access.user!, id);
-	if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+	if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status });
 	return NextResponse.json({ ok: true });
 }

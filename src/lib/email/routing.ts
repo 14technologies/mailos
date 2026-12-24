@@ -1,4 +1,5 @@
 import { eq, and, asc, desc } from "drizzle-orm";
+import { decodeWords } from "postal-mime";
 import type { AppDatabase } from "@/db";
 import { domains, folders, mailboxAliases, mailboxes, routingRules } from "@/db/schema";
 import { getEmailAddress } from "@/lib/email/address";
@@ -41,12 +42,24 @@ export type RuleMatchInput = {
 };
 
 export type ResolveInboundOptions = {
+	/** The Subject header as received; it may still be MIME-encoded. */
+	subject?: string | null;
 	/**
 	 * Apply the mailbox owner's own forwarding rules. Only the receiving handlers set this:
-	 * they can still forward the live message, and they know the subject.
+	 * they can still forward the live message.
 	 */
-	mailboxForwards?: { subject?: string | null };
+	mailboxForwards?: boolean;
 };
+
+/** A header value as people read it: unfolded, with encoded words (`=?UTF-8?B?...?=`) decoded. */
+function readableHeader(value: string | null | undefined): string | null {
+	if (!value) return null;
+	try {
+		return decodeWords(value.replace(/\r?\n(?=[ \t])/g, ""));
+	} catch {
+		return value;
+	}
+}
 
 /**
  * Resolves what should happen to an inbound message addressed to `toAddress`.
@@ -76,7 +89,8 @@ export async function resolveInboundAddress(
 	if (!domain) return null;
 
 	const domainRules = await listDomainRules(db, domain.id);
-	const matchInput: RuleMatchInput = { toAddress, fromAddress };
+	// The body is not read yet when a domain rule is applied, so these rules match addresses and the subject.
+	const matchInput: RuleMatchInput = { toAddress, fromAddress, subject: readableHeader(options.subject) };
 
 	// Phase 1 — block rules run before any mailbox lookup so they can block a sender
 	// even when the recipient is a real mailbox.
@@ -105,7 +119,7 @@ export async function resolveInboundAddress(
 	if (mailbox) {
 		const resolved = toResolvedMailbox(mailbox, domain.id, domain.hostname);
 		const forward = options.mailboxForwards
-			? await findMailboxForward(db, mailbox.id, { ...matchInput, subject: options.mailboxForwards.subject })
+			? await findMailboxForward(db, mailbox.id, matchInput)
 			: null;
 		if (forward?.forwardTo) {
 			return {

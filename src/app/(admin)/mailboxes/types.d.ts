@@ -22,6 +22,8 @@ export type CurrentAccountResponse = {
 		id?: string;
 		email?: string;
 		name?: string | null;
+		isPrimaryAdmin?: boolean;
+		canManageUsers?: boolean;
 	};
 };
 

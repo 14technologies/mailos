@@ -72,7 +72,7 @@ export async function hasOutboundEmailLayout(env: CloudflareEnv): Promise<boolea
 			.where(eq(appSettings.id, APP_SETTINGS_ID))
 			.limit(1);
 		const config = parseConfig(settings?.emailBranding);
-		return config.applyToOutbound && !isStockTemplate(config.templateHtml);
+		return config.applyToOutbound && !isStockTemplate(config.templateHtml) && (await getLicenseEntitlements(env)).canCustomizeBranding;
 	} catch {
 		return false;
 	}
@@ -176,7 +176,9 @@ export async function applyEmailBranding(
 		console.warn("Email branding settings unavailable; sending unwrapped email", error);
 		return { html: message.html, text: message.text, attachments: message.attachments ?? [] };
 	}
-	const config = parseConfig(savedTemplate);
+	// Without a plan the saved design is kept but not used: system mail gets the standard layout again.
+	const canUseOwnLayout = !!savedTemplate && (await getLicenseEntitlements(env)).canCustomizeBranding;
+	const config = parseConfig(canUseOwnLayout ? savedTemplate : null);
 	const unwrapped = { html: message.html, text: message.text, attachments: message.attachments ?? [] };
 	if (!(kind === "system" ? config.applyToSystem : config.applyToOutbound)) return unwrapped;
 	// Mail people write is never stamped with MailOS branding: outbound mail is wrapped only

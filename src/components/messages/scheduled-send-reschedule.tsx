@@ -8,7 +8,7 @@ import { ScheduleSendSheet } from "@/components/compose/schedule-send-sheet";
 import { formatDateTimeLocal, formatScheduledSend, getScheduleSendOptions, isPastSchedule, parseDateTimeLocal } from "@/components/compose/schedule-send-utils";
 import { getUserTimeZone } from "@/lib/time/utils";
 
-const buttonClass = "shrink-0 font-medium text-blue-600 hover:underline disabled:opacity-50";
+const buttonClass = "min-h-11 shrink-0 font-medium text-blue-600 hover:underline disabled:opacity-50 md:min-h-0";
 
 /** Reschedule control on a scheduled message: the bottom sheet on phones, a
  * dropdown with preset times and a date picker on desktop. */

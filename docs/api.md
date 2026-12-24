@@ -35,7 +35,7 @@ The same operations are available to scripts through admin API keys with the `do
 | `GET /api/v1/domains/[id]` | Get a connected domain |
 | `DELETE /api/v1/domains/[id]` | Remove a domain and clean up its Cloudflare resources |
 | `GET /api/v1/domains/[id]/dns` | View its routing, sending and authentication DNS status |
-| `POST /api/v1/domains/[id]/dns/setup` | Create a missing record (`{ record: "mx" \| "spf" \| "dkim" \| "dmarc" }`) |
+| `POST /api/v1/domains/[id]/dns/setup` | Create a missing record (`{ record: "mx" \| "spf" \| "dkim" \| "dmarc", replaceMx? }`). When the domain already has other MX records, answers `409 { error, code: "MX_CONFLICT", records }`; repeat with `replaceMx: true` to replace them |
 
 `GET /api/v1/domains` returns `{ domains, dns }`, where `dns[id].auth` reports `ok` / `missing` / `unknown` for MX, SPF, DKIM and DMARC. `GET /api/v1/domains/[id]/dns` returns the full audit, including the names queried and the values found. The `setup` route provisions MX/SPF through Email Routing, DKIM through the sending subdomain, and a `v=DMARC1; p=none` TXT for DMARC; on a self-hosted install where DNS is managed manually it returns an error, since MailOS cannot write the zone.
 
@@ -55,7 +55,11 @@ Resend and Amazon SES deliver mail by calling the app, so these routes are publi
 
 Each user has a personal calendar at **Calendar** in the dashboard. Events have a title, description, location, attendees, color, time zone and an optional repeat (`daily`, `weekly`, `monthly` or `weekdays`, with an end date and skipped occurrences). Changing or deleting a repeating event affects the whole series unless you choose a starting occurrence.
 
-When you add attendees and choose a sending mailbox, MailOS emails each attendee an invitation with a calendar (`.ics`) file from that mailbox, and sends updates and cancellations the same way. Events created through MCP tools or the assistant record attendees but do not send invitations.
+When you add attendees, MailOS emails each one an invitation with a calendar (`.ics`) file from the mailbox you choose, or from your main mailbox when you choose none, and sends updates and cancellations the same way. The answer lists addresses that could not be reached in `undelivered`. Events created, changed or deleted through MCP tools or the assistant record attendees but send no email. Each guest gets their own copy, so guests do not see each other. An event can have up to 50 guests, and a mail problem never undoes the change to the event.
+
+A repeating event arrives in the guest's calendar as a repeating event, in its own time zone. Later changes keep the same calendar ID, so they replace the first invitation instead of adding another.
+
+An event can have a reminder, from "At time of event" to one week before. The scheduled job sends it once per occurrence to every place the user has: open MailOS windows, browsers with notifications turned on, and the phone apps. It runs every five minutes on Cloudflare and every minute on a self-hosted server, so a reminder can arrive a few minutes late. A reminder that is more than 30 minutes past the start is not sent.
 
 | MailOS route | Purpose |
 | --- | --- |
@@ -64,13 +68,15 @@ When you add attendees and choose a sending mailbox, MailOS emails each attendee
 | `PATCH /api/calendar/events/[eventId]` | Update an event or series. For a repeating event, pass an occurrence ID or `effectiveFrom` to change it from that occurrence onward |
 | `DELETE /api/calendar/events/[eventId]` | Delete an event, or a series from an occurrence onward |
 
-These routes accept the dashboard session or an API key (`Authorization: Bearer <key>`) with the **Read calendar** (`calendar:read`) or **Manage calendar** (`calendar:write`) scope, which you choose when creating the key in **Settings → API keys**. A key can only send invitations if it also has the `send` scope for the chosen mailbox. MCP and the assistant use separate calendar tools, described in [Email assistant and MCP](email-assistant-and-mcp.md).
+These routes accept the dashboard session or an API key (`Authorization: Bearer <key>`) with the **Read calendar** (`calendar:read`) or **Manage calendar** (`calendar:write`) scope, which you choose when creating the key in **Settings → API keys**. A key can only send invitations if it also has the `send` scope for the mailbox, and only when the request names it with `mailboxId` (and `from` when changing an event). MCP and the assistant use separate calendar tools, described in [Email assistant and MCP](email-assistant-and-mcp.md).
 
 ### Booking pages
 
 Open **Booking** to create booking events: a name, link (slug), duration, location, weekdays, one or more daily time ranges, a time zone and an on/off switch. Two disabled templates (15 and 30 minute meetings) are offered to start from. Each user gets a booking username, derived from their email and unique across the instance; an administrator can change it. Booking events are served at `/book/<username>` (the list) and `/book/<username>/<event>` (one event), with no login.
 
-A guest picks a slot, enters a name, email, optional extra guest emails and notes, and the booking is added to the host's calendar with the guest as attendee. Slots come from the host's availability: every 15 minutes inside the allowed ranges, up to 60 days ahead, at least an hour from now, and only where the host's calendar is free, repeating events included. The booking is inserted in one statement that re-checks for conflicts, so two guests cannot take the same slot. MailOS does not email the guest a confirmation; the booking page confirms on screen.
+A guest picks a slot, enters a name, email, optional extra guest emails and notes, and the booking is added to the host's calendar with the guest as attendee. Slots come from the host's availability: every 15 minutes inside the allowed ranges, up to 60 days ahead, at least an hour from now, and only where the host's calendar is free, repeating events included. The booking is inserted in one statement that re-checks for conflicts, so two guests cannot take the same slot. The page confirms on screen, and MailOS emails a confirmation with a calendar file to the guest and any extra guests, and a notice to each host. The emails come from a host's mailbox; without one that can send, the booking still stands.
+
+Because the page is public, it is limited: 10 attempts a minute for each network address, 5 bookings a day for each email address with one host, and confirmations for up to 100 bookings a day for each host. The emails to the booker and guests use fixed wording. The booker's name and notes only go to the hosts.
 
 On a Team license an administrator can add other users as hosts of a booking event. The booking is created on every host's calendar, and a slot is offered only when all hosts are free.
 
@@ -81,22 +87,22 @@ On a Team license an administrator can add other users as hosts of a booking eve
 | `PATCH /api/booking/settings` | Change the booking username (administrators) |
 | `GET /api/public/booking?username=` | Public: the host's name and enabled events |
 | `GET /api/public/booking/[eventId]?username=` | Public: one event and its open slots |
-| `POST /api/public/booking/[eventId]?username=` | Public: book a slot (`{ name, email, startsAt, guestEmails?, notes? }`) |
+| `POST /api/public/booking/[eventId]?username=` | Public: book a slot (`{ name, email, startsAt, guestEmails?, notes?, timeZone? }`; at most 10 extra guests) |
 
 ## Account and mailbox management
 
-Admin > API keys can also grant the `accounts`, `mailboxes`, `storage` and `contacts:write` scopes independently. These routes use `Authorization: Bearer <key>` and require the key owner to retain the admin role. Account management requires a Team license; creating a shared mailbox also requires a Team license. Each key can access only accounts created by its owner and mailboxes owned by those accounts or the admin.
+Admin > API keys can also grant the `accounts`, `mailboxes`, `storage` and `contacts:write` scopes independently. These routes use `Authorization: Bearer <key>` and require the key owner to retain the admin role. Adding an account, or enabling a disabled one, requires a Pro or Team license (Pro is limited to its login seats); creating a shared mailbox requires a Team license. Listing, reading, updating and disabling accounts never needs a license. When the plan is the reason for a refusal, the answer is HTTP 403 with `"code": "PLAN_LIMIT"`. Each key can access only accounts created by its owner and mailboxes owned by those accounts or the admin.
 
 The `storage` scope reports and tests object storage: `GET /api/v1/storage` returns `{ storage: { provider: "backblaze" | "s3" | "r2" | "files", configured, bucket, endpoint }, warning }` (credentials are never returned; `warning` explains a half-set `B2_*` configuration), and `POST /api/v1/storage` round-trips a small object and returns `{ ok, error?, latencyMs, storage }` (HTTP 502 on failure). Backblaze B2 (`B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_ENDPOINT`) or AWS S3 (`S3_BUCKET`, `S3_REGION`, credentials) replaces R2 for all stored objects when configured.
 
-Admin API keys cannot read or send mail. Enable **Allow MCP access** when creating an admin key to use its selected `domains`, `accounts`, `mailboxes`, and `storage` permissions through `/mcp`. The `manage_domains`, `manage_accounts`, `manage_mailboxes`, and `manage_storage` (`status`, `test`) tools expose the corresponding management actions below. Admin MCP keys do not expose mail tools. Use Settings > API keys for mail and mail MCP access.
+Admin API keys cannot read or send mail. Enable **Allow MCP access** when creating an admin key to use its selected `domains`, `accounts`, `mailboxes`, and `storage` permissions through `/mcp`. The `manage_domains`, `manage_accounts`, `manage_mailboxes`, and `manage_storage` (`status`, `test`) tools expose the corresponding management actions below. Admin MCP keys do not expose mail tools, and **Save website contacts** needs a standard key (creating an MCP key with `contacts:write` answers `400`). Use Settings > API keys for mail and mail MCP access.
 
 | Scope | MailOS route | Purpose |
 | --- | --- | --- |
 | `accounts` | `GET /api/v1/accounts` | List managed accounts |
 | `accounts` | `POST /api/v1/accounts` | Create an account and its mailbox (`{ username, domainId, password, role?, useAllDomains?, aliases? }`) |
 | `accounts` | `GET /api/v1/accounts/[id]` | Get a managed account |
-| `accounts` | `PATCH /api/v1/accounts/[id]` | Update an account (`{ name, role, disabled, canManageMailboxes, calendarEnabled?, driveEnabled?, forwardingEmail?, password? }`) |
+| `accounts` | `PATCH /api/v1/accounts/[id]` | Update an account (`{ name, role, disabled, canManageMailboxes, calendarEnabled?, driveEnabled?, forwardingEmail?, password? }`). The password of the owner or of any other administrator cannot be changed over the API or MCP: the answer is `403` |
 | `mailboxes` | `GET /api/v1/mailboxes` | List managed mailboxes |
 | `mailboxes` | `POST /api/v1/mailboxes` | Create a mailbox (`{ domainId, localPart, displayName?, type?, ownerUserId? }`) |
 | `mailboxes` | `GET /api/v1/mailboxes/[id]` | Get a managed mailbox |
@@ -170,7 +176,7 @@ rules. If cleanup itself fails, the response reports that manual checking is nee
 
 ## Sending email
 
-Send email through `POST /api/v1/send`. `to`, `cc` and `bcc` accept either a comma-separated header string or an array of addresses; each entry may carry a display name (`"Maya Chen" <maya@example.net>`). A message can reach up to 50 recipients across the three fields. Attachments are optional and use Base64-encoded content:
+Send email through `POST /api/v1/send`, with a key that has the **Send mail** (`send`) permission. `to`, `cc` and `bcc` accept either a comma-separated header string or an array of addresses; each entry may carry a display name (`"Maya Chen" <maya@example.net>`). A message can reach up to 50 recipients across the three fields. Attachments are optional and use Base64-encoded content:
 
 ```json
 {
@@ -189,6 +195,25 @@ Send email through `POST /api/v1/send`. `to`, `cc` and `bcc` accept either a com
   ]
 }
 ```
+
+The mailbox to send from is found from the `from` address: a mailbox's own address, one of its aliases, or its name on another domain when it uses all domains. The key must include that mailbox and its owner must be allowed to send from it. Pass `mailboxId` to choose the mailbox yourself; its ID is under **Settings → API keys → Mailbox IDs**. Without `mailboxId`, an address that fits no mailbox (or more than one) answers `400`.
+
+| Field | Meaning |
+| --- | --- |
+| `from`, `to`, `subject` | Required |
+| `cc`, `bcc` | More recipients |
+| `text`, `html` | The body: plain text, HTML or both, up to 2 MB each |
+| `mailboxId` | Optional, see above |
+| `scheduledAt` | Send later: a UTC time that ends in `Z`, such as `2026-12-20T09:00:00Z`. A time in the past sends at once |
+| `trackOpens` | `true` counts opens |
+| `followUpDays` | 1 to 30: remind the sender if nobody replies in that many days |
+| `attachments` | Up to 10 files |
+
+When the daily sending limit is reached, an email sent right away through the API is refused with the reason. A scheduled email that comes due on such a day is held and goes out after midnight UTC. In the dashboard, a new email is held the same way: `POST /api/send` answers with `held: true` and the new `scheduledAt`, and the email is listed under **Scheduled** with the reason and **Send now**.
+
+The scheduled job checks the sending queue every five minutes. An email that should have left is queued again. One that stopped halfway is sent again only if it never reached the sending service; otherwise it is marked as failed, so it is never sent twice.
+
+The answer is `200 { messageId }`, or `{ messageId, scheduled: true, scheduledAt }` for a scheduled send. Errors are `400` (invalid request), `401` (wrong key or no `send` permission), `403` (not allowed to send from this mailbox or address), `404` (the key does not include the mailbox) and `413` (over 40 MB).
 
 To send a reply that threads correctly in the recipient's client, pass the parent's Message-ID as `inReplyTo` and its chain as `references` (a header string or an array). MailOS writes the `In-Reply-To` and `References` headers, files the sent copy in the same conversation, and stores `threadId`, `inReplyTo` and `references` on every message.
 
@@ -217,7 +242,7 @@ Incoming mail that exceeds the attachment count or 25 MB decoded attachment limi
 
 ## JMAP
 
-MailOS serves [JMAP](https://jmap.io) (RFC 8620 core and RFC 8621 mail, plus submission) so external mail apps can read and send mail. Discovery is at `/.well-known/jmap`, which redirects to `/jmap/session`. Authenticate with an API key that has the `jmap` scope, either as `Authorization: Bearer <key>` or as the password of HTTP Basic auth (the username is ignored). Settings > Account > App passwords mints such a key.
+MailOS serves [JMAP](https://jmap.io) (RFC 8620 core and RFC 8621 mail, plus submission) so external mail apps can read and send mail. Discovery is at `/.well-known/jmap`, which redirects to `/jmap/session`. Authenticate with an API key that has the `jmap` scope, either as `Authorization: Bearer <key>` or as the password of HTTP Basic auth (the username is ignored). **Settings → App passwords** creates such a key.
 
 The account id is the user id. Each MailOS mailbox appears as a top-level JMAP Mailbox with system children (`inbox`, `drafts`, `sent`, `archive`, `junk`, `trash`) and one child per user folder; a message belongs to exactly one of them. Supported methods: `Mailbox/get|query|set` (folders only), `Thread/get`, `Email/get|query|set|import`, `SearchSnippet/get`, `Identity/get`, `EmailSubmission/set`, and `Core/echo`. `Email/copy` and `Email/parse` are not implemented. `*/changes` return `cannotCalculateChanges`, so clients re-query on a state change; `/jmap/eventsource` pushes state changes by polling. `Email/set` creates drafts, updates `$seen` and `$flagged`, moves between mailboxes, and destroys (to Trash first, then permanently). `EmailSubmission/set` sends a draft and reports it destroyed, since the sent copy is a new message. Blob download and upload follow the Session's `downloadUrl` and `uploadUrl`.
 
@@ -243,7 +268,9 @@ Adding a password to a passkey-only account (`POST /api/settings/password`) acce
 
 Removing the last passkey (`DELETE /api/settings/passkeys/:id`) is allowed when a password remains. If no authenticator app is enabled, the removal atomically turns off the second-step requirement; the web confirmation warns about this change. An enabled authenticator keeps the requirement unchanged. Passkey-only accounts cannot remove their last passkey (`last_method`).
 
-## Searching
+## Reading and searching
+
+`GET /api/v1/messages` (API key, `read` scope) returns `{ messages }`, newest first, from the mailboxes the key includes. `mailboxId` keeps one mailbox, `direction` is `inbound` or `outbound`, and `limit` is 1 to 100 (default 50).
 
 `GET /api/messages?q=...` (session) and `GET /api/v1/messages?q=...` (API key, `read` scope) accept the same query grammar, backed by an FTS5 index over subject, sender, recipients and body:
 
@@ -256,8 +283,27 @@ Removing the last passkey (`DELETE /api/settings/passkeys/:id`) is allowed when 
 | `has:attachment` | at least one non-inline attachment |
 | `is:unread`, `is:read`, `is:starred` | flags |
 | `after:2026-09-01`, `before:2026-09-30` | date bounds (UTC, `before` exclusive) |
+| `in:all` | in `GET /api/messages`: every folder except drafts, spam and trash, whatever folder the request names |
 
-Terms combine with AND. Admins can check or rebuild the index with `GET` / `POST /api/admin/search-index`; triggers keep it current, so a rebuild is only needed after restoring a backup made before the index existed.
+Terms combine with AND. The last part of a word may be incomplete, also in an address (`maya@exam`), and a query can consist of exclusions only (`-newsletter`). Admins can check or rebuild the index with `GET` / `POST /api/admin/search-index`; triggers keep it current, so a rebuild is only needed after restoring a backup made before the index existed.
+
+## Importing and exporting
+
+`POST /api/import/messages` (session, multipart form: `mailboxId`, `destination`, `files`) takes `.eml` and `.mbox` files. One request can hold 25 MB, and 5,000 messages with `background=1` or 100 without. A larger request answers `413` and a file of another type `400`; in both cases nothing is imported. The page **Settings → Import** stays within these limits itself: it reads an `.mbox` file of any size in the browser and uploads it in small parts, and sends `.eml` files in batches. A single message can be up to 24 MB there.
+
+`GET /api/contacts/book/export` returns the contact list as CSV, or as an Excel file with `?format=xlsx`.
+
+## Domain routing rules
+
+A domain rule can match the sender, the recipient or the subject. It runs before the message is read, so it cannot match the message text. Older rules on the text stay in the list, never match, and can be changed or deleted.
+
+## Webhooks
+
+The owner (primary administrator) adds endpoints in **Admin → Webhooks**. An endpoint receives the events of every login on the installation: `message.inbound` (mail received, except spam and mail that went straight to Trash), `message.outbound` (mail sent) and `message.failed`. Each delivery is a `POST` with `{ type, data }`; `X-Email-Platform-Signature` is the HMAC-SHA256 (hex) of the raw body with the signing secret, and `X-Email-Platform-Delivery` is a unique ID. The URL must be a public HTTPS address. An answer other than `2xx` within 10 seconds is retried after 1, 2, 4, 8… minutes (at most an hour apart) up to the endpoint's maximum number of attempts.
+
+## Activity
+
+**Admin → Activity** (owner only) lists what MailOS recorded: sign-ins and sign-outs, account security changes, sent email, and email that was opened, moved or deleted. `GET /api/activity?show=` (session) returns the same as `{ activities }`: `sign-ins` (default), `security`, `sent`, `mail` or `all`, with `limit` from 1 to 200 (default 100). Calls made by AI apps through MCP are not in this list; they are written to the server log.
 
 ## Real-time updates
 

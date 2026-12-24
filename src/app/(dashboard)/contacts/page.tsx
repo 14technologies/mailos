@@ -83,6 +83,7 @@ export default function ContactsPage() {
 				</div>
 				<div className="flex flex-wrap gap-2">
 					<Button type="button" variant="outline" onClick={() => setImporting(true)}><Upload className="h-4 w-4" />{t("contacts.import")}</Button>
+					<Button asChild variant="outline"><a href={`/api/contacts/book/export?${filters}${filters ? "&" : ""}format=xlsx`} download><Download className="h-4 w-4" />{t("contacts.exportExcel")}</a></Button>
 					<Button asChild variant="outline"><a href={`/api/contacts/book/export?${filters}`} download><Download className="h-4 w-4" />{t("contacts.export")}</a></Button>
 					<Button asChild><Link href="/contacts/new"><Plus className="h-4 w-4" />{t("contacts.new")}</Link></Button>
 				</div>

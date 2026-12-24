@@ -6,14 +6,26 @@ import { dateFromZonedFields, normalizeTimeZone } from "@/lib/time/utils";
  *
  *   from:maya to:"sam okoro" subject:invoice has:attachment is:unread
  *   is:starred after:2026-09-01 before:2026-09-30 "exact phrase" -excluded word
+ *   in:all (every folder except drafts, spam and trash; `in:anywhere` means the same)
  *
  * The older `title:` and bare `:unread` / `:read` forms keep working.
  */
 const OPERATOR_RE = /(?:^|\s)(from|to|subject|title|has|is|after|before|newer|older):(?:"([^"]*)"|(\S+))/gi;
 
+const ALL_FOLDERS_RE = /(^|\s)in:(?:all|anywhere)(?=\s|$)/gi;
+
+/** The same search in every folder, or in the open folder again. */
+export function setSearchAllFolders(raw: string, all: boolean): string {
+	const text = raw.replace(ALL_FOLDERS_RE, " ").replace(/\s+/g, " ").trim();
+	return all ? `${text} in:all`.trim() : text;
+}
+
 export function parseSearchQuery(raw: string, timeZone = "UTC"): ParsedSearchQuery {
 	const parsed: ParsedSearchQuery = { text: "", needsFullText: false };
-	let rest = raw ?? "";
+	let rest = (raw ?? "").replace(ALL_FOLDERS_RE, () => {
+		parsed.allFolders = true;
+		return " ";
+	});
 
 	rest = rest.replace(OPERATOR_RE, (_match, key: string, quoted: string | undefined, bare: string | undefined) => {
 		const value = (quoted ?? bare ?? "").trim();
@@ -93,33 +105,32 @@ function ftsString(value: string): string {
 }
 
 /**
- * One term. Phrases match whole words; plain terms match by prefix so "inv"
+ * One term. Quoted phrases match whole words; plain terms match by prefix so "inv"
  * finds "invoice". Punctuation FTS5 treats as separators is normalised to
- * spaces first, so "maya@acme.test" becomes the phrase "maya acme test".
+ * spaces first, so "maya@ac" becomes the phrase "maya ac" with an open last word
+ * and finds maya@acme.test.
  */
 function ftsTerm(term: string, phrase: boolean): string {
 	const cleaned = term.replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim();
 	if (!cleaned) return "";
-	if (phrase || cleaned.includes(" ")) {
-		// A multi-word prefix query needs the last word starred, which FTS5 only
-		// allows inside a phrase as `"a b" *`; keep it simple and require whole words.
-		return ftsString(cleaned);
-	}
-	return `${ftsString(cleaned)}*`;
+	// FTS5 applies the star to the last word of the phrase only.
+	return phrase ? ftsString(cleaned) : `${ftsString(cleaned)}*`;
 }
 
 /**
- * Build the FTS5 MATCH expression. Column filters restrict a term to one
- * column; free text is ANDed across the whole row. Returns null when there is
- * nothing to match, so callers skip the index entirely.
+ * Build the FTS5 MATCH expressions. Column filters restrict a term to one
+ * column; free text is ANDed across the whole row. A message is found when it is
+ * in `match` and not in `exclude`; either is null when there is nothing to look
+ * for. They are separate because FTS5 cannot express "everything except".
  */
-export function buildFtsMatch(parsed: ParsedSearchQuery): string | null {
+export function buildFtsMatch(parsed: ParsedSearchQuery): { match: string | null; exclude: string | null } {
 	const parts: string[] = [];
+	const excluded: string[] = [];
 
 	for (const token of tokenizeSearchText(parsed.text)) {
 		const expr = ftsTerm(token.term, token.phrase);
 		if (!expr) continue;
-		parts.push(token.negate ? `NOT ${expr}` : expr);
+		(token.negate ? excluded : parts).push(expr);
 	}
 	const column = (name: string, value: string | undefined) => {
 		if (!value) return;
@@ -133,11 +144,5 @@ export function buildFtsMatch(parsed: ParsedSearchQuery): string | null {
 	column("from_addr", parsed.from);
 	column("{to_addr cc_addr}", parsed.to);
 
-	if (parts.length === 0) return null;
-	// FTS5 has no unary NOT: "a NOT b" is binary. A leading negation is turned
-	// into "match anything" minus the term.
-	const positives = parts.filter((part) => !part.startsWith("NOT "));
-	const negatives = parts.filter((part) => part.startsWith("NOT ")).map((part) => part.slice(4));
-	const base = positives.length > 0 ? positives.join(" AND ") : `${ftsString("")}*`;
-	return negatives.length > 0 ? `(${base}) NOT (${negatives.join(" OR ")})` : base;
+	return { match: parts.join(" AND ") || null, exclude: excluded.join(" OR ") || null };
 }

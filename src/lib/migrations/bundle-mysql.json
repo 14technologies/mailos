@@ -369,10 +369,10 @@
         "ALTER TABLE `contacts` ADD `origin` longtext;",
         "ALTER TABLE `contacts` ADD `external_id` longtext;",
         "ALTER TABLE `contacts` ADD `updated_at` bigint;",
-        "CREATE TABLE `contact_tags` (\n\t`id` varchar(191) NOT NULL,\n\t`user_id` varchar(191) NOT NULL,\n\t`name` longtext NOT NULL,\n\t`name_key` varchar(191) NOT NULL,\n\t`style` varchar(64) NOT NULL DEFAULT 'default',\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `contact_tags_id` PRIMARY KEY(`id`),\n\tCONSTRAINT `contact_tags_user_name_idx` UNIQUE(`user_id`,`name_key`)\n);",
-        "CREATE TABLE `contact_tag_links` (\n\t`contact_id` varchar(191) NOT NULL,\n\t`tag_id` varchar(191) NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `contact_tag_links_contact_tag_idx` UNIQUE(`contact_id`,`tag_id`)\n);",
-        "CREATE TABLE `contact_lists` (\n\t`id` varchar(191) NOT NULL,\n\t`user_id` varchar(191) NOT NULL,\n\t`name` longtext NOT NULL,\n\t`name_key` varchar(191) NOT NULL,\n\t`created_at` bigint NOT NULL,\n\t`updated_at` bigint NOT NULL,\n\tCONSTRAINT `contact_lists_id` PRIMARY KEY(`id`),\n\tCONSTRAINT `contact_lists_user_name_idx` UNIQUE(`user_id`,`name_key`)\n);",
-        "CREATE TABLE `contact_list_members` (\n\t`list_id` varchar(191) NOT NULL,\n\t`contact_id` varchar(191) NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `contact_list_members_list_contact_idx` UNIQUE(`list_id`,`contact_id`)\n);",
+        "CREATE TABLE `contact_tags` (\r\n\t`id` varchar(191) NOT NULL,\r\n\t`user_id` varchar(191) NOT NULL,\r\n\t`name` longtext NOT NULL,\r\n\t`name_key` varchar(191) NOT NULL,\r\n\t`style` varchar(64) NOT NULL DEFAULT 'default',\r\n\t`created_at` bigint NOT NULL,\r\n\tCONSTRAINT `contact_tags_id` PRIMARY KEY(`id`),\r\n\tCONSTRAINT `contact_tags_user_name_idx` UNIQUE(`user_id`,`name_key`)\r\n);",
+        "CREATE TABLE `contact_tag_links` (\r\n\t`contact_id` varchar(191) NOT NULL,\r\n\t`tag_id` varchar(191) NOT NULL,\r\n\t`created_at` bigint NOT NULL,\r\n\tCONSTRAINT `contact_tag_links_contact_tag_idx` UNIQUE(`contact_id`,`tag_id`)\r\n);",
+        "CREATE TABLE `contact_lists` (\r\n\t`id` varchar(191) NOT NULL,\r\n\t`user_id` varchar(191) NOT NULL,\r\n\t`name` longtext NOT NULL,\r\n\t`name_key` varchar(191) NOT NULL,\r\n\t`created_at` bigint NOT NULL,\r\n\t`updated_at` bigint NOT NULL,\r\n\tCONSTRAINT `contact_lists_id` PRIMARY KEY(`id`),\r\n\tCONSTRAINT `contact_lists_user_name_idx` UNIQUE(`user_id`,`name_key`)\r\n);",
+        "CREATE TABLE `contact_list_members` (\r\n\t`list_id` varchar(191) NOT NULL,\r\n\t`contact_id` varchar(191) NOT NULL,\r\n\t`created_at` bigint NOT NULL,\r\n\tCONSTRAINT `contact_list_members_list_contact_idx` UNIQUE(`list_id`,`contact_id`)\r\n);",
         "ALTER TABLE `contact_tags` ADD CONSTRAINT `contact_tags_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE cascade ON UPDATE no action;",
         "ALTER TABLE `contact_tag_links` ADD CONSTRAINT `contact_tag_links_contact_id_contacts_id_fk` FOREIGN KEY (`contact_id`) REFERENCES `contacts`(`id`) ON DELETE cascade ON UPDATE no action;",
         "ALTER TABLE `contact_tag_links` ADD CONSTRAINT `contact_tag_links_tag_id_contact_tags_id_fk` FOREIGN KEY (`tag_id`) REFERENCES `contact_tags`(`id`) ON DELETE cascade ON UPDATE no action;",
@@ -381,6 +381,12 @@
         "ALTER TABLE `contact_list_members` ADD CONSTRAINT `contact_list_members_contact_id_contacts_id_fk` FOREIGN KEY (`contact_id`) REFERENCES `contacts`(`id`) ON DELETE cascade ON UPDATE no action;",
         "CREATE INDEX `contact_tag_links_tag_idx` ON `contact_tag_links` (`tag_id`);",
         "CREATE INDEX `contact_list_members_contact_idx` ON `contact_list_members` (`contact_id`);"
+      ]
+    },
+    {
+      "name": "0016_license_key.sql",
+      "statements": [
+        "ALTER TABLE `license_settings` ADD `license_key_encrypted` longtext;"
       ]
     }
   ]

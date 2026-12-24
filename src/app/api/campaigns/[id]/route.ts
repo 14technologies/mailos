@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSessionUser } from "@/lib/api/auth";
+import { parseListLimit } from "@/lib/api/list-limit";
+import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getEnv } from "@/lib/cloudflare";
 import { deleteCampaign, getCampaign, listCampaignRecipients, setCampaignState, updateCampaign } from "@/lib/campaigns/service";
 import type { CampaignRecipientStatus, CampaignSettings } from "@/lib/campaigns/types";
@@ -20,8 +22,8 @@ export async function GET(request: Request, { params }: Params) {
 			getCampaign(env, user.id, id),
 			listCampaignRecipients(env, user.id, id, {
 				status: status && STATUSES.has(status) ? status as CampaignRecipientStatus : null,
-				offset: Number(url.searchParams.get("offset") ?? 0) || 0,
-				limit: Number(url.searchParams.get("limit") ?? 100) || 100,
+				offset: Math.trunc(Number(url.searchParams.get("offset") ?? 0)) || 0,
+				limit: parseListLimit(url.searchParams.get("limit"), 100, 500),
 			}),
 		]);
 		return NextResponse.json({ campaign, recipients });
@@ -35,6 +37,7 @@ export async function PATCH(request: Request, { params }: Params) {
 	const env = getEnv();
 	const { user, error } = await requireSessionUser(env, request);
 	if (error) return error;
+	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const { id } = await params;
 	let body: { action?: string; name?: string; subjectTemplate?: string; bodyTemplate?: string; settings?: Partial<CampaignSettings> };
 	try {
@@ -57,6 +60,7 @@ export async function DELETE(request: Request, { params }: Params) {
 	const env = getEnv();
 	const { user, error } = await requireSessionUser(env, request);
 	if (error) return error;
+	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const { id } = await params;
 	try {
 		await deleteCampaign(env, user.id, id);

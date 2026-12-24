@@ -5,4 +5,4 @@ export type DeleteAccountsInput = {
 
 export type DeleteAccountsResult =
 	| { ok: true; deleted: number }
-	| { ok: false; status: number; error: string };
+	| { ok: false; status: number; error: string; code?: "PLAN_LIMIT" };

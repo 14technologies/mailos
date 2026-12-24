@@ -9,6 +9,39 @@ const ALLOWED_GRAVATAR_TYPES = new Set([
 	"image/webp",
 ]);
 
+/**
+ * The person's public Gravatar, fetched by the server and passed on, so the reader's browser never
+ * contacts Gravatar itself. Gravatar only sees the SHA-256 of the address. 404 when there is none.
+ */
+export async function getGravatarResponse(email: string): Promise<Response> {
+	const missing = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "private, max-age=86400" } });
+	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email.trim().toLowerCase()));
+	const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+	let response: Response;
+	try {
+		response = await fetch(`https://gravatar.com/avatar/${hash}?s=160&d=404&r=g`, { signal: AbortSignal.timeout(5000) });
+		if (response.status === 404) return missing();
+		const contentType = response.headers.get("Content-Type")?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+		if (response.ok && ALLOWED_GRAVATAR_TYPES.has(contentType)) {
+			const image = await response.arrayBuffer();
+			if (image.byteLength <= MAX_GRAVATAR_SIZE) {
+				return new Response(image, {
+					headers: {
+						"Content-Type": contentType,
+						"X-Content-Type-Options": "nosniff",
+						"Content-Security-Policy": "default-src 'none'; sandbox",
+						"Cache-Control": "private, max-age=86400",
+						Vary: "Cookie, Authorization",
+					},
+				});
+			}
+		}
+	} catch {
+		// Gravatar is slow or down: show the initial now and try again soon.
+	}
+	return new Response("Not found", { status: 404, headers: { "Cache-Control": "private, max-age=300" } });
+}
+
 export async function importGravatarAvatar(
 	env: CloudflareEnv,
 	userId: string,

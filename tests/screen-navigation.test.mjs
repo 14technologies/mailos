@@ -20,7 +20,7 @@ globalThis.window = {
 };
 await build({
 	stdin: {
-		contents: `export * from "./src/lib/back-stack.ts"; export { getScreenMotion } from "./src/components/screen-motion.ts";`,
+		contents: `export * from "./src/lib/back-stack.ts"; export { getScreenMotion } from "./src/components/screen-motion.ts"; export { getAppSection, hasMailSidebar } from "./src/components/app-sections.ts";`,
 		resolveDir: root,
 		sourcefile: "screen-navigation-entry.ts",
 	},
@@ -33,7 +33,7 @@ await build({
 	packages: "external",
 	logLevel: "silent",
 });
-const { parentPath, noteVisit, goBackInApp, isGoingBack, setBackNavigator, getScreenMotion } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
+const { parentPath, noteVisit, goBackInApp, isGoingBack, setBackNavigator, getScreenMotion, getAppSection, hasMailSidebar } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 const open = (path) => { entries.push(path); window.location.pathname = path; noteVisit(path); };
 
 test("every screen except the inbox and sign-in has somewhere to go back to", () => {
@@ -42,7 +42,7 @@ test("every screen except the inbox and sign-in has somewhere to go back to", ()
 		"/inbox/msg_1": "/inbox", "/folders/f1/msg_1": "/folders/f1", "/sent": "/inbox",
 		"/campaigns": "/inbox", "/campaigns/new": "/campaigns", "/campaigns/cmp_1": "/campaigns",
 		"/contacts": "/inbox", "/contacts/new": "/contacts",
-		"/settings/account": "/inbox", "/settings/mailboxes": "/inbox", "/settings/mailboxes/mbx_1": "/settings/mailboxes",
+		"/settings": "/inbox", "/settings/account": "/settings", "/settings/mailboxes": "/settings", "/settings/mailboxes/mbx_1": "/settings/mailboxes",
 		"/admin": "/inbox", "/domains": "/admin", "/mailboxes/mbx_1": "/mailboxes",
 		"/accounts/usr_1": "/accounts", "/accounts/usr_1/permissions": "/accounts/usr_1",
 		"/calendar": "/inbox", "/drive": "/inbox",
@@ -84,6 +84,32 @@ test("opened directly, Back goes one level up", () => {
 	assert.equal(isGoingBack(), true);
 	noteVisit("/contacts");
 	assert.equal(isGoingBack(), false);
+});
+
+test("Back from a settings page opens the list on phones, and the inbox where the list is beside the page", () => {
+	const went = [];
+	setBackNavigator((path) => { went.push(path); });
+	const matchMedia = window.matchMedia;
+	try {
+		for (const wide of [false, true]) {
+			window.matchMedia = () => ({ matches: wide });
+			window.location.pathname = "/settings/security"; // never noted, as after a reload
+			assert.equal(goBackInApp(), true);
+		}
+	} finally { window.matchMedia = matchMedia; }
+	assert.deepEqual(went, ["/settings", "/inbox"]);
+});
+
+test("the rail and the phone bar know which app every screen belongs to", () => {
+	const sections = {
+		"/inbox": "mail", "/inbox/msg_1": "mail", "/folders/f1": "mail", "/sent": "mail", "/compose": "mail",
+		"/calendar": "calendar", "/booking": "calendar", "/contacts/new": "contacts", "/campaigns/cmp_1": "campaigns",
+		"/drive": "drive", "/settings/account": "settings", "/admin": "admin", "/domains": "admin", "/accounts/usr_1": "admin",
+		"/agent": "admin", "/agent/review/r1": "mail",
+	};
+	for (const [path, expected] of Object.entries(sections)) assert.equal(getAppSection(path), expected, path);
+	assert.equal(hasMailSidebar("/starred"), true);
+	assert.equal(hasMailSidebar("/campaigns/new"), false);
 });
 
 test("phones push new screens, pop on back, and switch tabs without a slide", () => {

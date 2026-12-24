@@ -6,6 +6,7 @@ import { clearMailboxClientState } from "@/components/mailbox-provider-utils";
 import { BrandingProvider } from "@/components/branding-provider";
 import type { Branding } from "@/lib/branding/types";
 import { NewMessagePopup } from "@/components/new-message-popup";
+import { CalendarReminderPopups } from "@/components/calendar/reminder-popup";
 import { PwaServiceWorker } from "@/components/pwa-service-worker";
 import { InstallAppPrompt } from "@/components/install-app-prompt";
 import { ThemeSync } from "@/components/theme-sync";
@@ -63,6 +64,9 @@ export function Providers({ children, initialBranding }: { children: React.React
 							notification={realtime.notification}
 							onDismiss={realtime.dismissNotification}
 						/>
+					)}
+					{realtime.reminders.length > 0 && (
+						<CalendarReminderPopups reminders={realtime.reminders} onDismiss={realtime.dismissReminder} />
 					)}
 				</div>
 			</BrandingProvider>

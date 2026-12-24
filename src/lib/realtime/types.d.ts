@@ -15,6 +15,20 @@ export interface AgentDraftNotification {
 	type: "agent_draft";
 }
 
+/** A calendar event whose reminder is due; `eventId` names the occurrence. */
+export interface CalendarReminderNotification {
+	type: "calendar_reminder";
+	eventId: string;
+	title: string;
+	startsAt: string;
+	timeZone: string;
+	location: string;
+	/** Where the notification opens: a path of this app. */
+	url: string;
+	/** The time and place as text, for channels that cannot format it themselves. */
+	summary: string;
+}
+
 export interface MailboxRevisionRow {
 	mailbox_id: string;
 	revision: number;
@@ -34,5 +48,5 @@ export interface RevisionNotification {
 
 export interface RealtimeNotificationRequest {
 	userIds: string[];
-	payload: NewMessageNotification | AgentDraftNotification;
+	payload: NewMessageNotification | AgentDraftNotification | CalendarReminderNotification;
 }

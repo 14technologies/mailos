@@ -44,8 +44,10 @@ export async function PATCH(request: Request, { params }: DomainRoutingRuleRoute
 	if (loaded.error) return loaded.error;
 
 	const body = (await request.json()) as Record<string, unknown>;
+	// Rules on the body, from before those were removed, never match. They can still be switched on and off as they are.
+	const keepsBodyRule = loaded.rule.matchField === "content" && body.matchField === "content";
 	// The rule's own domain always wins, so a request cannot move a rule to another domain.
-	const parsed = domainRoutingRuleSchema.safeParse({ ...body, domainId: loaded.rule.domainId });
+	const parsed = domainRoutingRuleSchema.safeParse({ ...body, domainId: loaded.rule.domainId, ...(keepsBodyRule ? { matchField: "title" } : {}) });
 	if (!parsed.success) {
 		return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 	}
@@ -57,7 +59,7 @@ export async function PATCH(request: Request, { params }: DomainRoutingRuleRoute
 		return NextResponse.json({ error: "Mailbox access is required for the destination" }, { status: 403 });
 	}
 
-	await loaded.db.update(routingRules).set(toRuleColumns(parsed.data)).where(eq(routingRules.id, id));
+	await loaded.db.update(routingRules).set({ ...toRuleColumns(parsed.data), ...(keepsBodyRule ? { matchField: "content" as const } : {}) }).where(eq(routingRules.id, id));
 	return NextResponse.json({ ok: true });
 }
 

@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { PlanLimitMessage } from "@/components/plan-limit-message";
+import { ClientRequestError } from "@/lib/http/client-error";
 import type { ManagedAccount, ManagedDomain, ManagedMailbox } from "../types";
 import {
   addManagedMailbox,
@@ -28,6 +30,7 @@ export default function AccountMailboxesPage() {
   const [domainId, setDomainId] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [planLimit, setPlanLimit] = useState(false);
 
   async function load() {
     const [nextAccount, nextMailboxes, nextDomains] = await Promise.all([
@@ -54,6 +57,7 @@ export default function AccountMailboxesPage() {
     if (!account) return;
     setSaving(true);
     setMessage(null);
+    setPlanLimit(false);
     try {
       await addManagedMailbox(account, { domainId, localPart });
       setLocalPart("");
@@ -62,6 +66,7 @@ export default function AccountMailboxesPage() {
       setMessage(
         error instanceof Error ? error.message : t("account.mailboxes.addFailed"),
       );
+      setPlanLimit(error instanceof ClientRequestError && error.code === "PLAN_LIMIT");
     } finally {
       setSaving(false);
     }
@@ -69,6 +74,7 @@ export default function AccountMailboxesPage() {
 
   async function removeMailbox(mailboxId: string) {
     setMessage(null);
+    setPlanLimit(false);
     try {
       await removeManagedMailbox(mailboxId);
       await load();
@@ -176,7 +182,7 @@ export default function AccountMailboxesPage() {
           </form>
         </div>
       </section>
-      {message && <p role="status" className="text-sm text-neutral-500">{message}</p>}
+      {message && <PlanLimitMessage message={message} planLimit={planLimit} />}
     </div>
   );
 }

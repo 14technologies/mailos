@@ -105,7 +105,8 @@ export function DomainRouting({ domain }: DomainRoutingProps = {}) {
 	function openEdit(rule: DomainRule) {
 		setEditing(rule);
 		setError(null);
-		setForm(ruleToInput(rule));
+		// Body rules no longer exist; editing one offers the subject instead.
+		setForm({ ...ruleToInput(rule), ...(rule.matchField === "content" ? { matchField: "title" as const } : {}) });
 		setDialogOpen(true);
 	}
 
@@ -390,7 +391,7 @@ function RuleSection({
 }) {
 	const { t } = useLanguage();
 	return (
-		<Card className={`${className} border-0 bg-white px-6`}>
+		<Card className={`${className} border-0 bg-white px-6 max-sm:px-0`}>
 			<CardHeader>
 				<div className="flex items-center gap-2">
 					<CardTitle className="text-xs uppercase">{title}</CardTitle>
@@ -409,10 +410,11 @@ function RuleSection({
 						return (
 							<div
 								key={rule.id}
-								className="flex flex-wrap items-center gap-3 rounded-xl border border-neutral-200 px-3 py-2"
+								className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-neutral-200 px-3 py-2"
 							>
 								<Icon className="h-4 w-4 shrink-0 text-neutral-500" />
-								<div className="min-w-0 flex-1">
+								{/* On phones the text gets the full row and the controls sit under it. */}
+								<div className="min-w-0 flex-1 max-sm:basis-[calc(100%-2rem)]">
 									<div className="flex items-center gap-2">
 										<p className="truncate text-sm font-medium">
 											{ruleName}
@@ -424,15 +426,18 @@ function RuleSection({
 											{describeRule(rule, mailboxes, hostname, t)}
 										</p>
 									)}
+									{rule.matchField === "content" && rule.matchValue !== "*" && (
+										<p className="text-xs text-amber-700">{t("routing.bodyRuleNote")}</p>
+									)}
 									<p className="text-xs text-neutral-500">
 										{t("routing.stats", { priority: rule.priority, count: rule.matchCount, last: formatLastMatched(rule.lastMatchedAt, t) })}
 									</p>
 								</div>
-								<Switch checked={rule.enabled} onCheckedChange={() => onToggle(rule)} aria-label={`${t("routing.enableRule")}: ${ruleName}`} />
+								<Switch className="max-sm:ml-7 max-sm:mr-auto" checked={rule.enabled} onCheckedChange={() => onToggle(rule)} aria-label={`${t("routing.enableRule")}: ${ruleName}`} />
 								<Button variant="ghost" size="sm" onClick={() => onEdit(rule)} aria-label={`${t("routing.editRule")}: ${ruleName}`}>
 									<Pencil className="h-4 w-4" />
 								</Button>
-								<Button variant="ghost" size="sm" onClick={() => onDelete(rule.id)} aria-label={`${t("rules.delete")}: ${ruleName}`}>
+								<Button variant="ghost" size="sm" onClick={() => { if (window.confirm(`${t("rules.delete")}: ${ruleName}?`)) onDelete(rule.id); }} aria-label={`${t("rules.delete")}: ${ruleName}`}>
 									<Trash2 className="h-4 w-4 text-red-600" />
 								</Button>
 							</div>

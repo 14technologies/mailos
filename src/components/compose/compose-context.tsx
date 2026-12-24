@@ -8,15 +8,15 @@ export type ComposeNoticeAction = { label: string; onClick: () => void | Promise
 
 export type ComposeNoticePoll = {
 	messageId: string;
-	/** Called once the message is sent, failed or returned to Drafts. */
-	onStatus: (status: "sent" | "failed" | "cancelled") => void;
+	/** Called once the message is sent, failed, returned to Drafts or held by the daily sending limit. */
+	onStatus: (status: "sent" | "failed" | "cancelled" | "held") => void;
 };
 
 export type ComposeNoticeOptions = {
 	actions?: ComposeNoticeAction[];
 	parts?: SendNoticeParts;
-	/** `loading` shows a spinner and stays until the next notice replaces it. */
-	tone?: "success" | "error" | "loading";
+	/** `loading` shows a spinner and stays until the next notice replaces it; `info` is neutral, without one. */
+	tone?: "success" | "error" | "loading" | "info";
 	durationMs?: number;
 	countdown?: { endAt: number };
 	/** Called once when the countdown reaches zero; the callback decides what replaces the toast. */
@@ -43,7 +43,7 @@ export type ComposeNotice = {
 	message: string;
 	parts?: SendNoticeParts;
 	actions: ComposeNoticeAction[];
-	tone: "success" | "error" | "loading";
+	tone: "success" | "error" | "loading" | "info";
 	durationMs: number;
 	countdown?: { endAt: number };
 	onCountdownEnd?: () => void;

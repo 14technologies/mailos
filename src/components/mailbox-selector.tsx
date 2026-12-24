@@ -362,7 +362,7 @@ export function MailboxSelector({ initialUser }: MailboxSelectorProps = {}) {
 								<Check className="h-5 w-5 shrink-0 text-teal-700" />
 							</div>
 							<Link
-								href="/settings/account"
+								href="/settings"
 								onClick={() => setOpen(false)}
 								className="mt-4 flex items-center justify-center gap-2 rounded-full border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-800 hover:bg-[#f2f2f2]"
 							>

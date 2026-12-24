@@ -2,12 +2,7 @@ import { and, eq, gt, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { pushSubscriptions, sessions } from "@/db/schema";
 import type { NewMessageNotification } from "@/lib/realtime/types";
-
-type VapidConfig = {
-	publicKey: string;
-	privateKey: string;
-	subject: string;
-};
+import { getVapidConfig, type VapidConfig } from "./vapid-keys";
 
 type PushSubscriptionKeys = {
 	p256dh: string;
@@ -78,33 +73,8 @@ async function hkdf(
 	return block.slice(0, length);
 }
 
-function parseVapidConfig(env: CloudflareEnv): VapidConfig | null {
-	const publicKey = env.VAPID_PUBLIC_KEY?.trim();
-	const privateKey = env.VAPID_PRIVATE_KEY?.trim();
-	const subject = env.VAPID_SUBJECT?.trim();
-	if (!publicKey || !privateKey || !subject) return null;
-
-	try {
-		const publicBytes = decodeBase64Url(publicKey);
-		const privateBytes = decodeBase64Url(privateKey);
-		const subjectUrl = new URL(subject);
-		if (
-			publicBytes.length !== 65 ||
-			publicBytes[0] !== 4 ||
-			privateBytes.length !== 32 ||
-			!(["mailto:", "https:"] as string[]).includes(subjectUrl.protocol)
-		) {
-			return null;
-		}
-	} catch {
-		return null;
-	}
-
-	return { publicKey, privateKey, subject };
-}
-
-export function getVapidPublicKey(env: CloudflareEnv): string | null {
-	return parseVapidConfig(env)?.publicKey ?? null;
+export async function getVapidPublicKey(env: CloudflareEnv): Promise<string | null> {
+	return (await getVapidConfig(env))?.publicKey ?? null;
 }
 
 export function isSupportedPushEndpoint(endpoint: string): boolean {
@@ -227,6 +197,7 @@ async function sendSubscriptionPush(
 	config: VapidConfig,
 	subscription: { endpoint: string; p256dh: string; auth: string },
 	payload: string,
+	options: PushDeliveryOptions,
 ): Promise<Response> {
 	const body = await encryptPushPayload(subscription, payload);
 	return fetch(subscription.endpoint, {
@@ -235,8 +206,8 @@ async function sendSubscriptionPush(
 			Authorization: await createVapidAuthorization(config, subscription.endpoint),
 			"Content-Encoding": "aes128gcm",
 			"Content-Type": "application/octet-stream",
-			TTL: "86400",
-			Urgency: "normal",
+			TTL: String(options.ttlSeconds ?? 86_400),
+			Urgency: options.urgency ?? "normal",
 		},
 		body: toArrayBuffer(body),
 	});
@@ -247,7 +218,14 @@ export type PushContent = {
 	body: string;
 	tag: string;
 	url: string;
+	/** For calendar reminders: the service worker writes the time in the device's own language. */
+	startsAt?: string;
+	timeZone?: string;
+	location?: string;
 };
+
+/** How long the push service keeps trying (a day by default) and how eagerly it wakes the device. */
+export type PushDeliveryOptions = { ttlSeconds?: number; urgency?: "normal" | "high" };
 
 export async function sendPushNotifications(
 	env: CloudflareEnv,
@@ -271,10 +249,10 @@ export async function sendPushContent(
 	env: CloudflareEnv,
 	userIds: string[],
 	content: PushContent,
+	options: PushDeliveryOptions = {},
 ): Promise<void> {
-	const config = parseVapidConfig(env);
 	const uniqueUserIds = [...new Set(userIds)];
-	if (!config || uniqueUserIds.length === 0) return;
+	if (uniqueUserIds.length === 0) return;
 
 	const db = getDb(env);
 	const subscriptions = await db
@@ -292,6 +270,9 @@ export async function sendPushContent(
 				gt(sessions.expiresAt, new Date()),
 			),
 		);
+	if (subscriptions.length === 0) return;
+	const config = await getVapidConfig(env);
+	if (!config) return;
 
 	const notificationPayload = JSON.stringify({
 		...content,
@@ -303,7 +284,7 @@ export async function sendPushContent(
 		subscriptions.map(async (subscription) => {
 			if (!isSupportedPushEndpoint(subscription.endpoint)) return;
 			try {
-				const response = await sendSubscriptionPush(config, subscription, notificationPayload);
+				const response = await sendSubscriptionPush(config, subscription, notificationPayload, options);
 				if (response.status === 404 || response.status === 410) {
 					await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, subscription.id));
 				} else if (!response.ok) {

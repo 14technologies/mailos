@@ -5,7 +5,7 @@ import { BadgeDollarSign, Bot, Globe2, KeyRound, Mail, Palette, Users } from "@/
 import { useLanguage } from "@/components/language-provider";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { AdminUpdateCard } from "@/components/admin-update-card";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { LicenseNotice } from "../licenses/license-notice";
 import { useCurrentUser } from "@/hooks/use-current-user";
 
 type AdminSection = {
@@ -98,23 +98,20 @@ export default function AdminSettingsPage() {
 					{t("admin.description")}
 				</p>
 			</div>
-			<div className="grid lg:grid-cols-2 gap-4">
+			{user?.isPrimaryAdmin && <LicenseNotice />}
+			<div className="grid gap-x-4 max-md:divide-y max-md:divide-neutral-200 max-md:border-y max-md:border-neutral-200 md:gap-y-4 lg:grid-cols-2">
 				{sections.filter(canSee).map((section) => {
 					const Icon = section.icon;
 
 					return (
 						<Link key={section.href} href={section.href}>
-							<Card className="h-full rounded-3xl border-0 bg-white p-6 transition-colors hover:bg-blue-50/60">
-								<CardHeader className="flex-row items-center gap-4 space-y-0 py-0">
-									<div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-										<Icon className="h-5 w-5" />
-									</div>
-									<h2 className="text-base font-semibold leading-none">{t(section.titleKey)}</h2>
-								</CardHeader>
-								<CardContent className="pt-4">
-									<p className="text-sm text-neutral-500">{t(section.descriptionKey)}</p>
-								</CardContent>
-							</Card>
+							<div className="flex h-full items-start gap-4 bg-white px-1 py-4 hover:bg-neutral-50 md:rounded-2xl md:border md:border-neutral-200 md:p-5">
+								<Icon className="mt-0.5 h-5 w-5 shrink-0 text-neutral-600" />
+								<div className="min-w-0">
+									<h2 className="text-base font-semibold text-neutral-900">{t(section.titleKey)}</h2>
+									<p className="mt-1 text-sm text-neutral-500">{t(section.descriptionKey)}</p>
+								</div>
+							</div>
 						</Link>
 					);
 				})}

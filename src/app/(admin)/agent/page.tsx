@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bot } from "@/components/icons";
+import { Bot, LockKeyhole } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,6 +26,7 @@ export default function AdminAgentPage() {
 	const [enabledSaving, setEnabledSaving] = useState(false);
 	const [enabledStatus, setEnabledStatus] = useState<string | null>(null);
 	const [loaded, setLoaded] = useState(false);
+	const [licensed, setLicensed] = useState(true);
 	const [cloudflareAvailable, setCloudflareAvailable] = useState(false);
 	const [hasSavedKey, setHasSavedKey] = useState(false);
 	const [savedEndpoint, setSavedEndpoint] = useState("");
@@ -40,6 +41,7 @@ export default function AdminAgentPage() {
 		let active = true;
 		void loadAgentAdminSettings().then((data) => {
 			if (!active) return;
+			if (data.licensed === false) { setLicensed(false); return; }
 			setForm({ provider: data.config.provider, preset: data.config.preset, baseUrl: data.config.baseUrl, apiKey: "", model: data.config.models.join(", "), rates: data.config.rates });
 			setAssistantEnabled(data.assistantEnabled);
 			setCloudflareAvailable(data.cloudflareAvailable);
@@ -90,6 +92,14 @@ export default function AdminAgentPage() {
 			setStatus(error instanceof Error ? error.message : t("agentAdmin.saveFailed"));
 		} finally { setSaving(false); }
 	}
+
+	if (!licensed) return <div className="space-y-6">
+		<div><h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("agentAdmin.title")}</h1><p className="mt-2 text-sm text-neutral-500">{t("agentAdmin.description")}</p></div>
+		<Card className="rounded-3xl border-0 bg-white p-6">
+			<CardHeader className="py-0"><CardTitle className="flex items-center gap-2"><LockKeyhole className="h-5 w-5" />{t("agentAdmin.needsPlan")}</CardTitle><CardDescription>{t("agentAdmin.needsPlanHint")}</CardDescription></CardHeader>
+			<CardContent className="pt-6"><Button asChild className="max-md:h-11"><Link href="/licenses">{t("licenses.seePlans")}</Link></Button></CardContent>
+		</Card>
+	</div>;
 
 	return <div className="space-y-6">
 		<div className="flex items-start justify-between gap-4"><div><h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("agentAdmin.title")}</h1><p className="mt-2 text-sm text-neutral-500">{t("agentAdmin.description")}</p></div><Link href="/ai-usage" className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50">{t("agentAdmin.viewUsage")}</Link></div>

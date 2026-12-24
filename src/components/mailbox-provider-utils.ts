@@ -16,6 +16,11 @@ export function isIdentityMailbox(mailbox: Pick<MailboxOption, "type" | "isPrima
 	return mailbox.type === "personal" && !!mailbox.isPrimary;
 }
 
+/** A shared inbox can be given to someone for reading only. */
+export function canSendFrom(mailbox: Pick<MailboxOption, "permission">): boolean {
+	return mailbox.permission !== "read_only";
+}
+
 export function clearMailboxesCache() {
 	cacheGeneration += 1;
 	mailboxesCache = null;

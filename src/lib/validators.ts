@@ -386,7 +386,8 @@ export const domainRoutingRuleSchema = z
 		domainId: z.string().min(1),
 		name: z.string().trim().max(120).optional(),
 		enabled: z.boolean().default(true),
-		matchField: z.enum(["recipient", "sender", "title", "content"]).default("recipient"),
+		// No "content": the body is not read yet when a domain rule is applied.
+		matchField: z.enum(["recipient", "sender", "title"]).default("recipient"),
 		matchOperator: z.enum(["contains", "exact", "starts_with", "ends_with", "regex"]).default("contains"),
 		matchValue: z.string().trim().min(1).max(500),
 		action: z.enum(["store", "forward", "reject"]),

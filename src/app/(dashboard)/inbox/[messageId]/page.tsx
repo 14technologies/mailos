@@ -353,6 +353,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
                     <MessageUnsubscribeButton key={message.id} messageId={message.id} />
                   )}
                 </p>
+                {message.sentByName && <p className="mailos-chat-meta truncate text-xs text-neutral-500">{t("message.sentBy", { name: message.sentByName })}</p>}
                 <MessageRecipientsToggle
                   toAddr={message.toAddr}
                   ccAddr={message.ccAddr}
@@ -387,7 +388,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
               <MessageDetailsPanel message={message} onClose={() => setDetailsOpen(false)} />
             </div>
           )}
-          {scheduledAt && <div className="px-4 sm:px-0 sm:pl-10"><ScheduledSendBanner messageId={message.id} scheduledAt={scheduledAt} onRescheduled={(next) => setData((current) => current ? { ...current, scheduledAt: next } : current)} /></div>}
+          {scheduledAt && <div className="px-4 sm:px-0 sm:pl-10"><ScheduledSendBanner messageId={message.id} scheduledAt={scheduledAt} heldForLimit={data?.heldForLimit} onRescheduled={(next, heldForLimit) => setData((current) => current ? { ...current, scheduledAt: next, heldForLimit } : current)} /></div>}
           <div className="prose max-w-none px-4 text-neutral-900 sm:px-0 sm:pl-16">
             {bodyError ? (
               <div role="alert" className="not-prose rounded-lg border border-neutral-200 bg-neutral-50 p-4">

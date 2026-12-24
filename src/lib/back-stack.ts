@@ -47,7 +47,7 @@ let replaceNext = false;
 let navigateUp: ((path: string) => void) | null = null;
 
 const MAIL_FOLDERS = new Set(["inbox", "all-inboxes", "archived", "drafts", "scheduled", "sent", "snoozed", "spam", "starred", "trash"]);
-const ADMIN_PAGES = new Set(["mailboxes", "domains", "routing", "webhooks", "spam-filter", "connections", "api-keys", "general", "agent", "accounts", "activity", "audit-logs", "backups", "branding", "licenses", "ai-usage"]);
+export const ADMIN_PAGES = new Set(["mailboxes", "domains", "routing", "webhooks", "spam-filter", "connections", "api-keys", "general", "agent", "accounts", "activity", "audit-logs", "backups", "branding", "licenses", "ai-usage"]);
 const LISTS_WITH_DETAILS = new Set(["campaigns", "contacts", "mailboxes", "accounts"]);
 const NO_PARENT = ["/login", "/setup", "/reset-password", "/offline", "/oauth"];
 
@@ -61,7 +61,8 @@ export function parentPath(path: string): string | null {
 	// Admin pages go up to the admin overview; a detail page anywhere goes up to its own list.
 	if (ADMIN_PAGES.has(parts[0]) && parts.length === 1) return "/admin";
 	if (LISTS_WITH_DETAILS.has(parts[0]) && parts.length >= 2) return "/" + parts.slice(0, parts[0] === "accounts" && parts.length > 2 ? 2 : 1).join("/");
-	if (parts[0] === "settings" && parts.length >= 3) return `/settings/${parts[1]}`;
+	// Settings open from their list on phones, as in iPhone Settings.
+	if (parts[0] === "settings" && parts.length >= 2) return parts.length >= 3 ? `/settings/${parts[1]}` : "/settings";
 	return "/inbox";
 }
 
@@ -116,7 +117,9 @@ export function goBackInApp(): boolean {
 		window.history.back();
 		return true;
 	}
-	const up = parentPath(current);
+	let up = parentPath(current);
+	// Wider screens show the list of settings beside the page, so the list has no page of its own there.
+	if (up === "/settings" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches) up = "/inbox";
 	if (up && navigateUp) {
 		replaceNext = true;
 		navigateUp(up);

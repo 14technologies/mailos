@@ -86,7 +86,7 @@ export async function restoreAccount(env: CloudflareEnv, actor: SessionUser, id:
 	if (!target.deletedAt) return { ok: false, status: 409, error: "Account is not deleted" };
 	if (!isPrimaryAdmin(actor) && target.role === "admin") return { ok: false, status: 403, error: "Only the primary admin can manage admin accounts" };
 	const seatError = await getAccountSeatError(env);
-	if (seatError) return { ok: false, status: 403, error: seatError };
+	if (seatError) return { ok: false, status: 403, error: seatError, code: "PLAN_LIMIT" };
 	await db.update(users).set({ deletedAt: null, disabled: false }).where(eq(users.id, id));
 	return { ok: true, deleted: 0 };
 }

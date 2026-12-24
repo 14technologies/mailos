@@ -45,10 +45,12 @@ export async function isForwardedMarkerValid(env: CloudflareEnv, value: string |
 export async function getAccountForwardingDestination(
 	env: CloudflareEnv,
 	recipient: string,
+	/** Sender and subject, so a rule that picks the mailbox by them picks the same one here. */
+	message: { from?: string | null; subject?: string | null } = {},
 ): Promise<string | null> {
 	if (!(await getLicenseEntitlements(env)).canForwardEmail) return null;
 	const db = getDb(env);
-	const decision = await resolveInboundAddress(db, recipient);
+	const decision = await resolveInboundAddress(db, recipient, message.from, { subject: message.subject });
 	if (!decision?.mailbox) return null;
 	const [account] = await db
 		.select({ forwardingEmail: users.forwardingEmail })

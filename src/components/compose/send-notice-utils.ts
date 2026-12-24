@@ -4,16 +4,21 @@ export type SendResult = {
 	undoSeconds?: number;
 	undoRemainingMs?: number;
 	scheduledAt?: string;
+	/** Today's sending limit is reached; the message waits in Scheduled until `scheduledAt`. */
+	held?: boolean;
 };
 
 export type SendNoticePlan =
 	| { kind: "undo"; messageId: string; endAt: number; durationMs: number }
 	| { kind: "sending"; messageId: string }
+	| { kind: "held"; messageId: string }
 	| { kind: "scheduled"; messageId: string; scheduledAt: string | null }
 	| { kind: "sent" };
 
 /** A scheduled-send toast carries a cancel action, so give it longer than the 3.2s default. */
 export const SCHEDULED_NOTICE_MS = 8000;
+/** The held notice explains a delay and carries a link, so it stays longer. */
+export const HELD_NOTICE_MS = 12_000;
 /** Confirmation toasts carry a link, so leave enough time to notice and click it. */
 export const SENT_NOTICE_MS = 8000;
 /** How long the toast waits for the queue to report a delivered or failed message. */
@@ -62,6 +67,7 @@ export function splitSendTemplate(template: string, countdown: boolean): SendNot
  */
 export function resolveSendNotice(result: SendResult, now = Date.now()): SendNoticePlan {
 	if (!result.messageId) return { kind: "sent" };
+	if (result.held) return { kind: "held", messageId: result.messageId };
 	if (result.undoSeconds) {
 		const remaining = typeof result.undoRemainingMs === "number" && Number.isFinite(result.undoRemainingMs)
 			? result.undoRemainingMs

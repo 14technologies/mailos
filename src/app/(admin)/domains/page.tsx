@@ -24,7 +24,8 @@ import DomainItemCard from "./DomainItemCard";
 import SendingOverflowSection from "./SendingOverflowSection";
 import { SectionRowSkeleton } from "@/components/page-skeletons";
 import { checkDomain } from "./utils";
-import { confirmMxReplacement, createDomain, isMxConflictError } from "./api";
+import { confirmMxReplacement, createDomain, isMxConflictError, isPlanLimitError } from "./api";
+import { PlanLimitMessage } from "@/components/plan-limit-message";
 
 export default function DomainsPage() {
   const { t } = useLanguage();
@@ -396,8 +397,8 @@ export default function DomainsPage() {
               )}
               {create.isError && (
                 <div className="space-y-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
-                  <p>{(create.error as Error).message}</p>
-                  {!isMxConflictError(create.error) && (
+                  <PlanLimitMessage message={(create.error as Error).message} planLimit={isPlanLimitError(create.error)} />
+                  {!isMxConflictError(create.error) && !isPlanLimitError(create.error) && (
                     <div className="space-y-2">
                       <p className="font-medium">
                         {t("domains.tokenPermissions")}

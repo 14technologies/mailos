@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { RouteLoadingBarPortal } from "@/components/route-loading-bar-portal";
 import { authFetch } from "@/lib/auth/client";
 import { getUserTimeZone } from "@/lib/time/utils";
-import { useSidebar } from "@/components/sidebar-state";
 import { UpcomingSidebar } from "../upcoming-sidebar";
 import { BookingEditor } from "./booking-editor";
 import { BookingListSkeleton } from "./booking-list-skeleton";
@@ -21,8 +20,6 @@ import { availabilityLabel, durationLabel, emptyBookingForm, formFromEvent } fro
 
 export default function BookingsPage() {
 	const { t } = useLanguage();
-	const { minimal: sidebarMinimal, mobile } = useSidebar();
-	const minimal = sidebarMinimal || mobile;
 	const [events, setEvents] = useState<BookingEvent[]>([]);
 	const [username, setUsername] = useState("");
 	const [hosts, setHosts] = useState<BookingHost[]>([]);
@@ -111,11 +108,11 @@ export default function BookingsPage() {
 		catch { toast.error(t("booking.copyFailed")); }
 	}
 
-	return <div className={clsx("flex h-full min-h-0 flex-col bg-[#f7f7f7] pl-3 max-md:pl-0 transition-[gap] duration-200 ease-in-out motion-reduce:transition-none lg:flex-row", minimal ? "gap-0" : "gap-3")}>
+	return <div className="flex h-full min-h-0 flex-col bg-white lg:flex-row">
 		<Toaster position="bottom-left" />
 		{loading && <RouteLoadingBarPortal />}
 		<UpcomingSidebar />
-		<section className="min-h-0 min-w-0 flex-1 overflow-hidden overscroll-contain max-md:rounded-t-3xl max-md:bg-white">
+		<section className="min-h-0 min-w-0 flex-1 overflow-hidden overscroll-contain bg-white">
 			<div className="flex h-full min-h-0 min-w-0">
 				<div className="min-w-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable">
 					<div className="mx-auto max-w-6xl px-5 md:px-8">

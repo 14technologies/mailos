@@ -24,7 +24,7 @@ type AccountAdminActor = {
 /** Shared by dashboard and admin API/MCP account creation. */
 export async function createAccountResponse(env: CloudflareEnv, actor: AccountAdminActor, input: CreateUserAccountInput) {
 	const seatError = await getAccountSeatError(env);
-	if (seatError) return NextResponse.json({ error: seatError }, { status: 403 });
+	if (seatError) return NextResponse.json({ error: seatError, code: "PLAN_LIMIT" }, { status: 403 });
 	const db = getDb(env);
 	const adminUserId = actor.id;
 	const domainOwnerIds = domainOwnerIdsForAdmin(actor);
@@ -62,7 +62,7 @@ export async function createAccountResponse(env: CloudflareEnv, actor: AccountAd
 	}
 
 	const mailboxLimitError = await getMailboxLimitError(env);
-	if (mailboxLimitError) return NextResponse.json({ error: mailboxLimitError, code: "MAILBOX_LIMIT" }, { status: 403 });
+	if (mailboxLimitError) return NextResponse.json({ error: mailboxLimitError, code: "PLAN_LIMIT" }, { status: 403 });
 
 	const userId = newId("usr");
 	const mailboxId = newId("mbx");

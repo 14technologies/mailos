@@ -200,8 +200,8 @@ export async function addManagedMailbox(
 			type: "personal",
 		}),
 	});
-	const data = (await response.json()) as { error?: string };
-	if (!response.ok) throw new Error(data.error ?? "Unable to add mailbox");
+	const data = (await response.json()) as { error?: string; code?: string };
+	if (!response.ok) throw requestError(data, "Unable to add mailbox");
 }
 
 export async function removeManagedMailbox(mailboxId: string): Promise<void> {
