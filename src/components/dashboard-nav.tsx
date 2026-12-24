@@ -7,6 +7,7 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
+  ChevronDown,
   Archive,
   CalendarClock,
   Clock,
@@ -94,8 +95,9 @@ function NavToggle({ expanded, onClick, collapsedLabel, expandedLabel }: { expan
       type="button"
       onClick={onClick}
       aria-expanded={expanded}
-      className="mailos-nav-item flex h-9 w-full items-center ps-[44px] text-start text-sm text-neutral-700 max-md:min-h-11 max-md:ps-[48px] max-md:text-base"
+      className="mailos-nav-item flex h-9 w-full items-center gap-3 ps-4 text-start text-sm text-neutral-700 max-md:min-h-11 max-md:text-base"
     >
+      <ChevronDown aria-hidden className={cn("h-4 w-4 shrink-0 transition-transform", expanded && "rotate-180")} />
       {expanded ? (expandedLabel ?? t("navigation.less")) : (collapsedLabel ?? t("navigation.more"))}
     </button>
   );

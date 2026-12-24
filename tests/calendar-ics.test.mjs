@@ -76,3 +76,9 @@ test("a cancellation keeps the ID and says so", () => {
 	const list = lines(event(), { method: "CANCEL" });
 	for (const line of ["METHOD:CANCEL", "UID:evt_1@mailos", "STATUS:CANCELLED"]) has(list, line);
 });
+
+test("a zone written as a fixed offset is quoted, because it has a colon", () => {
+	const list = lines(event({ timeZone: "+05:30", repeat: "daily" }));
+	has(list, "TZID:+05:30");
+	has(list, 'DTSTART;TZID="+05:30":20260114T143000');
+});

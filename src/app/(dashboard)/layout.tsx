@@ -21,6 +21,7 @@ import { AgentPanel } from "@/components/agent/agent-panel";
 import { AssistantOpenContext } from "@/components/agent/assistant-open-state";
 import { Button } from "@/components/ui/button";
 import { DnsSkippedBanner } from "@/components/dns-skipped-banner";
+import { TurnOnSendingBanner } from "@/components/turn-on-sending-banner";
 import { LicenseIndicator } from "@/components/license-indicator";
 import { DashboardNav } from "@/components/dashboard-nav";
 import { SidebarProvider } from "@/components/sidebar-state";
@@ -86,6 +87,7 @@ export default function DashboardLayout({
                       <MailboxSelector />
                     </header>
                     <DnsSkippedBanner />
+                    <TurnOnSendingBanner />
                     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
                       <AssistantOpenContext.Provider value={assistantVisible}>
                         <ScreenMain className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-y-auto bg-white overscroll-contain scrollbar-gutter-stable" aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>

@@ -62,13 +62,15 @@ function statusRole(status: string): SystemRole | null {
 	return null;
 }
 
-function rights(mailbox: AccessibleMailbox, system: boolean) {
+function rights(mailbox: AccessibleMailbox, system: boolean, role: SystemRole | null = null) {
 	const canWrite = mailbox.permission !== "read_only";
+	// Same rule as Email/set: without full access a member only fills and empties their own drafts.
+	const canMove = mailbox.permission === "full_access" || (canWrite && role === "drafts");
 	const canSend = mailbox.permission === "send_as" || mailbox.permission === "send_on_behalf" || mailbox.permission === "full_access";
 	return {
 		mayReadItems: true,
-		mayAddItems: canWrite,
-		mayRemoveItems: canWrite,
+		mayAddItems: canMove,
+		mayRemoveItems: canMove,
 		maySetSeen: canWrite,
 		maySetKeywords: canWrite,
 		mayCreateChild: mailbox.permission === "full_access",
@@ -116,7 +118,7 @@ export async function buildAllMailboxes(ctx: JmapContext) {
 				unreadEmails: role === "inbox" ? c.unread : 0,
 				totalThreads: c.total,
 				unreadThreads: role === "inbox" ? c.unread : 0,
-				myRights: rights(mailbox, true),
+				myRights: rights(mailbox, true, role),
 				isSubscribed: true,
 			});
 		}

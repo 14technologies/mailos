@@ -83,3 +83,14 @@ test("S3-compatible storage only creates, and falls back where conditional write
 		assert.equal(objects.get(`/one-${mode}`), "first");
 	}
 });
+
+test("a stored pair survives a download that breaks off, an unusable file is replaced", async () => {
+	const env = newEnv();
+	const config = await (await newServer()).getVapidConfig(env);
+	const { BUCKET } = env;
+	const broken = { put: BUCKET.put.bind(BUCKET), get: async () => { const fail = async () => { throw new Error("connection lost"); }; return { json: fail, text: fail }; } };
+	assert.equal(await (await newServer()).getVapidConfig({ ...env, BUCKET: broken }), null);
+	assert.deepEqual(await (await newServer()).getVapidConfig(env), config, "browsers stay subscribed");
+	await BUCKET.put("config/web-push-keys", "{");
+	assert.equal(bytes((await (await newServer()).getVapidConfig(env)).publicKey).length, 65);
+});

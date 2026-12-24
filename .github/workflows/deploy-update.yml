@@ -52,7 +52,14 @@ jobs:
 
           # Keep the installation repository's commit history while replacing
           # its complete tracked tree with the current upstream tree.
+          installed_config="${RUNNER_TEMP}/wrangler.installed.jsonc"
+          if [ -f wrangler.jsonc ]; then cp wrangler.jsonc "${installed_config}"; fi
           git read-tree --reset -u "${upstream_ref}"
+          # wrangler.jsonc names this installation's own database, bucket, queues and address.
+          if [ -f "${installed_config}" ]; then
+            node scripts/keep-install-config.mjs "${installed_config}" wrangler.jsonc
+            git add wrangler.jsonc
+          fi
           if git diff --cached --quiet; then
             echo "Repository is already up to date."
             exit 0

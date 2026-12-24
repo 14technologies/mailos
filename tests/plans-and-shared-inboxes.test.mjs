@@ -31,6 +31,8 @@ await build({
 			export * as v1Account from "./src/app/api/v1/accounts/[id]/route.ts";
 			export * as general from "./src/app/api/admin/general/route.ts";
 			export * as agent from "./src/app/api/admin/agent/route.ts";
+			export { getDb } from "./src/db/index.ts";
+			export { emailSet } from "./src/lib/jmap/emails.ts";
 		`,
 		resolveDir: root,
 		sourcefile: "plans-shared-entry.ts",
@@ -118,6 +120,17 @@ test("the v1 API cannot go past the login limit by enabling a disabled account",
 	assert.equal((await app.v1Accounts.POST(f.request("/api/v1/accounts", "POST", newAccount, f.apiKey))).status, 403);
 });
 
+test("an admin key stops managing logins when its owner is no longer the primary admin", async t => {
+	const f = await fixture(t, "team");
+	f.sql.exec("UPDATE users SET is_primary_admin=0, can_manage_users=0 WHERE id='owner'");
+	const reset = await app.v1Account.PATCH(f.request("/api/v1/accounts/sam", "PATCH", { ...details, disabled: false, password: "a-new-password-1" }, f.apiKey), context("sam"));
+	assert.equal(reset.status, 403);
+	assert.equal(f.sql.prepare("SELECT password_hash FROM users WHERE id='sam'").get().password_hash, "hash");
+	assert.equal((await app.v1Accounts.POST(f.request("/api/v1/accounts", "POST", newAccount, f.apiKey))).status, 403);
+	f.sql.exec("UPDATE users SET can_manage_users=1 WHERE id='owner'");
+	assert.equal((await app.v1Account.PATCH(f.request("/api/v1/accounts/sam", "PATCH", details, f.apiKey), context("sam"))).status, 200);
+});
+
 test("mailbox and domain limits carry the code the See plans link needs", async t => {
 	const f = await fixture(t, "community");
 	const shared = await app.mailboxes.POST(f.request("/api/mailboxes", "POST", { type: "shared", domainId: "one", localPart: "team", displayName: "Team" }));
@@ -140,6 +153,29 @@ test("a shared inbox member gets the chosen permission and it can be changed", a
 	assert.equal(f.sql.prepare("SELECT count(*) AS total FROM mailbox_access").get().total, 1);
 	assert.equal((await mine()).length, 2, "it can still be read");
 	assert.deepEqual((await mine()).filter(app.canSendFrom).map((item) => item.id), ["m-sam"], "and is not offered as From");
+});
+
+test("a member who can read and send cannot move or delete shared mail through a mail app", async t => {
+	const f = await fixture(t, "team");
+	const message = f.sql.prepare("INSERT INTO messages (id,user_id,mailbox_id,direction,from_addr,to_addr,status,read,starred,created_at) VALUES (?,?,'m-shared',?,'a@example.org','support@one.test',?,0,0,1)");
+	message.run("new", "owner", "inbound", "received");
+	message.run("binned", "owner", "inbound", "trash");
+	message.run("my-draft", "sam", "outbound", "draft");
+	message.run("their-draft", "owner", "outbound", "draft");
+	const user = { id: "sam", email: "sam@one.test", role: "user" };
+	const emailSet = async (args) => app.emailSet({ env: f.env, db: app.getDb(f.env), auth: { userId: "sam", email: user.email, scopes: ["jmap"], mailboxIds: null, user }, accountId: "sam", origin: "https://mail.test", createdIds: {}, memo: null }, args);
+	const status = (id) => f.sql.prepare("SELECT status FROM messages WHERE id=?").get(id)?.status;
+	const grant = (permission) => app.access.POST(f.request("/api/mailboxes/m-shared/access", "POST", { userId: "sam", permission }), context("m-shared"));
+	await grant("send_as");
+	const moved = await emailSet({ update: { new: { mailboxIds: { "m-shared~trash": true } }, binned: { "keywords/$seen": true } }, destroy: ["binned", "their-draft", "my-draft"] });
+	assert.equal(moved.notUpdated.new?.type, "forbidden");
+	assert.equal(moved.updated.binned, null, "marking as read is part of reading");
+	assert.deepEqual([moved.notDestroyed.binned?.type, moved.notDestroyed["their-draft"]?.type], ["forbidden", "forbidden"]);
+	assert.deepEqual(moved.destroyed, ["my-draft"], "their own draft is theirs to discard");
+	assert.deepEqual(["new", "binned", "their-draft", "my-draft"].map(status), ["received", "trash", "draft", undefined]);
+	await grant("full_access");
+	const full = await emailSet({ update: { new: { mailboxIds: { "m-shared~trash": true } } }, destroy: ["binned"] });
+	assert.deepEqual([full.destroyed, status("new"), status("binned")], [["binned"], "trash", undefined]);
 });
 
 test("mail sent from a shared inbox names the person who sent it", async t => {

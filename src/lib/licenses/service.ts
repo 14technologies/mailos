@@ -136,13 +136,15 @@ export async function activateLicense(env: CloudflareEnv, licenseKey: string, in
 
 	const now = new Date();
 	const licenseKeyHash = await hashLicenseKey(licenseKey);
-	const previousKey = settings.licenseKeyHash === licenseKeyHash ? null : await readSavedKey(env, settings).catch(() => null);
+	const savedKey = settings.licenseKeyHash === licenseKeyHash ? null : await readSavedKey(env, settings).catch(() => null);
+	// The store reads a key in any letter case, so the same key typed differently must not be released below.
+	const previousKey = savedKey?.toUpperCase() === licenseKey.toUpperCase() ? null : savedKey;
 	await getDb(env)
 		.update(licenseSettings)
 		.set({
 			...replyValues(result, now),
 			licenseKeyHash,
-			licenseKeyEncrypted: await encryptKey(env, licenseKey),
+			licenseKeyEncrypted: await encryptKey(env, licenseKey) ?? (settings.licenseKeyHash === licenseKeyHash ? settings.licenseKeyEncrypted : null),
 			instanceUrl,
 			plan,
 			features: "[]",
@@ -187,7 +189,7 @@ export async function validateLicense(env: CloudflareEnv, enteredKey: string, in
 		.update(licenseSettings)
 		.set({
 			...replyValues(result, new Date()),
-			licenseKeyEncrypted: await encryptKey(env, licenseKey),
+			licenseKeyEncrypted: await encryptKey(env, licenseKey) ?? settings.licenseKeyEncrypted,
 			...(settings.instanceUrl ? {} : { instanceUrl }),
 		})
 		.where(eq(licenseSettings.id, LICENSE_SETTINGS_ID));
@@ -207,6 +209,10 @@ export async function deactivateLicense(env: CloudflareEnv, enteredKey = ""): Pr
 	// site activation on 14technologies.com through this installation.
 	if (enteredKey && settings.licenseKeyHash !== await hashLicenseKey(enteredKey)) throw new Error("This key does not match the activated license");
 	const licenseKey = enteredKey || await readSavedKey(env, settings) || "";
+	if (!licenseKey && settings.licenseKeyEncrypted) {
+		// For example after a restore on another server: the store must hear about it, or the key stays in use.
+		throw new Error("The saved key cannot be read on this server. Enter the license key to free it.");
+	}
 	await askStore(env, "deactivate", settings, licenseKey, plan, settings.instanceUrl ?? "");
 	const now = new Date();
 	await getDb(env)

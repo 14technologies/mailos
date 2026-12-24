@@ -257,7 +257,7 @@ function MessageDetailContent({ messageId }: { messageId: string }) {
 						href={getMessageBackHref(message.direction, message.status)}
 						className="rounded-full p-2 text-neutral-600 hover:bg-neutral-100"
 					>
-						<ArrowLeft className="h-5 w-5" />
+						<ArrowLeft className="h-5 w-5 rtl:rotate-180" />
 					</Link>
 				</div> */}
       <MessageActions

@@ -43,7 +43,7 @@ export function DeactivateDialog({ license, disabled, onDeactivated }: { license
 					<DialogDescription>{t("licenses.deactivateBody")}</DialogDescription>
 				</DialogHeader>
 				<form onSubmit={submit} className="space-y-4">
-					{license.keySaved ? (
+					{license.keySaved && !error ? (
 						<p className="text-sm text-neutral-700">{t("licenses.deactivateFrees")}</p>
 					) : (
 						<div className="space-y-2">

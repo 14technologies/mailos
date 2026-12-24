@@ -10,6 +10,7 @@ import type { CalendarEventRouteParams } from "./types";
 import { normalizeCalendarColor } from "@/lib/calendar/colors";
 import { normalizeReminderMinutes } from "@/lib/calendar/reminder-utils";
 import { DEFAULT_REPEAT_DAYS, normalizeCalendarRepeat, normalizeCalendarRepeatDays, parseCalendarOccurrenceId, parseCalendarRepeatDays, parseExcludedOccurrences } from "@/lib/calendar/recurrence";
+import { expandToolEvents } from "@/lib/calendar/tool-occurrences";
 import { newId } from "@/lib/ids";
 import { getRequestTimeZone, normalizeTimeZone } from "@/lib/time/utils";
 import { authorizeCalendarRequest, calendarKeyCanSendInvitations } from "@/lib/calendar/api-auth";
@@ -66,8 +67,9 @@ export async function PATCH(request: Request, { params }: CalendarEventRoutePara
 	const event = { ...existing, mailboxId: invitesFrom, timeZone, title: input.title.trim(), description: input.description?.trim() ?? "", location: input.location?.trim() ?? "", attendees: JSON.stringify(attendees), color: normalizeCalendarColor(input.color ?? existing.color), repeat, repeatDays: JSON.stringify(repeatDays), repeatAnchorDay: repeatAnchorDay ?? null, repeatUntil: repeat === "none" ? null : existing.repeatUntil, reminderMinutes, lastRemindedStart, startsAt, endsAt, updatedAt: now };
 	const splitAt = existing.repeat !== "none" && effectiveFrom && effectiveFrom > existing.startsAt ? effectiveFrom : null;
 	const earlier = splitAt ? { ...existing, repeatUntil: splitAt } : null;
-	// Both parts are still ahead only when the change starts at a later date; otherwise the earlier part is history.
-	const continues = !!earlier && !!nextOccurrence(earlier, now);
+	// Both parts are still ahead only when the change starts at a later date; otherwise the earlier part is history,
+	// also while one of its dates is going on right now.
+	const continues = !!earlier && !!splitAt && expandToolEvents([earlier], now, splitAt).some((date) => Date.parse(date.startsAt) > now.getTime());
 	const changed = { mailboxId: event.mailboxId, title: event.title, description: event.description, location: event.location, attendees: event.attendees, color: event.color, repeat, repeatDays: event.repeatDays, repeatAnchorDay: event.repeatAnchorDay, repeatUntil: event.repeatUntil, reminderMinutes, lastRemindedStart, timeZone, startsAt, endsAt, updatedAt: now };
 	const next = continues ? { ...event, id: newId("evt"), createdAt: now } : event;
 	if (continues) {
@@ -111,7 +113,11 @@ export async function DELETE(request: Request, { params }: CalendarEventRoutePar
 	const now = new Date();
 	const shortened = existing.repeat !== "none" && effectiveFrom && effectiveFrom > existing.startsAt ? { ...existing, repeatUntil: effectiveFrom, updatedAt: now } : null;
 	if (shortened) await db.update(calendarEvents).set({ repeatUntil: shortened.repeatUntil, updatedAt: now }).where(eq(calendarEvents.id, existing.id));
-	else await db.delete(calendarEvents).where(eq(calendarEvents.id, existing.id));
+	else {
+		// Of two requests at once only the one that removed the event tells the guests.
+		const removed = await db.delete(calendarEvents).where(eq(calendarEvents.id, existing.id)).returning({ id: calendarEvents.id });
+		if (!removed.length) return NextResponse.json({ error: "Event not found" }, { status: 404 });
+	}
 
 	const guests = storedGuests(existing);
 	// Guests only hear about dates still ahead. A key without the send permission deletes quietly, as before.

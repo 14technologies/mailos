@@ -60,9 +60,10 @@ export async function dispatchWebhooks(
 			inArray(webhooks.userId, db.select({ id: users.id }).from(users).where(and(eq(users.role, "admin"), eq(users.isPrimaryAdmin, true)))),
 		));
 
-	for (const hook of hooks) {
-		if (!hook.enabled) continue;
-		if (!parseWebhookEvents(hook.events).includes(eventType)) continue;
+	// All at once: the mail waits for this, so a slow endpoint must not add its wait to that of the others.
+	await Promise.all(hooks.map(async (hook) => {
+		if (!hook.enabled) return;
+		if (!parseWebhookEvents(hook.events).includes(eventType)) return;
 
 		try {
 			const body = JSON.stringify({ type: eventType, data: payload });
@@ -71,7 +72,7 @@ export async function dispatchWebhooks(
 		} catch (error) {
 			console.error(`Webhook dispatch failed for ${hook.id}`, error);
 		}
-	}
+	}));
 }
 
 type PendingDelivery = Pick<DeliveryRow, "id" | "payload" | "eventType" | "attempts">;

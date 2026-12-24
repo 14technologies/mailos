@@ -870,7 +870,7 @@ export function ComposeForm({
 
 	const editorToolbarStart = (
 			<div className="flex items-center max-md:contents">
-				<Button type="button" variant="secondary" size="sm" onClick={dismiss} className="md:hidden max-md:h-10 max-md:px-3.5 max-md:text-[15px]">
+				<Button type="button" variant="secondary" size="sm" onClick={dismiss} className={cn("max-md:h-10 max-md:px-3.5 max-md:text-[15px]", mode === "popup" ? "md:hidden" : "hidden")}>
 					{t("common.cancel")}
 				</Button>
 				<div className="flex items-center max-md:order-last max-md:ml-auto">

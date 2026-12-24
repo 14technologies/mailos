@@ -90,7 +90,9 @@ function timeLines(event: EventRow): { timeZone: string[]; event: string[] } {
 	if (!first) return { timeZone: [], event: [`DTSTART:${formatUtc(event.startsAt)}`, `DTEND:${formatUtc(event.endsAt)}`] };
 	const zone = normalizeTimeZone(event.timeZone);
 	const utc = zone === "UTC";
-	const local = (name: string, value: Date) => utc ? `${name}:${formatUtc(value)}` : `${name};TZID=${zone}:${formatLocalTime(zonedDateFields(value, zone))}`;
+	// A fixed offset such as "+05:30" is a valid zone name, but its colon would end the parameter.
+	const zoneName = zone.includes(":") ? parameter(zone) : zone;
+	const local = (name: string, value: Date) => utc ? `${name}:${formatUtc(value)}` : `${name};TZID=${zoneName}:${formatLocalTime(zonedDateFields(value, zone))}`;
 	const skipped = parseExcludedOccurrences(event.excludedOccurrences)
 		.filter((time) => time > first.startsAt.getTime() && (!event.repeatUntil || time < event.repeatUntil.getTime()))
 		.sort((a, b) => a - b);

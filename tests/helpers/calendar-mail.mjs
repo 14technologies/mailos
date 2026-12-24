@@ -21,6 +21,7 @@ await build({
 			export { POST as createEvent } from "./src/app/api/calendar/events/route.ts";
 			export { PATCH as updateEvent, DELETE as deleteEvent } from "./src/app/api/calendar/events/[eventId]/route.ts";
 			export { GET as bookingPage, POST as book } from "./src/app/api/public/booking/[eventId]/route.ts";
+			export { runCalendarTool } from "./src/lib/calendar/tools.ts";
 			export { getDb } from "./src/db/index.ts";
 			export { users } from "./src/db/schema/index.ts";
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
@@ -82,6 +83,8 @@ export async function createCalendarFixture(t) {
 		create: (body, headers) => call(app.createEvent, "POST", body, undefined, headers),
 		update: (id, body, headers) => call(app.updateEvent, "PATCH", body, id, headers),
 		remove: (id, body = {}, headers) => call(app.deleteEvent, "DELETE", body, id, headers),
+		/** An assistant's change, after the user approved it. */
+		approveTool: (name, input) => app.runCalendarTool({ env, user: context.user, confirmed: true }, name, input),
 		slots: async (id) => (await (await app.bookingPage(new Request("https://mail.example.com/api"), { params: Promise.resolve({ eventId: id }) })).json()).slots,
 		book: (id, body) => call(app.book, "POST", body, id),
 		events: () => raw.prepare("SELECT * FROM calendar_events ORDER BY rowid").all(),

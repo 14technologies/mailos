@@ -15,7 +15,7 @@ await build({
 			export { processOutboundQueue, sendEmail, sendScheduledMessageNow } from "./src/lib/email/send.ts";
 			export { getHeldSends, rescheduleScheduledSend } from "./src/lib/email/scheduled.ts";
 			export { sweepOutboundJobs } from "./src/lib/email/outbound-sweep.ts";
-			export { createCampaign, getCampaign, runCampaign, setCampaignState, unsubscribeByToken, updateCampaign, chunkRecipients } from "./src/lib/campaigns/service.ts";
+			export { createCampaign, getCampaign, runCampaign, runCampaignSends, setCampaignState, unsubscribeByToken, updateCampaign, chunkRecipients } from "./src/lib/campaigns/service.ts";
 			export { planAfter } from "./src/lib/campaigns/delivery.ts";
 			export { getDb } from "./src/db/index.ts";
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
@@ -138,6 +138,7 @@ test("a stuck job is sent again only when it had not reached a sending service",
 	const during = await schedule();
 	const unknown = await schedule();
 	raw.prepare("UPDATE outbound_jobs SET status = 'sending'").run();
+	raw.prepare("UPDATE outbound_jobs SET error = 'claimed' WHERE message_id = ?").run(before.messageId);
 	raw.prepare("UPDATE outbound_jobs SET error = 'handed-off' WHERE message_id = ?").run(during.messageId);
 	for (const { messageId } of [before, during]) age(messageId, { scheduled: 30 * MINUTE, updated: 30 * MINUTE });
 	age(unknown.messageId, { scheduled: 48 * 60 * MINUTE, updated: 48 * 60 * MINUTE });
@@ -149,6 +150,30 @@ test("a stuck job is sent again only when it had not reached a sending service",
 		assert.match(job(messageId).error, /cannot tell whether/);
 	}
 	await app.processOutboundQueue(env, queue[0].body);
+	assert.equal(delivered.length, 1);
+});
+
+test("a job that an older version was sending when it was stopped is not sent again", async (t) => {
+	const { env, raw, queue, message, job, schedule, age } = await createFixture(t);
+	const { messageId } = await schedule();
+	// Older versions left no mark at all, whether or not the email had gone out.
+	raw.prepare("UPDATE outbound_jobs SET status = 'sending', error = NULL").run();
+	age(messageId, { scheduled: 30 * MINUTE, updated: 30 * MINUTE });
+	queue.length = 0;
+	await app.sweepOutboundJobs(env);
+	assert.equal(queue.length, 0);
+	assert.equal(message(messageId).status, "failed");
+	assert.match(job(messageId).error, /cannot tell whether/);
+});
+
+test("a job put back by the sweep is not shown as held by the daily limit", async (t) => {
+	const { env, raw, delivered, queue, schedule, age } = await createFixture(t);
+	const { messageId } = await schedule();
+	raw.prepare("UPDATE outbound_jobs SET status = 'sending', error = 'claimed'").run();
+	age(messageId, { scheduled: 30 * MINUTE, updated: 30 * MINUTE });
+	await app.sweepOutboundJobs(env);
+	assert.equal((await app.getHeldSends(app.getDb(env), [messageId])).size, 0);
+	await app.processOutboundQueue(env, queue.at(-1).body);
 	assert.equal(delivered.length, 1);
 });
 
@@ -288,6 +313,78 @@ test("the unsubscribe list and a pause are checked again just before delivery", 
 	await app.processOutboundQueue(env, queue.at(-1).body);
 	assert.equal(delivered.length, 0);
 	assert.equal(recipient().status, "pending");
+});
+
+/** A started campaign whose queued job was written by a version that did not name the recipient in it, as after an update of a Node server. */
+async function startOldCampaign(fixture) {
+	const { env, raw, queue } = fixture;
+	const campaign = await app.createCampaign(env, "u1", campaignInput(people(1)), "https://mail.example.com");
+	await app.setCampaignState(env, "u1", campaign.id, "start");
+	raw.prepare("UPDATE outbound_jobs SET payload = json_remove(payload, '$.campaignRecipientId')").run();
+	queue.length = 0;
+	const recipient = () => raw.prepare("SELECT * FROM campaign_recipients").get();
+	const late = (ms) => {
+		fixture.age(recipient().message_id, { scheduled: ms, updated: ms });
+		raw.prepare("UPDATE campaign_recipients SET scheduled_for = ?").run(seconds(new Date(Date.now() - ms)));
+	};
+	return { campaign, recipient, late };
+}
+
+test("a lost campaign email of an older version still respects the unsubscribe list", async (t) => {
+	const fixture = await createFixture(t);
+	const { env, raw, queue, delivered, age } = fixture;
+	const { recipient, late } = await startOldCampaign(fixture);
+	late(60 * MINUTE);
+	await app.sweepOutboundJobs(env);
+	assert.equal(queue.length, 1);
+	raw.prepare("INSERT INTO campaign_suppressions (id, user_id, email, created_at) VALUES ('s1', 'u1', 'person0@example.org', ?)").run(seconds(new Date()));
+	age(recipient().message_id, { scheduled: MINUTE });
+	await app.processOutboundQueue(env, queue[0].body);
+	assert.equal(delivered.length, 0);
+	assert.equal(recipient().status, "unsubscribed");
+});
+
+test("a campaign email that is days late waits for its campaign again, not in Drafts", async (t) => {
+	const fixture = await createFixture(t);
+	const { env, raw } = fixture;
+	const { campaign, recipient, late } = await startOldCampaign(fixture);
+	late(5 * 24 * 60 * MINUTE);
+	await app.sweepOutboundJobs(env);
+	assert.equal(raw.prepare("SELECT count(*) AS n FROM messages").get().n, 0);
+	assert.equal(recipient().status, "pending");
+	await app.runCampaign(env, campaign.id, new Date());
+	assert.equal(recipient().status, "queued");
+});
+
+test("the sweep and the campaign run at the same moment never drop a recipient", async (t) => {
+	const fixture = await createFixture(t);
+	const { env, raw } = fixture;
+	const { campaign, recipient, late } = await startOldCampaign(fixture);
+	late(5 * 24 * 60 * MINUTE);
+	for (let round = 0; round < 3; round += 1) await Promise.all([app.runCampaignSends(env, new Date()), app.sweepOutboundJobs(env)]);
+	assert.equal(recipient().status, "queued");
+	assert.equal(raw.prepare("SELECT status FROM campaigns WHERE id = ?").get(campaign.id).status, "running");
+});
+
+test("a campaign still ends when the result of a delivered email could not be saved", async (t) => {
+	const { env, raw, queue, delivered, message, age } = await createFixture(t);
+	const campaign = await app.createCampaign(env, "u1", campaignInput(people(1)), "https://mail.example.com");
+	await app.setCampaignState(env, "u1", campaign.id, "start");
+	const { message_id: messageId } = raw.prepare("SELECT message_id FROM campaign_recipients").get();
+	age(messageId, { scheduled: MINUTE });
+	raw.exec("CREATE TRIGGER stop_it BEFORE UPDATE ON outbound_jobs WHEN new.status = 'sent' BEGIN SELECT raise(abort, 'database down'); END");
+	await app.processOutboundQueue(env, queue[0].body);
+	assert.equal(delivered.length, 1);
+	assert.equal(message(messageId).status, "queued", "both results are saved or neither");
+	age(messageId, { updated: 30 * MINUTE });
+	raw.prepare("UPDATE campaign_recipients SET scheduled_for = ?").run(seconds(new Date(Date.now() - 30 * MINUTE)));
+	await app.sweepOutboundJobs(env);
+	await app.runCampaign(env, campaign.id, new Date());
+	const recipient = raw.prepare("SELECT * FROM campaign_recipients").get();
+	assert.equal(recipient.status, "failed");
+	assert.match(recipient.error, /cannot tell whether/);
+	assert.equal(raw.prepare("SELECT status FROM campaigns").get().status, "completed");
+	assert.equal(delivered.length, 1);
 });
 
 test("a draft campaign can be changed, but not emptied", async (t) => {

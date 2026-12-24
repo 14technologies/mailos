@@ -1,8 +1,8 @@
 import { and, asc, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { getDb } from "@/db";
-import { mailboxes, messages, outboundJobs } from "@/db/schema";
+import { campaignRecipients, mailboxes, messages, outboundJobs } from "@/db/schema";
 import { holdCampaignRecipient, takeBackQueued } from "@/lib/campaigns/delivery";
-import { enqueueOutboundJob, HANDED_OFF, type SendEmailInput } from "@/lib/email/send";
+import { CLAIMED, enqueueOutboundJob, type SendEmailInput } from "@/lib/email/send";
 import { cancelScheduledSend } from "@/lib/email/scheduled";
 import { dispatchWebhooks } from "@/lib/email/webhooks";
 
@@ -15,14 +15,13 @@ const REQUEUE_EVERY_MS = 9 * MINUTE;
 const STUCK_MS = 20 * MINUTE;
 /** Later than this the email may no longer make sense, so its writer decides: it goes back to Drafts. */
 const TOO_LATE_MS = 3 * 24 * 60 * MINUTE;
-/** A job stuck this long may come from a version that did not mark the hand-over, so nothing is known about it. */
-const UNKNOWN_MS = 24 * 60 * MINUTE;
 const MAX_JOBS = 100;
 
 /**
  * Finds outbound jobs the queue has lost and gets them moving again. Sending twice is prevented by the job
  * itself: only one worker can claim it, and only one can mark it as handed to a sending service (see
- * send.ts). A job that stopped after that mark may already be sent, so it is reported as failed instead.
+ * send.ts). A job that stopped after that mark, or that an older version was sending, may already be sent, so it is
+ * reported as failed instead.
  */
 export async function sweepOutboundJobs(env: CloudflareEnv, now = new Date()): Promise<void> {
 	const db = getDb(env);
@@ -44,7 +43,7 @@ export async function sweepOutboundJobs(env: CloudflareEnv, now = new Date()): P
 	for (const job of jobs) {
 		try {
 			if (job.status === "sending") {
-				const mayBeSent = job.error === HANDED_OFF || job.updatedAt < before(UNKNOWN_MS);
+				const mayBeSent = job.error !== CLAIMED;
 				// An immediate send reported its error to the writer when it stopped, so it is not sent later by surprise.
 				if (mayBeSent || !job.scheduledAt) {
 					await failInterrupted(env, db, job, mayBeSent);
@@ -55,12 +54,13 @@ export async function sweepOutboundJobs(env: CloudflareEnv, now = new Date()): P
 			if (job.status === "sending") {
 				const released = await db
 					.update(outboundJobs)
-					.set({ status: "queued", updatedAt: now })
-					.where(and(eq(outboundJobs.id, job.id), eq(outboundJobs.status, "sending"), isNull(outboundJobs.error)))
+					.set({ status: "queued", error: null, updatedAt: now })
+					.where(and(eq(outboundJobs.id, job.id), eq(outboundJobs.status, "sending"), eq(outboundJobs.error, CLAIMED)))
 					.returning({ id: outboundJobs.id });
 				if (!released.length) continue;
 			}
-			const recipientId = campaignRecipientOf(job.payload);
+			const namedRecipientId = campaignRecipientOf(job.payload);
+			const recipientId = namedRecipientId ?? await findCampaignRecipient(db, job.messageId);
 			if (job.scheduledAt && job.scheduledAt < before(TOO_LATE_MS)) {
 				if (recipientId) await takeBackQueued(db, { id: recipientId, messageId: job.messageId }, { status: "pending" });
 				else await cancelScheduledSend(db, job.messageId);
@@ -70,7 +70,12 @@ export async function sweepOutboundJobs(env: CloudflareEnv, now = new Date()): P
 			const slot = recipientId ? await holdCampaignRecipient(env, recipientId, now) : null;
 			const waiting = await db
 				.update(outboundJobs)
-				.set({ updatedAt: now, ...(slot ? { scheduledAt: slot } : {}) })
+				.set({
+					updatedAt: now,
+					...(slot ? { scheduledAt: slot } : {}),
+					// Delivery checks the unsubscribe list and the campaign's state through this id.
+					...(recipientId && !namedRecipientId ? { payload: JSON.stringify({ ...JSON.parse(job.payload), campaignRecipientId: recipientId }) } : {}),
+				})
 				.where(and(eq(outboundJobs.id, job.id), eq(outboundJobs.status, "queued")))
 				.returning({ id: outboundJobs.id });
 			if (waiting.length) await enqueueOutboundJob(env, job.id, job.messageId, slot ?? now);
@@ -92,6 +97,13 @@ async function failInterrupted(env: CloudflareEnv, db: ReturnType<typeof getDb>,
 	if (!failed.length) return;
 	await db.update(messages).set({ status: "failed" }).where(and(eq(messages.id, job.messageId), eq(messages.status, "queued")));
 	await dispatchWebhooks(env, job.userId, "message.failed", { messageId: job.messageId, error });
+}
+
+/** Campaign mail queued by an older version does not name its recipient, but the recipient names the message. */
+async function findCampaignRecipient(db: ReturnType<typeof getDb>, messageId: string): Promise<string | undefined> {
+	// Before the campaigns migration is applied the table does not exist yet; other mail must still be recovered.
+	const [recipient] = await db.select({ id: campaignRecipients.id }).from(campaignRecipients).where(eq(campaignRecipients.messageId, messageId)).limit(1).catch(() => []);
+	return recipient?.id;
 }
 
 function campaignRecipientOf(payload: string): string | undefined {

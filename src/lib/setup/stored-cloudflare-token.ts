@@ -17,8 +17,15 @@ const EMPTY_REFRESH_MS = 30_000;
 
 let cached: { token: string | null; at: number } | null = null;
 
+/** The example value older versions shipped in .dev.vars.example. Cloudflare's deploy page offered it as the default. */
+const PLACEHOLDER_TOKEN = "your_api_token_with_zone_email_permissions";
+
+function isPlaceholderToken(env: CloudflareEnv): boolean {
+	return env.CF_TOKEN?.trim() === PLACEHOLDER_TOKEN;
+}
+
 function hasDeploymentCredentials(env: CloudflareEnv): boolean {
-	return !!env.CF_TOKEN?.trim() || (!!env.CF_API_KEY?.trim() && !!env.CF_EMAIL?.trim());
+	return (!!env.CF_TOKEN?.trim() && !isPlaceholderToken(env)) || (!!env.CF_API_KEY?.trim() && !!env.CF_EMAIL?.trim());
 }
 
 /** Reads the stored token into this isolate's cache. Never throws: a missing bucket means "none". */
@@ -49,19 +56,25 @@ const proxies = new WeakMap<CloudflareEnv, CloudflareEnv>();
 
 /** Adds the stored token as CF_TOKEN when the deployment has no Cloudflare credentials of its own. */
 export function withStoredCloudflareToken(env: CloudflareEnv): CloudflareEnv {
-	if (!cached?.token || hasDeploymentCredentials(env)) return env;
+	const placeholder = isPlaceholderToken(env);
+	if ((!cached?.token && !placeholder) || hasDeploymentCredentials(env)) return env;
 	const existing = proxies.get(env);
 	if (existing) return existing;
 	// Read the cache on every access so a token saved later in this isolate applies at once.
 	const proxy = new Proxy(env, {
 		get(target, property) {
-			if (property === "CF_TOKEN") return cached?.token ?? Reflect.get(target, property);
+			if (property === "CF_TOKEN") return cached?.token ?? (placeholder ? undefined : Reflect.get(target, property));
 			if (property === STORED_TOKEN_MARKER) return !!cached?.token;
 			return Reflect.get(target, property);
 		},
 	});
 	proxies.set(env, proxy);
 	return proxy;
+}
+
+/** The token set on the deployment itself. Undefined for one pasted in the app (it can be replaced) and for the public example value. */
+export function getDeploymentCloudflareToken(env: CloudflareEnv): string | undefined {
+	return isStoredCloudflareToken(env) || isPlaceholderToken(env) ? undefined : env.CF_TOKEN;
 }
 
 export function isStoredCloudflareToken(env: CloudflareEnv): boolean {

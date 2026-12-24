@@ -700,7 +700,7 @@ export function MessageFolderPage({
 								onClick={() => setOffset(Math.max(offset - limit, 0))}
 								aria-label={t("list.previousPage")}
 							>
-								<ChevronLeft className="h-4 w-4" />
+								<ChevronLeft className="h-4 w-4 rtl:rotate-180" />
 							</Button>
 						</Tooltip>}
 						{!compact && !isMobile && <Tooltip label={t("list.nextPage")}>
@@ -711,7 +711,7 @@ export function MessageFolderPage({
 								onClick={() => setOffset(offset + limit)}
 								aria-label={t("list.nextPage")}
 							>
-								<ChevronRight className="h-4 w-4" />
+								<ChevronRight className="h-4 w-4 rtl:rotate-180" />
 							</Button>
 						</Tooltip>}
 						{config.folder === "inbox" && (

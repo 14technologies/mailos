@@ -56,6 +56,15 @@ function validSubject(value: string | undefined): string | null {
 	}
 }
 
+function parsePair(text: string): VapidKeyPair | null {
+	try {
+		const stored = JSON.parse(text) as Partial<VapidKeyPair> | null;
+		return validPair(stored?.publicKey, stored?.privateKey);
+	} catch {
+		return null;
+	}
+}
+
 /** Who the push services may contact about this server. Apple refuses pushes without a real address. */
 async function contactSubject(env: CloudflareEnv): Promise<string> {
 	const configured = validSubject(env.VAPID_SUBJECT);
@@ -70,8 +79,8 @@ async function readStoredPair(env: CloudflareEnv): Promise<{ exists: boolean; pa
 	for (let attempt = 1; ; attempt += 1) {
 		const object = await env.BUCKET.get(STORED_VAPID_KEYS_KEY);
 		if (!object) return { exists: false, pair: null };
-		const stored = await object.json<Partial<VapidKeyPair>>().catch(() => null);
-		const pair = validPair(stored?.publicKey, stored?.privateKey);
+		// A download that breaks off throws here: only a file that was really read may be judged unusable and replaced.
+		const pair = parsePair(await object.text());
 		// A file another server is still writing can be read half finished.
 		if (pair || attempt === READ_ATTEMPTS) return { exists: true, pair };
 		await wait(READ_RETRY_MS);

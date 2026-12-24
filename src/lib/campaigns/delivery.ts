@@ -1,7 +1,6 @@
-import { and, eq, gte, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, eq, exists, gte, inArray, isNotNull, ne, notExists } from "drizzle-orm";
 import { getDb } from "@/db";
-import { campaignRecipients, campaigns, campaignSuppressions, messages } from "@/db/schema";
-import { cancelScheduledSend } from "@/lib/email/scheduled";
+import { campaignRecipients, campaigns, campaignSuppressions, messages, outboundJobs } from "@/db/schema";
 import { localDayStart, normalizeSchedule, planNextSend, type CampaignSchedule } from "./schedule";
 
 type Db = ReturnType<typeof getDb>;
@@ -9,18 +8,32 @@ type Db = ReturnType<typeof getDb>;
 /**
  * Takes a campaign email back out of the outbound queue and gives its recipient a new state. The message
  * is deleted: a campaign email is built again when it is sent. Returns false when it is already sending.
+ * It is one transaction: a campaign run that saw the job gone and the recipient still queued would take this
+ * for an email the user cancelled, and skip the recipient for good.
  */
 export async function takeBackQueued(
 	db: Db,
 	recipient: { id: string; messageId: string },
 	values: Pick<typeof campaignRecipients.$inferInsert, "status"> & { error?: string | null },
 ): Promise<boolean> {
-	if (!(await cancelScheduledSend(db, recipient.messageId))) return false;
-	await db.delete(messages).where(and(eq(messages.id, recipient.messageId), eq(messages.status, "draft")));
-	await db.update(campaignRecipients)
-		.set({ ...values, messageId: null, scheduledFor: null })
-		.where(and(eq(campaignRecipients.id, recipient.id), inArray(campaignRecipients.status, ["queued", "unsubscribed"])));
-	return true;
+	// A message that still waits and has no job any more is the one whose job was deleted here.
+	const waiting = and(eq(messages.id, recipient.messageId), eq(messages.status, "queued"), notExists(
+		db.select({ id: outboundJobs.id }).from(outboundJobs).where(eq(outboundJobs.messageId, recipient.messageId)),
+	));
+	const [deleted] = await db.batch([
+		db.delete(outboundJobs)
+			.where(and(eq(outboundJobs.messageId, recipient.messageId), eq(outboundJobs.status, "queued"), isNotNull(outboundJobs.scheduledAt)))
+			.returning({ id: outboundJobs.id }),
+		db.update(campaignRecipients)
+			.set({ ...values, messageId: null, scheduledFor: null })
+			.where(and(
+				eq(campaignRecipients.id, recipient.id),
+				inArray(campaignRecipients.status, ["queued", "unsubscribed"]),
+				exists(db.select({ id: messages.id }).from(messages).where(waiting)),
+			)),
+		db.delete(messages).where(waiting),
+	]);
+	return deleted.length > 0;
 }
 
 /**

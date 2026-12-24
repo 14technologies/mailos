@@ -271,6 +271,9 @@ export const emailSet: JmapMethodHandler = async (ctx, args) => {
 	if (args.ifInState && args.ifInState !== oldState) return { type: "stateMismatch" };
 	const accessible = await listAccessibleMailboxIdSet(ctx);
 	const writable = new Set((await listJmapMailboxes(ctx)).filter((row) => row.permission !== "read_only").map((row) => row.id));
+	const manageable = new Set((await listJmapMailboxes(ctx)).filter((row) => row.permission === "full_access").map((row) => row.id));
+	// Moving and deleting shared mail needs full access, like in the app; a member's own drafts are always theirs.
+	const mayMove = (row: MessageRow) => manageable.has(row.mailboxId ?? "") || (writable.has(row.mailboxId ?? "") && row.status === "draft" && row.userId === ctx.auth.userId);
 	const created: Record<string, unknown> = {};
 	const notCreated: Record<string, unknown> = {};
 	const updated: Record<string, null> = {};
@@ -307,6 +310,10 @@ export const emailSet: JmapMethodHandler = async (ctx, args) => {
 			notUpdated[id] = move.error;
 			continue;
 		}
+		if (move && !mayMove(row)) {
+			notUpdated[id] = { type: "forbidden" };
+			continue;
+		}
 		const flags = keywordsFromPatch(patch);
 		const set: Partial<MessageRow> = {};
 		if (flags.read !== undefined) set.read = flags.read;
@@ -330,7 +337,7 @@ export const emailSet: JmapMethodHandler = async (ctx, args) => {
 			notDestroyed[id] = { type: "notFound" };
 			continue;
 		}
-		if (!writable.has(row.mailboxId)) {
+		if (!mayMove(row)) {
 			notDestroyed[id] = { type: "forbidden" };
 			continue;
 		}

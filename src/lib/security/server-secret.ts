@@ -1,4 +1,4 @@
-import { isStoredCloudflareToken } from "@/lib/setup/stored-cloudflare-token";
+import { getDeploymentCloudflareToken } from "@/lib/setup/stored-cloudflare-token";
 
 const OBJECT_KEY = "config/signing-secret";
 const ENCRYPTION_OBJECT_KEY = "config/encryption-secret";
@@ -23,7 +23,7 @@ async function readOrCreateSecret(env: CloudflareEnv, objectKey: string): Promis
  */
 export async function getServerSecret(env: CloudflareEnv): Promise<string> {
 	// A token pasted in the app can be replaced at any time, so it must not become the signing secret.
-	const configured = (isStoredCloudflareToken(env) ? undefined : env.CF_TOKEN) || env.CF_API_KEY || env.INBOUND_WEBHOOK_SECRET;
+	const configured = getDeploymentCloudflareToken(env) || env.CF_API_KEY || env.INBOUND_WEBHOOK_SECRET;
 	if (configured) return configured;
 	return readOrCreateSecret(env, OBJECT_KEY);
 }

@@ -103,7 +103,7 @@ function createStore(t) {
 		if (store.mode === "down") throw new TypeError("fetch failed");
 		if (store.mode === "busy") return refuse("too_many", "Too many requests", 429);
 		if (store.mode === "broken") return new Response("<h1>error</h1>", { status: 500 });
-		const license = keys.get(body.key);
+		const license = keys.get(body.key.trim().toUpperCase());
 		if (!license || license.product !== body.product) return refuse("not_found", "License not found", 404);
 		const ended = license.expires && license.expires <= Date.now();
 		if (action === "deactivate") { license.site = null; return Response.json({ ok: true }); }
@@ -241,6 +241,34 @@ test("a new key replaces an active or ended one and frees the old key", async t 
 	assert.deepEqual([(await service.validateLicense(f.env, "PRO-KEY", f.site)).plan, (await service.getLicenseStatus(f.env)).active], ["pro", true]);
 });
 
+test("typing the active key in other letters does not free it on the store, so a renewal still arrives", async t => {
+	const f = await fixture(t);
+	const license = yearly();
+	f.store.keys.set("PRO-KEY", license);
+	await service.activateLicense(f.env, "pro-key", f.site);
+	assert.equal((await service.validateLicense(f.env, "PRO-KEY", f.site)).active, true);
+	assert.equal(license.site, "mail.test", "the license stays activated for this server");
+	const ended = license.expires;
+	license.expires += 365 * DAY;
+	t.mock.timers.setTime(ended + 8 * DAY);
+	await service.runLicenseCheck(f.env);
+	const status = await service.getLicenseStatus(f.env);
+	assert.deepEqual([status.active, status.expiresAt.getTime()], [true, license.expires]);
+});
+
+test("a check while the file storage is down keeps the key that was saved before", async t => {
+	const f = await fixture(t);
+	f.store.keys.set("PRO-KEY", yearly());
+	await service.activateLicense(f.env, "PRO-KEY", f.site);
+	const saved = f.read().license_key_encrypted;
+	t.mock.method(console, "warn", () => undefined);
+	t.mock.method(f.env.BUCKET, "get", async () => { throw new Error("storage is down"); });
+	for (const action of ["validateLicense", "activateLicense"]) {
+		assert.equal((await service[action](f.env, "PRO-KEY", f.site)).keySaved, true, action);
+		assert.equal(f.read().license_key_encrypted, saved, action);
+	}
+});
+
 test("deactivating frees the key on the store, with the saved or an entered key", async t => {
 	const f = await fixture(t);
 	const license = yearly();
@@ -252,6 +280,13 @@ test("deactivating frees the key on the store, with the saved or an entered key"
 	assert.deepEqual([f.read().plan, f.read().license_key_encrypted], ["community", null]);
 	await service.activateLicense(f.env, "PRO-KEY", f.site);
 	f.sql.exec("UPDATE license_settings SET license_key_encrypted=NULL");
+	await service.deactivateLicense(f.env, "PRO-KEY");
+	assert.equal(license.site, null);
+	// A saved copy this server cannot read must not look like a freed key.
+	await service.activateLicense(f.env, "PRO-KEY", f.site);
+	f.sql.exec("UPDATE license_settings SET license_key_encrypted='unreadable'");
+	await assert.rejects(service.deactivateLicense(f.env), /cannot be read/);
+	assert.equal(f.read().plan, "pro");
 	await service.deactivateLicense(f.env, "PRO-KEY");
 	assert.equal(license.site, null);
 });

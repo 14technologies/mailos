@@ -32,7 +32,7 @@ export function MessageReadingHeaderButton({ assistantVisible }: MessageReadingH
 				onClick={() => returnTo(backHref, (path) => router.push(path), (path) => router.replace(path))}
 				aria-label={backToList}
 			>
-				<ChevronLeft size={28} className="shrink-0" />
+				<ChevronLeft size={28} className="shrink-0 rtl:rotate-180" />
 				<span className="-ml-0.5 truncate">{backLabel}</span>
 			</button>
 		)}
@@ -45,7 +45,7 @@ export function MessageReadingHeaderButton({ assistantVisible }: MessageReadingH
 				aria-label={label ?? t("message.nav.listUnavailable")}
 				aria-pressed={singleColumn ? undefined : visible}
 			>
-				{singleColumn ? <ArrowLeft size={18} /> : <Columns2 size={18} />}
+				{singleColumn ? <ArrowLeft size={18} className="rtl:rotate-180" /> : <Columns2 size={18} />}
 			</button>
 		</Tooltip>
 	</>);

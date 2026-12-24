@@ -25,6 +25,8 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	const body = await request.json().catch(() => null) as PublicBookingSubmission | null;
 	const name = typeof body?.name === "string" ? body.name.trim() : "";
 	const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+	// The name goes into calendar titles and emails to other guests; a link there would make the host send spam.
+	if (/:\/\/|www\.|\w\.\w{2,}\//i.test(name)) return NextResponse.json({ error: "Enter your name without a link." }, { status: 400 });
 	if (!name || name.length > 120 || !isGuestAddress(email) || typeof body?.startsAt !== "string") return NextResponse.json({ error: "Enter your name, email, and a time." }, { status: 400 });
 	const guestEmails = parseBookingGuestEmails(body?.guestEmails, email);
 	const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
@@ -36,7 +38,8 @@ export async function POST(request: Request, { params }: PublicBookingRouteConte
 	if (!slot) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
 	const hosts = await findBookingSenders(env, found.event.hostIds);
 	const sender = hosts.find((host) => host.sender)?.sender ?? null;
-	const eventIds = await createBookedCalendarEvents(env, found.event, name, email, slot.startsAt, slot.endsAt, guestEmails, notes, sender);
+	// The event only keeps who is really mailed, or cancelling it would still write to an address past its limit.
+	const eventIds = await createBookedCalendarEvents(env, found.event, name, email, slot.startsAt, slot.endsAt, allowance.guests, notes, allowance.mail ? sender : null);
 	if (!eventIds) return NextResponse.json({ error: "That time is no longer available." }, { status: 409 });
 
 	// The booking stands from here on, whatever happens to the emails.

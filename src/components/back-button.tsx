@@ -24,7 +24,7 @@ export function BackButton({ className, showLabel }: { className?: string; showL
 			title={t("navigation.back")}
 			className={clsx("h-11 shrink-0 items-center justify-center rounded-full text-blue-600 hover:bg-neutral-200 active:opacity-50", reading ? "hidden lg:flex" : "flex", showLabel ? "pl-1 pr-3 text-[15px]" : "w-10", className)}
 		>
-			<ChevronLeft size={26} className="shrink-0" />
+			<ChevronLeft size={26} className="shrink-0 rtl:rotate-180" />
 			{showLabel && <span>{t("navigation.back")}</span>}
 		</button>
 	);

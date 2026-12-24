@@ -5,7 +5,7 @@ import { getEmailAddress } from "@/lib/email/address";
 import { sendEmail } from "@/lib/email/send";
 import { hasMailboxPermission, listAccessibleMailboxes } from "@/lib/mailboxes/access";
 import { getMailboxDomainAddresses } from "@/lib/mailboxes/domain-addresses";
-import { normalizeTimeZone } from "@/lib/time/utils";
+import { normalizeTimeZone, zonedDateFields } from "@/lib/time/utils";
 import { CALENDAR_FILE_NAME, createCalendarInvitation, hasOccurrenceAt, nextOccurrence } from "./ics";
 import { normalizeCalendarRepeatDays, parseCalendarRepeatDays } from "./recurrence";
 
@@ -57,6 +57,8 @@ export function compareGuests(before: string[], after: string[]): { added: strin
 export function looksSameToGuests(before: EventRow, after: EventRow): boolean {
 	const duration = (event: EventRow) => event.endsAt.getTime() - event.startsAt.getTime();
 	const days = (event: EventRow) => normalizeCalendarRepeatDays(parseCalendarRepeatDays(event.repeatDays)).join();
+	// Without a stored day the series repeats on the day it starts; the editor writes that day down.
+	const monthDay = (event: EventRow) => event.repeatAnchorDay ?? zonedDateFields(event.startsAt, normalizeTimeZone(event.timeZone)).getUTCDate();
 	return before.title === after.title
 		&& before.description === after.description
 		&& before.location === after.location
@@ -68,7 +70,7 @@ export function looksSameToGuests(before: EventRow, after: EventRow): boolean {
 			// A repeating event is saved from its next occurrence on, so its first date may move without a change.
 			: normalizeTimeZone(before.timeZone) === normalizeTimeZone(after.timeZone) && hasOccurrenceAt(before, after.startsAt))
 		&& (after.repeat !== "weekdays" || days(before) === days(after))
-		&& (after.repeat !== "monthly" || (before.repeatAnchorDay ?? 0) === (after.repeatAnchorDay ?? 0));
+		&& (after.repeat !== "monthly" || monthDay(before) === monthDay(after));
 }
 
 /**

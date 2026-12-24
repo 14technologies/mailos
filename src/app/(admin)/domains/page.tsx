@@ -2,7 +2,7 @@
 
 import { mobilePrimaryActionClass } from "@/components/page-header-utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -152,6 +152,17 @@ export default function DomainsPage() {
       if (expandedIdRef.current === id) setDnsLoading(false);
     }
   };
+
+  // A link such as /domains?domain=<id> ("Turn on sending") opens that domain's settings.
+  const openedFromLink = useRef(false);
+  useEffect(() => {
+    if (openedFromLink.current || !data?.domains) return;
+    openedFromLink.current = true;
+    const id = new URLSearchParams(window.location.search).get("domain");
+    if (id && data.domains.some((domain) => domain.id === id)) void toggleDns(id);
+    // Runs once, when the list first arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.domains]);
 
   const [sendingBusy, setSendingBusy] = useState(false);
   const [sendingMessage, setSendingMessage] = useState<string | null>(null);

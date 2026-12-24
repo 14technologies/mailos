@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messages, outboundJobs } from "@/db/schema";
 import { newId } from "@/lib/ids";
@@ -189,6 +189,7 @@ export async function sendEmail(
 		messageId,
 		// An immediate send is claimed from the start, so the sweep never takes it for a waiting one.
 		status: scheduledAt ? "queued" : "sending",
+		error: scheduledAt ? null : CLAIMED,
 		payload: JSON.stringify({
 			...input,
 			from: sender.fromAddr,
@@ -233,6 +234,12 @@ export async function sendEmail(
 }
 
 /**
+ * Stored in `outbound_jobs.error` while a worker prepares the message. Only a job that stopped while it says
+ * this is known to be unsent: older versions marked neither this nor the hand-over.
+ */
+export const CLAIMED = "claimed";
+
+/**
  * Stored in `outbound_jobs.error` just before the message is given to a sending service. A job that
  * stops while it says this may or may not have been sent, so it is never sent again automatically.
  */
@@ -246,7 +253,7 @@ async function markHandedOff(db: ReturnType<typeof getDb>, jobId: string): Promi
 	const rows = await db
 		.update(outboundJobs)
 		.set({ error: HANDED_OFF, updatedAt: new Date() })
-		.where(and(eq(outboundJobs.id, jobId), eq(outboundJobs.status, "sending"), isNull(outboundJobs.error)))
+		.where(and(eq(outboundJobs.id, jobId), eq(outboundJobs.status, "sending"), eq(outboundJobs.error, CLAIMED)))
 		.returning({ id: outboundJobs.id });
 	return rows.length > 0;
 }
@@ -313,15 +320,18 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery, opti
 
 		// A fresh message starts its own conversation; Cloudflare's Message-ID is what
 		// any reply will name in In-Reply-To, so key the thread by it.
-		await db
-			.update(messages)
-			.set({
-				status: "sent",
-				providerMessageId: response.messageId,
-				threadId: input.threadId ?? normalizeMessageId(response.messageId) ?? messageId,
-			})
-			.where(eq(messages.id, messageId));
-		await db.update(outboundJobs).set({ status: "sent", error: null, updatedAt: new Date() }).where(eq(outboundJobs.id, jobId));
+		// Saved together: the sweep and a campaign only settle a send whose message and job agree.
+		await db.batch([
+			db
+				.update(messages)
+				.set({
+					status: "sent",
+					providerMessageId: response.messageId,
+					threadId: input.threadId ?? normalizeMessageId(response.messageId) ?? messageId,
+				})
+				.where(eq(messages.id, messageId)),
+			db.update(outboundJobs).set({ status: "sent", error: null, updatedAt: new Date() }).where(eq(outboundJobs.id, jobId)),
+		]);
 		if (input.followUpDays) {
 			// The message is already out; a reminder that cannot be stored must not fail the send.
 			await setFollowUp(env, { messageId, userId: input.userId, days: input.followUpDays }).catch((error) => console.error("Follow-up reminder skipped", error));
@@ -457,7 +467,7 @@ function deliveryFromJob(jobId: string, messageId: string, payload: string): Pre
 function claimJob(db: ReturnType<typeof getDb>, jobId: string, dueAt?: Date | null) {
 	return db
 		.update(outboundJobs)
-		.set({ status: "sending", error: null, updatedAt: new Date() })
+		.set({ status: "sending", error: CLAIMED, updatedAt: new Date() })
 		.where(and(
 			eq(outboundJobs.id, jobId),
 			eq(outboundJobs.status, "queued"),

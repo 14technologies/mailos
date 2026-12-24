@@ -247,6 +247,10 @@ export async function runOverflow(
 	attempts: OverflowAttempt[],
 	count: number,
 ): Promise<{ messageId: string; provider: string }> {
+	// Waiting for tomorrow would not help this one, so it is refused with a reason instead of being held every day.
+	if (!attempts.some((attempt) => hasRoom(undefined, attempt.dailyLimit, count, attempt.monthlyLimit))) {
+		throw new Error(`This email has ${count} recipients, more than any of the sending services may take at once. Send it to fewer people at a time.`);
+	}
 	const usage = await getUsage(env).catch(() => ({} as Record<string, ProviderUsage>));
 	let lastError: unknown = null;
 	for (const [index, attempt] of attempts.entries()) {
@@ -270,7 +274,7 @@ export async function runOverflow(
 }
 
 function isQuotaMessage(error: unknown): boolean {
-	return error instanceof Error && /quota_exceeded|sending quota|reached your .*quota|daily sending limit|sending quota exceeded/i.test(error.message);
+	return error instanceof Error && /quota_exceeded|sending quota|reached your .*quota|daily message quota|daily sending limit|sending quota exceeded/i.test(error.message);
 }
 
 export async function sendOverflowProvider(

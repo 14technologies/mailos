@@ -90,6 +90,9 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 			const [draft] = await db.select().from(messages).where(and(eq(messages.id, draftId), eq(messages.userId, principal.user.id), eq(messages.status, "draft"))).limit(1);
 			if (!draft || draft.mailboxId !== mailboxId) return output({ error: "Draft not found" }, true);
 			if (!draft.toAddr?.trim()) return output({ error: "The draft has no recipient" }, true);
+			// Claimed before sending, so the same draft called twice at once goes out once.
+			const claimed = await db.update(messages).set({ status: "trash" }).where(and(eq(messages.id, draft.id), eq(messages.status, "draft"))).returning({ id: messages.id });
+			if (!claimed.length) return output({ error: "This draft is already being sent" }, true);
 			try {
 				const result = await sendEmail(env, {
 					userId: principal.user.id, mailboxId, from: draft.fromAddr, to: draft.toAddr, cc: draft.ccAddr || undefined, bcc: draft.bccAddr || undefined,
@@ -97,9 +100,11 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
 					inReplyTo: draft.inReplyTo, references: draft.references, threadId: draft.threadId,
 					attachments: await loadMessageAttachmentContents(env, draft.id), scheduledAt, publicOrigin: baseUrl,
 				});
-				await db.update(messages).set({ status: "trash" }).where(and(eq(messages.id, draft.id), eq(messages.status, "draft")));
 				return output({ status: result.scheduled ? "scheduled" : "sent", messageId: result.messageId, scheduledAt: result.scheduledAt ?? null });
-			} catch (error) { return failure(error, "Send failed"); }
+			} catch (error) {
+				await db.update(messages).set({ status: "draft" }).where(and(eq(messages.id, draft.id), eq(messages.status, "trash")));
+				return failure(error, "Send failed");
+			}
 		});
 
 		server.registerTool("reschedule_send", {

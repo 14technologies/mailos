@@ -111,6 +111,17 @@ test("a new title does not repeat a reminder, a new time does", async (t) => {
 	assert.equal(reminded(), null);
 });
 
+test("an earlier time set by the assistant gets its own reminder", async (t) => {
+	const calendar = await createCalendarFixture(t);
+	const { body: { event } } = await calendar.create(input({ reminderMinutes: 10, attendees: [] }));
+	const reminded = () => calendar.events()[0].last_reminded_start;
+	calendar.raw.prepare("UPDATE calendar_events SET last_reminded_start = starts_at").run();
+	await calendar.approveTool("update_events", { updates: [{ eventId: event.id, title: "New" }] });
+	assert.notEqual(reminded(), null);
+	await calendar.approveTool("update_events", { updates: [{ eventId: event.id, startsAt: inDays(4).toISOString() }] });
+	assert.equal(reminded(), null);
+});
+
 test("without a usable mailbox the event is saved and every guest is named", async (t) => {
 	const calendar = await createCalendarFixture(t);
 	calendar.raw.prepare("UPDATE mailboxes SET disabled = 1").run();
@@ -140,4 +151,48 @@ test("an event takes at most 50 guests", async (t) => {
 	const attendees = Array.from({ length: 51 }, (_, index) => `guest${index}@example.org`);
 	assert.equal((await calendar.create(input({ attendees }))).status, 400);
 	assert.equal(calendar.events().length, 0);
+});
+
+test("a series edited while one of its dates is going on stays one series", async (t) => {
+	const calendar = await createCalendarFixture(t);
+	const series = input({ repeat: "daily", startsAt: inDays(-3, -0.5).toISOString(), endsAt: inDays(-3, 0.5).toISOString(), timeZone: "UTC" });
+	const { body: { event } } = await calendar.create(series);
+	calendar.take();
+	const next = { ...series, startsAt: inDays(1, -0.5).toISOString(), endsAt: inDays(1, 0.5).toISOString(), effectiveFrom: new Date().toISOString() };
+	await calendar.update(event.id, { ...next, color: "#dc2626" });
+	assert.equal(calendar.take().length, 0, "a color is no news for guests");
+	await calendar.update(event.id, { ...next, title: "Plan B" });
+	const mails = calendar.take();
+	assert.equal(mails.length, 2, "one mail for each guest");
+	assert.equal(field(mails[0].ics, "UID:"), `${event.id}@mailos`);
+});
+
+test("a change from a later date on splits the series for the guests", async (t) => {
+	const calendar = await createCalendarFixture(t);
+	const series = input({ repeat: "daily", timeZone: "UTC" });
+	const { body: { event } } = await calendar.create(series);
+	calendar.take();
+	await calendar.update(event.id, { ...series, title: "Plan B", startsAt: inDays(8).toISOString(), endsAt: inDays(8, 1).toISOString(), effectiveFrom: inDays(8).toISOString() });
+	const mails = calendar.take();
+	assert.deepEqual(mails.map((mail) => mail.subject).sort(), ["Invitation: Plan B", "Invitation: Plan B", "Updated invitation: Plan", "Updated invitation: Plan"]);
+	assert.equal(new Set(mails.map((mail) => field(mail.ics, "UID:"))).size, 2);
+});
+
+test("a monthly event without a stored day is the same after the editor writes the day down", async (t) => {
+	const calendar = await createCalendarFixture(t);
+	const series = input({ repeat: "monthly", timeZone: "UTC" });
+	const { body: { event } } = await calendar.create(series);
+	calendar.take();
+	assert.equal(calendar.events()[0].repeat_anchor_day, null);
+	await calendar.update(event.id, { ...series, color: "#dc2626", repeatAnchorDay: inDays(5).getUTCDate() });
+	assert.equal(calendar.take().length, 0);
+});
+
+test("two deletions at once tell the guests once", async (t) => {
+	const calendar = await createCalendarFixture(t);
+	const { body: { event } } = await calendar.create(input());
+	calendar.take();
+	const results = await Promise.all([calendar.remove(event.id), calendar.remove(event.id)]);
+	assert.deepEqual(results.map((result) => result.status).sort(), [200, 404]);
+	assert.equal(calendar.take().length, 2);
 });

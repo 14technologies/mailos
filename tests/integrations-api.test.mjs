@@ -20,6 +20,7 @@ await build({
 			export { createMailOSMcpHandler } from "./src/lib/mcp/server.ts";
 			export { dispatchWebhooks } from "./src/lib/email/webhooks.ts";
 			export { parseListLimit } from "./src/lib/api/list-limit.ts";
+			export { hasValidSessionMutationOrigin } from "./src/lib/auth/origin.ts";
 			export { findSendMailboxId } from "./src/app/api/v1/send/utils.ts";
 			export { POST as apiSend } from "./src/app/api/v1/send/route.ts";
 			export { GET as apiMessages } from "./src/app/api/v1/messages/route.ts";
@@ -233,6 +234,10 @@ test("the API never changes an administrator's password", async (t) => {
 		assert.equal(database.db.prepare("SELECT password_hash FROM users WHERE id = ?").get(id).password_hash, "hash");
 	}
 	assert.equal((await update("admin2", { ...base, role: "admin" })).status, 200);
+	// Nor can it make administrators, or read an administrator's mail by forwarding it.
+	assert.equal((await update("sofia", { ...base, role: "admin" })).status, 403);
+	for (const id of ["owner", "admin2"]) assert.equal((await update(id, { ...base, role: "admin", forwardingEmail: "copy@example.net" })).status, 403);
+	assert.equal(database.db.prepare("SELECT count(*) AS n FROM users WHERE forwarding_email IS NOT NULL").get().n, 0);
 });
 
 test("the primary admin's webhooks receive the events of every login, once", async (t) => {
@@ -348,4 +353,94 @@ test("Activity names every recorded action and says what it was about", () => {
 	assert.equal(app.getActivityLabel({ action: "email.delete", metadata: '{"status":"trash"}' }), "Moved to Trash");
 	assert.equal(app.getActivityLabel({ action: "auth.new_one", metadata: "null" }), "auth.new_one");
 	assert.deepEqual(app.getActivityDetails({ action: "email.send", metadata: '{"to":"x@example.net"}', actorEmail: "sofia@one.test", targetEmail: null, mailboxLocalPart: "support", mailboxHostname: "one.test" }), ["Mailbox: support@one.test", "To: x@example.net"]);
+});
+
+test("the API cannot demote an administrator, which would open the way to setting that person's password", async (t) => {
+	const { database, addKey } = await fixture(t);
+	const key = await addKey("owner", ["accounts"]);
+	const update = (id, body) => app.apiUpdateAccount(apiRequest(`/api/v1/accounts/${id}`, key, body, "PATCH"), { params: Promise.resolve({ id }) });
+	const base = { name: "Changed", canManageMailboxes: false, disabled: false };
+	assert.equal((await update("admin2", { ...base, role: "user" })).status, 403);
+	assert.equal((await update("admin2", { ...base, role: "user", password: "new-password-123" })).status, 403);
+	assert.deepEqual({ ...database.db.prepare("SELECT role, password_hash FROM users WHERE id = 'admin2'").get() }, { role: "admin", password_hash: "hash" });
+	// Everything else about an administrator, and ordinary users, still work as documented.
+	assert.equal((await update("admin2", { ...base, role: "admin", disabled: true })).status, 200);
+	assert.equal((await update("owner", { ...base, role: "user" })).status, 200);
+	assert.equal(database.db.prepare("SELECT role FROM users WHERE id = 'owner'").get().role, "admin");
+	assert.equal((await update("sofia", { ...base, role: "user" })).status, 200);
+});
+
+test("the origin check knows a self-hosted server by the address people use", async (t) => {
+	const { hasValidSessionMutationOrigin: valid } = app;
+	// Next's Node server puts its listening address in request.url, whatever the browser asked for.
+	const request = (headers, url = "http://0.0.0.0:3000/api/send") => new Request(url, { method: "POST", headers });
+	assert.equal(valid(request({ Origin: "http://192.168.1.5:3000", Host: "192.168.1.5:3000" })), true, "plain http without a proxy");
+	assert.equal(valid(request({ Origin: "http://mail.lan", Host: "127.0.0.1:3000", "X-Forwarded-Host": "mail.lan" })), true, "plain http behind a proxy");
+	assert.equal(valid(request({ Origin: "https://mail.one.test", Host: "mail.one.test" })), true, "an app without Sec-Fetch-Site behind an https proxy");
+	assert.equal(valid(request({ Origin: "https://mail.one.test", Host: "mail.one.test:443" })), true);
+	assert.equal(valid(request({ Origin: "https://evil.example", Host: "mail.one.test" })), false);
+	assert.equal(valid(request({ Origin: "http://mail.one.test:8080", Host: "mail.one.test" })), false);
+	assert.equal(valid(request({ Origin: "null", Host: "mail.one.test" })), false);
+	assert.equal(valid(request({ Origin: "https://mail.one.test", Host: "mail.one.test", "Sec-Fetch-Site": "same-site" })), false);
+	assert.equal(valid(request({ Host: "mail.one.test" })), false, "no origin at all");
+	assert.equal(valid(request({ Origin: "http://mail.one.test", Host: "mail.one.test" }, "https://mail.one.test/api/send")), false, "an http page is not the https app");
+	// A proxy that replaces the Host header: the documented APP_URL says which address is ours.
+	const rewritten = { Origin: "https://mail.example.com", Host: "127.0.0.1:3000" };
+	assert.equal(valid(request(rewritten)), false);
+	const before = process.env.APP_URL;
+	t.after(() => { if (before === undefined) delete process.env.APP_URL; else process.env.APP_URL = before; });
+	process.env.APP_URL = "https://mail.example.com/";
+	assert.equal(valid(request(rewritten)), true);
+	assert.equal(valid(request({ ...rewritten, Origin: "https://evil.example" })), false);
+});
+
+test("finding the sending mailbox stays within D1's query limit for an owner of many mailboxes", async (t) => {
+	const { env, database, db, user } = await fixture(t);
+	const add = database.db.prepare("INSERT INTO mailboxes (id, user_id, domain_id, local_part, type, use_all_domains, created_at) VALUES (?, 'owner', 'one', ?, 'shared', 1, 1)");
+	for (let index = 0; index < 40; index += 1) add.run(`mb-${index}`, `team${index}`);
+	const prepare = env.DB.prepare.bind(env.DB);
+	let queries = 0;
+	env.DB.prepare = (sql) => { queries += 1; return prepare(sql); };
+	const owner = { user: await user("owner"), mailboxIds: null };
+	assert.equal(await app.findSendMailboxId(db, owner, "help@two.test"), "mb-support");
+	assert.equal(await app.findSendMailboxId(db, owner, "team7@two.test"), "mb-7");
+	assert.equal(await app.findSendMailboxId(db, owner, "nobody@two.test"), null);
+	assert.ok(queries < 40, `${queries} queries for three lookups`);
+});
+
+test("a draft sent twice at the same moment goes out once, and a failed one stays a draft", async (t) => {
+	const { env, database, user } = await fixture(t);
+	const principal = { user: await user("sofia"), scopes: MAIL_SCOPES, mailboxIds: ["mb-sofia"] };
+	const addDraft = database.db.prepare("INSERT INTO messages (id, user_id, mailbox_id, direction, from_addr, to_addr, subject, text_body, status, created_at) VALUES (?, 'sofia', 'mb-sofia', 'outbound', ?, 'x@example.net', 'Hi', 'Hi', 'draft', 1)");
+	addDraft.run("draft-1", "sofia@one.test");
+	const send = (draftId) => callTool(env, principal, "send_draft", { mailboxId: "mb-sofia", draftId, scheduledAt: new Date(Date.now() + 3_600_000).toISOString() });
+	const results = await Promise.all([send("draft-1"), send("draft-1")]);
+	assert.equal(results.filter((result) => !result.isError).length, 1, JSON.stringify(results));
+	assert.equal(database.db.prepare("SELECT count(*) AS total FROM outbound_jobs").get().total, 1);
+	addDraft.run("draft-2", "someone-else@one.test");
+	assert.equal((await send("draft-2")).isError, true);
+	assert.deepEqual({ ...database.db.prepare("SELECT status, trashed_at FROM messages WHERE id = 'draft-2'").get() }, { status: "draft", trashed_at: null });
+});
+
+test("a slow webhook does not hold back the others, and a broken one never fails the mail", async (t) => {
+	const { env, database } = await fixture(t);
+	const add = database.db.prepare("INSERT INTO webhooks (id, user_id, url, secret, events, enabled, max_attempts, created_at) VALUES (?, 'owner', ?, 's', '[\"message.outbound\"]', 1, 3, 1)");
+	for (const name of ["a", "b", "c"]) add.run(`wh-${name}`, `https://${name}.example.com/hook`);
+	const realFetch = globalThis.fetch;
+	t.after(() => { globalThis.fetch = realFetch; });
+	let open = 0;
+	let most = 0;
+	globalThis.fetch = async (url) => {
+		if (String(url).startsWith("https://cloudflare-dns.com/")) return Response.json({ Status: 0, Answer: String(url).endsWith("type=A") ? [{ name: "x", type: 1, TTL: 1, data: "93.184.216.34" }] : [] });
+		open += 1;
+		most = Math.max(most, open);
+		await new Promise((done) => setTimeout(done, 50));
+		open -= 1;
+		if (String(url).includes("//a.")) throw new Error("down");
+		return new Response("ok");
+	};
+	await app.dispatchWebhooks(env, "sofia", "message.outbound", { messageId: "m" });
+	assert.equal(most, 3);
+	const rows = database.db.prepare("SELECT webhook_id, status FROM webhook_deliveries ORDER BY webhook_id").all().map((row) => `${row.webhook_id}:${row.status}`);
+	assert.deepEqual(rows, ["wh-a:retrying", "wh-b:delivered", "wh-c:delivered"]);
 });

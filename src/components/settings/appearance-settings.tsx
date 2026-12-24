@@ -69,6 +69,7 @@ export function AppearanceSettings() {
 }
 
 function AccentSettings() {
+	const { t } = useLanguage();
 	const [accent, setAccent] = useState<AccentId>(DEFAULT_ACCENT);
 	const [customColor, setCustomColor] = useState("#15b8a6");
 
@@ -85,11 +86,11 @@ function AccentSettings() {
 
 	return (
 		<div className="mt-3 rounded-xl bg-neutral-50 p-4">
-			<span className="block text-sm font-medium text-neutral-900">Accent colour</span>
+			<span className="block text-sm font-medium text-neutral-900">{t("accent.title")}</span>
 			<span className="mt-1 block text-sm text-neutral-500">
-				Choose a preset or any colour for buttons, links, highlights and the MailOS mark. Saved in this browser.
+				{t("accent.hint")}
 			</span>
-			<div role="radiogroup" aria-label="Accent colour" className="mt-3 flex flex-wrap gap-2">
+			<div role="radiogroup" aria-label={t("accent.title")} className="mt-3 flex flex-wrap gap-2">
 				{ACCENTS.map((option) => {
 					const selected = option.id === accent;
 					return (
@@ -107,7 +108,7 @@ function AccentSettings() {
 							}`}
 						>
 							<span aria-hidden className="h-4 w-4 rounded-full" style={{ background: option.swatch }} />
-							{option.label}
+							{t(option.labelKey)}
 						</button>
 					);
 				})}
@@ -122,15 +123,15 @@ function AccentSettings() {
 				className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm text-neutral-900 transition ${accent === "custom" ? "border-neutral-900 bg-white font-medium" : "border-neutral-200 hover:border-neutral-400"}`}
 			>
 				<span aria-hidden className="h-4 w-4 rounded-full" style={{ background: customColor }} />
-				Custom
+				{t("accent.custom")}
 			</button>
 			</div>
 			<label className="mt-3 inline-flex min-h-11 items-center gap-3 rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-800">
-				<span>Choose any colour</span>
+				<span>{t("accent.choose")}</span>
 				<input
 					type="color"
 					value={customColor}
-					aria-label="Choose any accent colour"
+					aria-label={t("accent.choose")}
 					className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
 					onChange={(event) => {
 						const nextColor = event.target.value.toLowerCase();
