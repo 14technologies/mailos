@@ -9,7 +9,7 @@ import { getLicenseEntitlements } from "@/lib/licenses/service";
 import { getMailboxLimitError } from "@/lib/licenses/seats";
 import { tracksAccountIdentity } from "@/lib/profile/identity-utils";
 import { mailboxSchema } from "@/lib/validators";
-import { ensureMailboxDomainRouting, getMailboxDomainAddresses } from "@/lib/mailboxes/domain-addresses";
+import { ensureMailboxDomainRouting, getMailboxDomainSenderOptions } from "@/lib/mailboxes/domain-addresses";
 import { ensurePersonalMailbox } from "./utils";
 import { capitalizeName } from "@/lib/names/capitalize";
 
@@ -20,13 +20,17 @@ export async function GET(request: Request) {
 	const rows = await ensurePersonalMailbox(env, db, user);
 	const entitlements = await getLicenseEntitlements(env);
 	return NextResponse.json({
-		mailboxes: await Promise.all(rows.map(async (mailbox) => ({
-			...mailbox,
-			...(mailbox.userId === user.id && tracksAccountIdentity(mailbox, user.email)
-				? { displayName: user.name, hasAvatar: !!user.avatarKey }
-				: {}),
-			senderAddresses: await getMailboxDomainAddresses(db, mailbox),
-		}))),
+		mailboxes: await Promise.all(rows.map(async (mailbox) => {
+			const senders = await getMailboxDomainSenderOptions(db, mailbox);
+			return {
+				...mailbox,
+				...(mailbox.userId === user.id && tracksAccountIdentity(mailbox, user.email)
+					? { displayName: user.name, hasAvatar: !!user.avatarKey }
+					: {}),
+				senderAddresses: senders.map((sender) => sender.address),
+				senderProviders: Object.fromEntries(senders.map((sender) => [sender.address, sender.provider])),
+			};
+		})),
 		canCreateShared: user.role === "admin" && entitlements.canShareMailboxes,
 	});
 }
