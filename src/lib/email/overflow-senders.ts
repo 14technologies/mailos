@@ -1,3 +1,4 @@
+import { base64FromBuffer } from "./base64";
 import type { OutboundProviderMessage } from "@/lib/email/outbound-provider-types";
 import { getEmailAddress, parseEmailAddressParts } from "@/lib/email/address";
 
@@ -37,14 +38,7 @@ export function looksLikeQuotaError(status: number, message: string): boolean {
 	return status === 402 || QUOTA_PATTERN.test(message);
 }
 
-export function base64FromBuffer(buffer: ArrayBuffer): string {
-	const bytes = new Uint8Array(buffer);
-	let binary = "";
-	for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-		binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-	}
-	return btoa(binary);
-}
+export { base64FromBuffer } from "./base64";
 
 /** "Name <a@b.c>" or "a@b.c" → { email, name }. */
 export function splitAddress(value: string): { email: string; name?: string } {

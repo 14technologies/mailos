@@ -18,6 +18,8 @@
 	"assets": {
 		"binding": "ASSETS",
 		"not_found_handling": "none",
+		// Public build assets are served at the edge without invoking the Worker.
+		"run_worker_first": false,
 	},
 	"images": {
 		"binding": "IMAGES",
@@ -62,8 +64,11 @@
 		},
 	],
 	"observability": {
+		// Keep application audit records in the database; sample routine diagnostic output.
 		"enabled": true,
-		"traces": { "enabled": true },
+		"redact_query_string": true,
+		"logs": { "enabled": true, "head_sampling_rate": 0.05, "invocation_logs": false, "persist": true },
+		"traces": { "enabled": false },
 	},
 	"upload_source_maps": true,
 	"send_email": [

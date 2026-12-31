@@ -18,6 +18,7 @@ await build({
 			export { createCampaign, getCampaign, runCampaign, runCampaignSends, setCampaignState, unsubscribeByToken, updateCampaign, chunkRecipients } from "./src/lib/campaigns/service.ts";
 			export { planAfter } from "./src/lib/campaigns/delivery.ts";
 			export { getDb } from "./src/db/index.ts";
+			export { getFcmDeviceKeyId, registerPushDevice, hasFreshFcmRegistration } from "./src/lib/push/native.ts";
 			export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
 			export { applyMigrations } from "./server/runtime/migrate.ts";
 		`,
@@ -421,4 +422,21 @@ test("an answer follows the email it answers when that email has moved to anothe
 	await app.sendScheduledMessageNow(env, waiting.messageId);
 	assert.equal(message(waiting.messageId).status, "sent");
 	assert.equal(message(waiting.messageId).thread_id, "moved-again");
+});
+
+
+test("FCM freshness matches only the exact authorized registration and expires", async (t) => {
+	const { env, raw } = await createFixture(t);
+	const now = seconds(new Date());
+	raw.prepare("INSERT INTO sessions (id,user_id,token_hash,expires_at,created_at) VALUES ('s1','u1','hash',?,?)").run(now + 3600,now);
+	const input = { userId: "u1", sessionId: "s1", token: "synthetic-device-token-123456789", previews: true, origin: "https://mail.example.com" };
+	assert.equal(await app.hasFreshFcmRegistration(env,input),false);
+	const key = await app.getFcmDeviceKeyId(env, "u1", "s1");
+	await app.registerPushDevice(env,"u1",key,{ platform:"fcm", sessionId:"s1", token:input.token, environment:"production",topic:"com.fourteen.mailos", publicKey:null,previews:true,clientRef:input.origin });
+	assert.equal(await app.hasFreshFcmRegistration(env,input),true);
+	for (const change of [{ token:"different" }, { previews:false }, { sessionId:"s2" }, { userId:"u2" }, { origin:"https://other.example.com" }]) {
+		assert.equal(await app.hasFreshFcmRegistration(env,{...input,...change}),false);
+	}
+	raw.prepare("UPDATE push_devices SET updated_at = ?").run(now - 13 * 3600);
+	assert.equal(await app.hasFreshFcmRegistration(env,input),false);
 });

@@ -7,6 +7,7 @@ import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { CampaignProgressBar, CampaignStatusBadge, campaignProgress, formatDateTime } from "@/components/campaigns/campaign-ui";
 import { authFetch } from "@/lib/auth/client";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import type { CampaignSummary } from "@/lib/campaigns/types";
 
 export default function CampaignsPage() {
@@ -24,8 +25,8 @@ export default function CampaignsPage() {
 			})
 			.catch((cause: unknown) => active && setError(cause instanceof Error ? cause.message : t("campaigns.loadFailed")));
 		void load();
-		const timer = window.setInterval(() => void load(), 30_000);
-		return () => { active = false; window.clearInterval(timer); };
+		const stopPolling = startVisiblePolling(load, 60_000);
+		return () => { active = false; stopPolling(); };
 	}, [t]);
 
 	return (

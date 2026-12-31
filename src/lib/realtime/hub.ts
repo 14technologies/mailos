@@ -3,6 +3,12 @@ import { getUserMailRevision } from "./revision";
 import type { RealtimeNotificationRequest, RevisionPing, RevisionNotification } from "./types";
 
 export class RealtimeHub extends DurableObject<CloudflareEnv> {
+	constructor(ctx: DurableObjectState, env: CloudflareEnv) {
+		super(ctx, env);
+		// Plain keepalives are handled by the runtime without waking a hibernating object.
+		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+	}
+
 	async fetch(request: Request): Promise<Response> {
 		const url = new URL(request.url);
 

@@ -1,9 +1,6 @@
 import type { AttachmentContent } from "./attachment-types";
-import { CLOUD_ATTACHMENT_THRESHOLD_BYTES } from "./attachment-policy";
+import { GENERAL_MESSAGE_LIMIT_BYTES, MIME_SAFETY_MARGIN_BYTES, planCloudAttachmentDelivery } from "./cloud-attachment-budget";
 import { getOrCreateSharedAttachmentUrl } from "./shared-attachments";
-
-const GENERAL_MESSAGE_LIMIT_BYTES = 5 * 1024 * 1024;
-const MIME_SAFETY_MARGIN_BYTES = 256 * 1024;
 
 function escapeHtml(value: string): string {
 	return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
@@ -15,15 +12,14 @@ export async function prepareCloudflareAttachments(
 	message: { subject: string; html?: string; text?: string; headers: Record<string, string>; publicOrigin?: string },
 ): Promise<{ attachments: AttachmentContent[]; html?: string; text?: string }> {
 	const encoder = new TextEncoder();
-	let estimatedSize = encoder.encode(message.subject + (message.html ?? "") + (message.text ?? "") + JSON.stringify(message.headers)).byteLength + 8192;
+	const plan = planCloudAttachmentDelivery(attachments.map((attachment) => attachment.content.byteLength), message);
+	const { estimatedSize } = plan;
 	const direct: AttachmentContent[] = [];
 	const linked: { filename: string; size: number; url: string }[] = [];
-	for (const attachment of attachments) {
+	for (const [index, attachment] of attachments.entries()) {
 		const size = attachment.content.byteLength;
-		const encodedSize = Math.ceil(size / 3) * 4 + 2048;
-		if (size <= CLOUD_ATTACHMENT_THRESHOLD_BYTES && estimatedSize + encodedSize <= GENERAL_MESSAGE_LIMIT_BYTES - MIME_SAFETY_MARGIN_BYTES) {
+		if (plan.direct[index]) {
 			direct.push(attachment);
-			estimatedSize += encodedSize;
 			continue;
 		}
 		if (!attachment.storageId) throw new Error("Large attachment was not stored in object storage");

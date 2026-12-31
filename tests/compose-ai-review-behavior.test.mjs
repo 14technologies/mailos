@@ -206,3 +206,34 @@ test("agent review does not get invalidated by autosave, and cancellation resume
   assert.equal(requests.filter(x => x.url === "/api/drafts/draft-1" && x.method === "PATCH").length, 2,
     "a subsequent user edit saves normally after cancelling review");
 });
+
+
+test("ordinary attachments do not render the yellow Cloudflare warning; only risky applicable sizes do", async t => {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const reactRoot = createRoot(container);
+  t.after(async () => { await act(async () => reactRoot.unmount()); container.remove(); });
+  globalThis.__reviewTestFetch = async (url, options = {}) => {
+    if (url === "/api/attachment-policy") return response({ maxMb: 25, cloudThresholdBytes: 3000000 });
+    if (options.method === "PATCH") return response({ draft: { id: "draft-attachment" } });
+    throw new Error("Unexpected route: " + url);
+  };
+  let variant = 0;
+  const check = async (provider, sizes, expected) => {
+    const selectedMailbox = { ...mailbox, senderProviders: { "tester@example.com": provider } };
+    globalThis.__reviewTestMailboxes = { selectedMailbox, setSelectedMailbox() {}, mailboxes: [selectedMailbox] };
+    globalThis.__reviewTestDraft = async () => ({
+      id: "draft-attachment", mailboxId: mailbox.id, fromAddr: "tester@example.com", toAddr: "recipient@example.net",
+      subject: "Budget test", htmlBody: "<p>Hi</p>", textBody: "Hi", inReplyTo: null, references: null,
+      attachments: sizes.map((size, i) => ({ id: "att-" + i, filename: "test-" + i + ".pdf", size, type: "application/pdf", disposition: "attachment" })),
+    });
+    await act(async () => { reactRoot.render(createElement(ComposeForm, { key: ++variant, draftIdToLoad: "draft-attachment" })); });
+    assert.ok(container.textContent.includes("test-0.pdf"), "attachment card itself remains visible");
+    const warning = container.querySelector("p.text-amber-700");
+    assert.equal(warning?.textContent ?? null, expected);
+  };
+  await check("cloudflare", [1_200_000], null);
+  await check("cloudflare", [3_000_001], "compose.cloudWarning.will");
+  await check("cloudflare", [2_000_000, 2_000_000], "compose.cloudWarning.may");
+  await check("resend", [3_000_001], null);
+});

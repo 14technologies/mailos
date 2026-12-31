@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getFcmDeviceKeyId, isFcmPushConfigured, registerPushDevice, unregisterFcmDevice } from "@/lib/push/native";
-import { requireSessionUser } from "@/lib/api/auth";
+import { getFcmDeviceKeyId, hasFreshFcmRegistration, isFcmPushConfigured, registerPushDevice, unregisterFcmDevice } from "@/lib/push/native";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { users } from "@/db/schema";
 import { getSessionFromToken, getSessionTokenFromRequestHeaders } from "@/lib/auth/session";
 import { getEnv } from "@/lib/cloudflare";
 import { readJsonBody } from "@/lib/http/request";
@@ -12,13 +14,15 @@ const registrationSchema = z.object({
 });
 
 async function authenticatedSession(env: CloudflareEnv, request: Request) {
-	const auth = await requireSessionUser(env, request);
-	if (auth.error) return { userId: null, sessionId: null, error: auth.error } as const;
-	const session = await getSessionFromToken(env, getSessionTokenFromRequestHeaders(request));
-	if (!session || session.userId !== auth.user.id) {
+	let token: string | undefined;
+	try { token = getSessionTokenFromRequestHeaders(request); }
+	catch { token = undefined; }
+	const session = await getSessionFromToken(env, token);
+	const [user] = session ? await getDb(env).select({ id: users.id, disabled: users.disabled, deletedAt: users.deletedAt }).from(users).where(eq(users.id, session.userId)).limit(1) : [];
+	if (!session || !user || user.disabled || user.deletedAt) {
 		return { userId: null, sessionId: null, error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) } as const;
 	}
-	return { userId: auth.user.id, sessionId: session.id, error: null } as const;
+	return { userId: user.id, sessionId: session.id, error: null } as const;
 }
 
 /** Registers Android's FCM token against the signed-in WebView session. */
@@ -28,8 +32,11 @@ export async function PUT(request: Request) {
 	if (auth.error) return auth.error;
 	const parsed = registrationSchema.safeParse(await readJsonBody(request, 8 * 1024).catch(() => null));
 	if (!parsed.success) return NextResponse.json({ error: "Invalid FCM registration" }, { status: 400 });
-	const keyId = await getFcmDeviceKeyId(env, auth.userId, auth.sessionId);
 	const origin = new URL(request.url).origin;
+	if (await hasFreshFcmRegistration(env, { userId: auth.userId, sessionId: auth.sessionId, token: parsed.data.token, previews: parsed.data.previews, origin })) {
+		return NextResponse.json({ ok: true, deliverable: isFcmPushConfigured(env) });
+	}
+	const keyId = await getFcmDeviceKeyId(env, auth.userId, auth.sessionId);
 	await registerPushDevice(env, auth.userId, keyId, {
 		platform: "fcm",
 		sessionId: auth.sessionId,

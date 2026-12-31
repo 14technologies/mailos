@@ -242,7 +242,7 @@ function MessageListRow({
 					onPointerLeave={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
 					onFocus={config.folder === "drafts" ? undefined : navigation.prefetch}
 					onBlur={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
-					onTouchStart={config.folder === "drafts" ? undefined : navigation.prefetchNow}
+					onTouchStart={undefined}
 					aria-current={active ? "true" : undefined}
 					className="flex min-w-0 gap-3"
 				>
@@ -355,7 +355,7 @@ function MessageListRow({
 					onPointerLeave={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
 					onFocus={config.folder === "drafts" ? undefined : navigation.prefetch}
 					onBlur={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
-					onTouchStart={config.folder === "drafts" ? undefined : navigation.prefetchNow}
+					onTouchStart={undefined}
 					aria-current={active ? "true" : undefined}
 					className="focus-visible:outline-none after:absolute after:inset-0"
 				>
@@ -467,7 +467,7 @@ export function MessageFolderPage({
 	const setSelectedMessages = listState?.setSelectedMessages ?? setInternalSelectedMessages;
 	const unreadOnly = listState?.unreadOnly ?? internalUnreadOnly;
 	const setUnreadOnly = listState?.setUnreadOnly ?? setInternalUnreadOnly;
-	const { messages, isLoading, isLoadingMore, loadMore, total, limit, updateMessages } = useMessages(config.folder, selectedMailbox?.id, {
+	const { messages, isLoading, isLoadingMore, loadFailed, loadMore, total, limit, updateMessages } = useMessages(config.folder, selectedMailbox?.id, {
 		query,
 		limit: pageSize,
 		offset,
@@ -479,7 +479,7 @@ export function MessageFolderPage({
 		const root = scrollContainerRef.current;
 		const sentinel = loadMoreSentinelRef.current;
 		// Without IntersectionObserver the page buttons still page through the list.
-		if (!root || !sentinel || messages.length >= total || isLoading || isLoadingMore || typeof IntersectionObserver === "undefined") return;
+		if (!root || !sentinel || messages.length >= total || isLoading || isLoadingMore || loadFailed || typeof IntersectionObserver === "undefined") return;
 		const observer = new IntersectionObserver((entries) => {
 			if (entries.some((entry) => entry.isIntersecting)) {
 				void loadMore().catch(() => setActionError(t("list.loadingMoreFailed")));
@@ -487,7 +487,7 @@ export function MessageFolderPage({
 		}, { root, rootMargin: "180px 0px", threshold: 0 });
 		observer.observe(sentinel);
 		return () => observer.disconnect();
-	}, [isLoading, isLoadingMore, loadMore, messages.length, t, total]);
+	}, [isLoading, isLoadingMore, loadFailed, loadMore, messages.length, t, total]);
 	usePageLoading(mailboxesLoading || isLoading, true);
 	const headerIcons = config.headerIcons ?? [];
 	const hasActiveFilters = !!query.trim();
@@ -558,9 +558,9 @@ export function MessageFolderPage({
 	}, [messages, isLoading, setSelectedMessages]);
 
 	useEffect(() => {
-		if (isLoading || offset === 0 || messages.length > 0) return;
+		if (isLoading || loadFailed || offset === 0 || messages.length > 0) return;
 		setOffset(total > 0 ? Math.floor((total - 1) / limit) * limit : 0);
-	}, [isLoading, offset, messages.length, total, limit, setOffset]);
+	}, [isLoading, loadFailed, offset, messages.length, total, limit, setOffset]);
 
 	function updateSelectedMessage(messageId: string, selected: boolean) {
 		const message = messages.find((item) => item.id === messageId);
@@ -803,6 +803,15 @@ export function MessageFolderPage({
 			)}
 
 			<SearchScopeBar />
+			{loadFailed && (
+				<div role="alert" className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-100 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+					<span>{t("list.loadFailed")}</span>
+					<Button type="button" variant="ghost" size="sm" disabled={isLoading} onClick={() => {
+						setActionError(null);
+						window.dispatchEvent(new CustomEvent("mailos:messages-changed", { detail: { kind: "refresh" } }));
+					}}>{t("list.refresh")}</Button>
+				</div>
+			)}
 			<div ref={scrollContainerRef} aria-busy={isLoading || isLoadingMore} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable">
 				<PullToRefresh scrollRef={scrollContainerRef} refreshing={isLoading} label={t("list.refresh")} />
 				{config.folder === "inbox" && !config.folderId && offset === 0 && !mailboxesLoading && <DueFollowUps mailboxId={selectedMailbox?.id} />}
@@ -852,7 +861,7 @@ export function MessageFolderPage({
 						))}
 					</div>
 				)}
-				{!mailboxesLoading && !isLoading && messages.length === 0 && (
+				{!mailboxesLoading && !isLoading && !loadFailed && messages.length === 0 && (
 					<div className="mailos-empty-state flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
 						<span className="mailos-empty-icon flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-50 text-blue-700">
 							{hasActiveFilters ? <Search className="h-7 w-7" /> : <MailOpen className="h-7 w-7" />}

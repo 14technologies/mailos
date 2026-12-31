@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import { apiKeys, pushDevices } from "@/db/schema";
 import { createDeviceKey } from "@/lib/auth/device-keys";
@@ -55,6 +55,27 @@ export async function getFcmDeviceKeyId(env: CloudflareEnv, userId: string, sess
 		.where(and(eq(apiKeys.userId, userId), eq(apiKeys.kind, "device"), eq(apiKeys.name, name))).limit(1);
 	if (existing) return existing.id;
 	return (await createDeviceKey(env, userId, name)).id;
+}
+
+/** An identical FCM registration from a page reload need not rewrite the device row. Still check
+ * the live session/device-key binding, and periodically refresh so a changed or revoked registration
+ * is never mistaken for one we can skip. This cache is the database, not a cross-request promise. */
+export async function hasFreshFcmRegistration(
+	env: CloudflareEnv,
+	input: { userId: string; sessionId: string; token: string; previews: boolean; origin: string },
+): Promise<boolean> {
+	const [registration] = await getDb(env).select({ id: pushDevices.id }).from(pushDevices)
+		.innerJoin(apiKeys, eq(apiKeys.id, pushDevices.apiKeyId))
+		.where(and(
+			eq(pushDevices.userId, input.userId), eq(pushDevices.sessionId, input.sessionId),
+			eq(pushDevices.platform, "fcm"), eq(pushDevices.token, input.token),
+			eq(pushDevices.previews, input.previews), eq(pushDevices.clientRef, input.origin),
+			eq(pushDevices.environment, "production"), eq(pushDevices.topic, "com.fourteen.mailos"),
+			isNull(pushDevices.publicKey), gt(pushDevices.updatedAt, new Date(Date.now() - 12 * 60 * 60_000)),
+			eq(apiKeys.userId, input.userId), eq(apiKeys.kind, "device"),
+			eq(apiKeys.name, `MailOS Android ${input.sessionId}`),
+		)).limit(1);
+	return !!registration;
 }
 
 /** APNs accepts a provider token for up to an hour; refresh well before. */

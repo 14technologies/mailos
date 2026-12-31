@@ -8,6 +8,7 @@ import { returnTo } from "@/lib/back-stack";
 import { Button } from "@/components/ui/button";
 import { CampaignProgressBar, CampaignStatusBadge, RECIPIENT_STATUS_KEYS, RECIPIENT_STATUS_STYLE, formatDateTime } from "@/components/campaigns/campaign-ui";
 import { authFetch } from "@/lib/auth/client";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import type { CampaignRecipientStatus, CampaignRecipientView, CampaignSummary } from "@/lib/campaigns/types";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
@@ -55,8 +56,8 @@ export default function CampaignDetailPage() {
 		let active = true;
 		const run = () => load().catch((cause: unknown) => active && setError(cause instanceof Error ? cause.message : t("campaigns.loadFailed")));
 		void run();
-		const timer = window.setInterval(() => void run(), campaign?.status === "running" ? 15_000 : 60_000);
-		return () => { active = false; window.clearInterval(timer); };
+		const stopPolling = startVisiblePolling(run, campaign?.status === "running" ? 15_000 : 60_000);
+		return () => { active = false; stopPolling(); };
 	}, [load, campaign?.status, t]);
 
 	async function act(action: "start" | "pause" | "resume" | "cancel") {

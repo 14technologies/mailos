@@ -22,6 +22,7 @@ import {
 import { PROFILE_NAME_CHANGED_EVENT } from "@/lib/profile/name-client";
 import { PROFILE_AVATAR_CHANGED_EVENT } from "@/lib/profile/avatar-client";
 import type { ProfileNameChangedDetail } from "@/lib/profile/types";
+import type { SendingProvider } from "@/lib/email/outbound-provider-types";
 
 export type MailboxOption = {
 	id: string;
@@ -38,6 +39,7 @@ export type MailboxOption = {
 	permission?: "read_only" | "send_as" | "send_on_behalf" | "full_access";
 	isPrimary?: boolean;
 	senderAddresses?: string[];
+	senderProviders?: Record<string, SendingProvider>;
 };
 
 type MailboxContextValue = {
