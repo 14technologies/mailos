@@ -4,6 +4,8 @@ import { formatUserDate } from "@/lib/time/utils";
 
 export const REALTIME_FALLBACK_INTERVAL_MS = 60_000;
 export const REALTIME_HEARTBEAT_INTERVAL_MS = 25_000;
+export const REALTIME_REVISION_INTERVAL_MS = 60_000;
+export const REALTIME_HIDDEN_REVISION_INTERVAL_MS = 120_000;
 export const REALTIME_RECONNECT_MAX_MS = 30_000;
 const BROWSER_NOTIFICATIONS_ENABLED_KEY = "mailos:browser-notifications-enabled";
 
@@ -25,7 +27,9 @@ export function getRealtimeWebSocketUrl(): string {
 }
 
 export function getReconnectDelay(attempt: number): number {
-	return Math.min(1_000 * 2 ** attempt, REALTIME_RECONNECT_MAX_MS);
+	// Jitter across clients so an outage does not cause a simultaneous reconnection storm.
+	const ceiling = Math.min(1_000 * 2 ** attempt, REALTIME_RECONNECT_MAX_MS);
+	return Math.round(ceiling * (0.5 + Math.random() * 0.5));
 }
 
 export function parseNewMessageEvent(value: string): NewMessageEvent | null {

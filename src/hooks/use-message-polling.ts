@@ -16,6 +16,8 @@ import {
 	parseNewMessageEvent,
 	REALTIME_FALLBACK_INTERVAL_MS,
 	REALTIME_HEARTBEAT_INTERVAL_MS,
+	REALTIME_REVISION_INTERVAL_MS,
+	REALTIME_HIDDEN_REVISION_INTERVAL_MS,
 	showBrowserCalendarReminder,
 	showBrowserNewMessageNotification,
 } from "./message-realtime-utils";
@@ -37,6 +39,8 @@ export function useMessagePolling(): MessageRealtimeState {
 		let releaseLeader: (() => void) | null = null;
 		let reconnectTimer: number | null = null;
 		let heartbeatTimer: number | null = null;
+		let revisionTimer: number | null = null;
+		let lastFocusRefresh = -Infinity;
 		let fallbackTimer: number | null = null;
 		let reconnectAttempt = 0;
 		let revision: string | null = null;
@@ -52,14 +56,16 @@ export function useMessagePolling(): MessageRealtimeState {
 		function clearConnectionTimers() {
 			if (reconnectTimer) window.clearTimeout(reconnectTimer);
 			if (heartbeatTimer) window.clearInterval(heartbeatTimer);
+			if (revisionTimer) window.clearTimeout(revisionTimer);
 			reconnectTimer = null;
 			heartbeatTimer = null;
+			revisionTimer = null;
 		}
 
 		function startFallbackRefresh() {
 			if (fallbackTimer) return;
 			fallbackTimer = window.setInterval(() => {
-				if (!connected && document.visibilityState === "visible") dispatchMessagesChanged();
+				if (!connected && getClientSessionToken() && navigator.onLine !== false && document.visibilityState === "visible") dispatchMessagesChanged();
 			}, REALTIME_FALLBACK_INTERVAL_MS);
 		}
 
@@ -113,12 +119,20 @@ export function useMessagePolling(): MessageRealtimeState {
 		}
 
 		function sendHeartbeat() {
-			if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "ping", revision }));
+			if (socket?.readyState === WebSocket.OPEN) socket.send("ping");
+		}
+
+		function pollRevision() {
+			if (revisionTimer !== null) window.clearTimeout(revisionTimer);
+			revisionTimer = null;
+			if (socket?.readyState !== WebSocket.OPEN) return;
+			socket.send(JSON.stringify({ type: "ping", revision }));
+			revisionTimer = window.setTimeout(pollRevision, document.visibilityState === "visible" ? REALTIME_REVISION_INTERVAL_MS : REALTIME_HIDDEN_REVISION_INTERVAL_MS);
 		}
 
 		function scheduleReconnect() {
 			setConnected(false);
-			if (stopped || !leader || !getClientSessionToken()) return;
+			if (stopped || !leader || !getClientSessionToken() || navigator.onLine === false) return;
 			const delay = getReconnectDelay(reconnectAttempt);
 			reconnectAttempt += 1;
 			reconnectTimer = window.setTimeout(connect, delay);
@@ -126,7 +140,7 @@ export function useMessagePolling(): MessageRealtimeState {
 
 		function connect() {
 			clearConnectionTimers();
-			if (stopped || !leader || !getClientSessionToken()) return;
+			if (stopped || !leader || !getClientSessionToken() || navigator.onLine === false) return;
 
 			socket = new WebSocket(getRealtimeWebSocketUrl());
 			socket.onopen = () => {
@@ -134,7 +148,7 @@ export function useMessagePolling(): MessageRealtimeState {
 				revision = null;
 				setConnected(true);
 				dispatchMessagesChanged();
-				sendHeartbeat();
+				pollRevision();
 				heartbeatTimer = window.setInterval(sendHeartbeat, REALTIME_HEARTBEAT_INTERVAL_MS);
 			};
 			socket.onmessage = (message) => {
@@ -207,7 +221,19 @@ export function useMessagePolling(): MessageRealtimeState {
 		}
 
 		function onVisibilityChange() {
-			if (document.visibilityState === "visible") dispatchMessagesChanged();
+			if (document.visibilityState !== "visible" || !getClientSessionToken() || navigator.onLine === false) return;
+			// A tab can emit both focus and visibilitychange; refresh once.
+			const now = Date.now();
+			if (now - lastFocusRefresh < 1_000) return;
+			lastFocusRefresh = now;
+			dispatchMessagesChanged();
+			if (leader && socket?.readyState === WebSocket.OPEN) pollRevision();
+		}
+
+		function onOnline() {
+			if (stopped || !getClientSessionToken()) return;
+			if (leader && (!socket || socket.readyState === WebSocket.CLOSED)) connect();
+			onVisibilityChange();
 		}
 
 		function onStorageChange() {
@@ -224,6 +250,7 @@ export function useMessagePolling(): MessageRealtimeState {
 		window.addEventListener("mailos:messages-changed", onLocalMessagesChanged);
 		document.addEventListener("visibilitychange", onVisibilityChange);
 		window.addEventListener("focus", onVisibilityChange);
+		window.addEventListener("online", onOnline);
 		startFallbackRefresh();
 		requestLeadership();
 
@@ -234,6 +261,7 @@ export function useMessagePolling(): MessageRealtimeState {
 			window.removeEventListener("mailos:messages-changed", onLocalMessagesChanged);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 			window.removeEventListener("focus", onVisibilityChange);
+			window.removeEventListener("online", onOnline);
 			if (leader) channel?.postMessage({ type: "status", connected: false } satisfies RealtimeChannelMessage);
 			lockAbort?.abort();
 			releaseLeader?.();

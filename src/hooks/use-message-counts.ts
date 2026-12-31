@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { MessageCounts, MessageCountsDelta } from "./types";
-import { clearMessageCountsCache, fetchMessageCounts } from "./utils";
+import { fetchMessageCounts } from "./utils";
 
 const REFRESH_DEBOUNCE_MS = 150;
 
@@ -33,6 +33,7 @@ export function useMessageCounts(mailboxId?: string | null, enabled = true) {
 		let cancelled = false;
 		let refreshTimer: number | null = null;
 		let requestNumber = 0;
+		setCounts(emptyCounts);
 
 		async function loadCounts() {
 			const currentRequest = ++requestNumber;
@@ -40,6 +41,8 @@ export function useMessageCounts(mailboxId?: string | null, enabled = true) {
 			try {
 				const nextCounts = await fetchMessageCounts(mailboxId);
 				if (!cancelled && currentRequest === requestNumber) setCounts(nextCounts ?? emptyCounts);
+			} catch {
+				// Keep the last valid counts if the service is overloaded, rather than painting false zeroes.
 			} finally {
 				if (!cancelled && currentRequest === requestNumber) setIsLoading(false);
 			}
@@ -47,7 +50,6 @@ export function useMessageCounts(mailboxId?: string | null, enabled = true) {
 
 		void loadCounts();
 		function onMessagesChanged() {
-			clearMessageCountsCache();
 			if (document.visibilityState !== "visible") return;
 			if (refreshTimer) window.clearTimeout(refreshTimer);
 			refreshTimer = window.setTimeout(() => {

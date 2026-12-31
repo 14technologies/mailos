@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Message, MessageFilterOptions, MessageFolder } from "./types";
 import {
-	clearMessageCountsCache,
-	clearMessageListCache,
 	fetchMessageList,
 	getMessageQueryParams,
 	peekMessageList,
@@ -22,6 +20,7 @@ export function useMessages(
 		enabled ? peekMessageList(getMessageQueryParams(folder, mailboxId, filters, folderId)) : undefined
 	));
 	const [messages, setMessages] = useState<Message[]>(initialPage?.messages ?? []);
+	const [loadFailed, setLoadFailed] = useState(false);
 	const [isLoading, setIsLoading] = useState(enabled && !initialPage);
 	const [total, setTotal] = useState(initialPage?.total ?? 0);
 	const [limit, setLimit] = useState(initialPage?.limit ?? filters?.limit ?? 25);
@@ -46,6 +45,11 @@ export function useMessages(
 		let cancelled = false;
 		let refreshTimer: number | null = null;
 		let requestNumber = 0;
+		const cachedPage = peekMessageList(getMessageQueryParams(folder, mailboxId, filters, folderId));
+		// A different filter or mailbox must not show rows from the previous scope if its GET fails.
+		setMessages(cachedPage?.messages ?? []);
+		setTotal(cachedPage?.total ?? 0);
+		setLoadFailed(false);
 		async function loadMessages(force = false, showLoading = false) {
 			const currentRequest = ++requestNumber;
 			if (showLoading) setIsLoading(true);
@@ -54,11 +58,14 @@ export function useMessages(
 				const data = await fetchMessageList(params, force);
 				if (!cancelled && currentRequest === requestNumber) {
 					setMessages(data.messages ?? []);
+					setLoadFailed(false);
 					setTotal(data.total ?? 0);
 					setLimit(data.limit ?? filters?.limit ?? 25);
 					setOffset(data.offset ?? filters?.offset ?? 0);
 					nextOffsetRef.current = (data.offset ?? filters?.offset ?? 0) + (data.messages?.length ?? 0);
 				}
+			} catch {
+				if (!cancelled && currentRequest === requestNumber) setLoadFailed(true);
 			} finally {
 				if (!cancelled && currentRequest === requestNumber) setIsLoading(false);
 			}
@@ -87,10 +94,6 @@ export function useMessages(
 			const readOnly = kind === "read";
 			// Read flips patch in place; "unread only" still needs a server refetch.
 			if (readOnly && filters?.read !== "unread") return;
-			if (!readOnly) {
-				clearMessageListCache();
-				clearMessageCountsCache();
-			}
 			if (document.visibilityState !== "visible") return;
 			if (refreshTimer) window.clearTimeout(refreshTimer);
 			refreshTimer = window.setTimeout(() => {
@@ -130,6 +133,9 @@ export function useMessages(
 			setLimit(data.limit ?? currentFilters?.limit ?? 25);
 			const serverOffset = data.offset ?? requestedOffset;
 			nextOffsetRef.current = nextMessages.length > 0 ? serverOffset + nextMessages.length : Math.max(nextTotal, requestedOffset + (data.limit ?? currentFilters?.limit ?? 25));
+		} catch (error) {
+			if (filterGeneration === filterGenerationRef.current) setLoadFailed(true);
+			throw error;
 		} finally {
 			if (filterGeneration === filterGenerationRef.current) {
 				loadingMoreRef.current = false;
@@ -138,5 +144,5 @@ export function useMessages(
 		}
 	}, [enabled, filters?.group, filters?.limit, filters?.offset, filters?.query, filters?.read, filters?.title, folder, folderId, mailboxId, total]);
 
-	return { messages, unreadCount, isLoading, isLoadingMore, loadMore, total, limit, offset, updateMessages: setMessages };
+	return { messages, unreadCount, isLoading, isLoadingMore, loadFailed, loadMore, total, limit, offset, updateMessages: setMessages };
 }

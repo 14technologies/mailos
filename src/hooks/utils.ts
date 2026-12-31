@@ -83,6 +83,7 @@ const messageListCache = new Map<string, MessageListResponse>();
 const messageListRequests = new Map<string, Promise<MessageListResponse>>();
 let messageCacheGeneration = 0;
 let messageCountsGeneration = 0;
+let sessionGeneration = 0;
 
 export function clearMessageCountsCache() {
 	messageCountsGeneration += 1;
@@ -125,6 +126,7 @@ export function markMessagesReadInCaches(messageIds: string[], read: boolean) {
 // Caches must drop on every change, including ones made while no list is mounted
 // (e.g. reading a message from the popup on a page without the inbox list).
 if (typeof window !== "undefined") {
+	window.addEventListener("mailos:message-counts-changed", clearMessageCountsCache);
 	window.addEventListener("mailos:messages-changed", (event) => {
 		if (!isReadOnlyChange(event)) clearMessageListCache();
 		clearMessageCountsCache();
@@ -132,6 +134,7 @@ if (typeof window !== "undefined") {
 }
 
 export function clearMessageClientState() {
+	sessionGeneration++;
 	clearBootCache();
 	messageCacheGeneration += 1;
 	messageCountsGeneration += 1;
@@ -144,17 +147,20 @@ export function clearMessageClientState() {
 export async function fetchMessageCounts(mailboxId?: string | null, force = false): Promise<MessageCounts | undefined> {
 	const key = mailboxId ?? "all";
 	if (!force && messageCountsCache.has(key)) return messageCountsCache.get(key);
-	if (!force && messageCountsRequests.has(key)) return messageCountsRequests.get(key);
+	if (messageCountsRequests.has(key)) return messageCountsRequests.get(key);
 
 	const requestGeneration = messageCacheGeneration;
+	const requestSession = sessionGeneration;
 	const countsGeneration = messageCountsGeneration;
 	const request = (async () => {
 		const params = new URLSearchParams();
 		if (mailboxId) params.set("mailboxId", mailboxId);
 		const query = params.toString();
 		const res = await authFetch(`/api/messages/counts${query ? `?${query}` : ""}`);
+		if (!res.ok) throw new Error(`Message counts could not be loaded (HTTP ${res.status})`);
 		const data = (await res.json()) as { counts?: MessageCounts };
 		const counts = data.counts;
+		if (requestSession !== sessionGeneration) throw new Error("Message request invalidated");
 		if (
 			counts &&
 			requestGeneration === messageCacheGeneration &&
@@ -185,12 +191,18 @@ export function peekMessageList(params: URLSearchParams): MessageListResponse | 
 export async function fetchMessageList(params: URLSearchParams, force = false): Promise<MessageListResponse> {
 	const key = params.toString();
 	if (!force && messageListCache.has(key)) return messageListCache.get(key) ?? {};
-	if (!force && messageListRequests.has(key)) return messageListRequests.get(key) ?? {};
+	if (messageListRequests.has(key)) return messageListRequests.get(key) ?? {};
 	const requestGeneration = messageCacheGeneration;
+	const requestSession = sessionGeneration;
 	const request = authFetch(`/api/messages?${key}`)
-		.then((res) => res.json())
+		.then((res) => {
+			if (!res.ok) throw new Error(`Messages could not be loaded (HTTP ${res.status})`);
+			return res.json();
+		})
 		.then((data) => {
 			const response = data as MessageListResponse;
+			if (requestSession !== sessionGeneration) throw new Error("Message request invalidated");
+			if (!Array.isArray(response.messages)) throw new Error("Invalid message list response");
 			if (requestGeneration === messageCacheGeneration) {
 				messageListCache.set(key, response);
 				if (isFirstPage(params) && !params.get("q") && Array.isArray(response.messages)) writeBootCache(bootListName(key), response);
@@ -198,7 +210,7 @@ export async function fetchMessageList(params: URLSearchParams, force = false): 
 			return response;
 		})
 		.finally(() => {
-			if (requestGeneration === messageCacheGeneration) {
+			if (messageListRequests.get(key) === request) {
 				messageListRequests.delete(key);
 			}
 		});
