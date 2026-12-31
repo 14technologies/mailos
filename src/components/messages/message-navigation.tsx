@@ -36,14 +36,14 @@ export function useMessageNavigation(href: string, message: Message): MessageNav
 	}
 
 	function prefetch() {
-		prefetchRoute();
 		if (hoverTimer.current || getCachedMessageDetail(message.id)?.body) return;
 		hoverTimer.current = window.setTimeout(() => {
 			hoverTimer.current = null;
+			const warm = () => { prefetchRoute(); warmDetail(); };
 			if ("requestIdleCallback" in window) {
-				idleCallback.current = window.requestIdleCallback(warmDetail, { timeout: 400 });
+				idleCallback.current = window.requestIdleCallback(warm, { timeout: 400 });
 			} else {
-				warmDetail();
+				warm();
 			}
 		}, HOVER_PREFETCH_DELAY_MS);
 	}
@@ -67,8 +67,11 @@ export function useMessageNavigation(href: string, message: Message): MessageNav
 	function onNavigate(event: MouseEvent<HTMLAnchorElement>, markRead = false) {
 		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 		event.preventDefault();
-		prefetchRoute();
+		cancelPrefetch();
 		primeMessageDetail({ ...message, read: markRead || message.read });
+		// Start the authenticated body request in parallel with the route transition. The detail
+		// view joins this in-flight request; a cached body does not trigger another read.
+		if (!getCachedMessageDetail(message.id)?.body) void fetchCachedMessageDetail(message.id, true).catch(() => {});
 		router.push(href);
 	}
 
