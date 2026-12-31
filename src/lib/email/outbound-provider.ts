@@ -1,3 +1,4 @@
+import { base64FromBuffer } from "@/lib/email/base64";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings, domains } from "@/db/schema";
@@ -51,14 +52,6 @@ export async function getOutboundProviderConfig(env: CloudflareEnv, fromAddress:
 	return { provider: "cloudflare" };
 }
 
-function toBase64(buffer: ArrayBuffer): string {
-	const bytes = new Uint8Array(buffer);
-	let binary = "";
-	for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-		binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-	}
-	return btoa(binary);
-}
 
 /** Resend does not return the RFC 5322 Message-ID, so we mint one for replies to thread against. */
 function mintMessageId(from: string): string {
@@ -90,7 +83,7 @@ async function sendWithResend(
 			headers: { ...message.headers, "Message-ID": messageId },
 			attachments: message.attachments?.map((attachment) => ({
 				filename: attachment.filename,
-				content: toBase64(attachment.content),
+				content: base64FromBuffer(attachment.content),
 				content_type: attachment.type,
 				...(attachment.disposition === "inline" && attachment.contentId ? { content_id: attachment.contentId } : {}),
 			})),
