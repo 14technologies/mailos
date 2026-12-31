@@ -1,6 +1,6 @@
 import type { ImportJobSummary } from "@/lib/import/jobs-types";
 
-export const IMPORT_JOBS_POLL_MS = 2000;
+export const IMPORT_JOBS_POLL_MS = 5000;
 
 export function isImportJobActive(job: Pick<ImportJobSummary, "status">): boolean {
 	return job.status === "queued" || job.status === "running";

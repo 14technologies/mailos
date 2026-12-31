@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import type { ImportJobSummary } from "@/lib/import/jobs-types";
 import { fetchImportJobs, removeImportJob, resumeImportJob } from "@/app/(settings)/settings/import/utils";
 import { getImportJobPercent, IMPORT_JOBS_POLL_MS, isImportJobActive } from "./import-jobs-utils";
+import { startVisiblePolling } from "@/lib/visible-polling";
 
 const STATUS_STYLE: Record<ImportJobSummary["status"], string> = {
 	queued: "bg-neutral-100 text-neutral-600",
@@ -50,8 +51,7 @@ export function ImportJobs({ refreshKey }: { refreshKey: number }) {
 
 	useEffect(() => {
 		if (!hasActive) return;
-		const timer = setInterval(() => void load(), IMPORT_JOBS_POLL_MS);
-		return () => clearInterval(timer);
+		return startVisiblePolling(load, IMPORT_JOBS_POLL_MS);
 	}, [hasActive, load]);
 
 	async function onRemove(job: ImportJobSummary) {
