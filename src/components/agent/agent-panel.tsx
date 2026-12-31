@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, FileText, ListChecks, LoaderCircle, Maximize2, Minimize2, Pause, PauseCircle, PenLine, Plus, Send, Settings2, Sparkles, Square, Trash2, X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { authFetch } from "@/lib/auth/client";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import { fetchCachedMessageDetail } from "@/lib/messages/detail-cache";
 import { getUserTimeZone } from "@/lib/time/utils";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
@@ -174,8 +175,7 @@ export function AgentPanel({ open, fullSize, onClose, onToggleFullSize }: AgentP
 
 	useEffect(() => {
 		if (!open) return;
-		const timer = window.setInterval(() => void refresh(), 30_000);
-		return () => window.clearInterval(timer);
+		return startVisiblePolling(refresh, 60_000);
 	}, [open, refresh]);
 
 	async function selectConversation(id: string) {
