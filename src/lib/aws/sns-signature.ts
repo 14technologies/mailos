@@ -2,7 +2,8 @@ import type { SnsEnvelope } from "@/lib/aws/ses-notification";
 
 const CERT_HOST = /^sns\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?$/;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const certCache = new Map<string, Promise<ArrayBuffer>>();
+const certCache = new Map<string, { bytes: ArrayBuffer; expiresAt: number }>();
+const MAX_CERTIFICATES = 64;
 
 /** The fields SNS signs, in the order it signs them (Amazon SNS "Verifying the signatures" docs). */
 function stringToSign(envelope: SnsEnvelope): string | null {
@@ -74,15 +75,16 @@ export function spkiFromCertificate(der: Uint8Array): Uint8Array {
 
 async function fetchCertificate(url: string): Promise<ArrayBuffer> {
 	const cached = certCache.get(url);
-	if (cached) return cached;
-	const pending = fetch(url, { redirect: "error", signal: AbortSignal.timeout(5000) }).then(async (response) => {
-		if (!response.ok) throw new Error(`Signing certificate fetch failed: ${response.status}`);
-		const der = pemToDer(await response.text());
-		return der.buffer.slice(der.byteOffset, der.byteOffset + der.byteLength) as ArrayBuffer;
-	});
-	certCache.set(url, pending);
-	pending.catch(() => certCache.delete(url));
-	return pending;
+	if (cached && cached.expiresAt > Date.now()) return cached.bytes;
+	// A pending fetch is owned by the initiating request. Only cache completed bytes so another
+	// invocation never awaits a request-scoped Promise that cannot settle in its own context.
+	const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(5000) });
+	if (!response.ok) throw new Error(`Signing certificate fetch failed: ${response.status}`);
+	const der = pemToDer(await response.text());
+	const bytes = der.buffer.slice(der.byteOffset, der.byteOffset + der.byteLength) as ArrayBuffer;
+	if (!certCache.has(url) && certCache.size >= MAX_CERTIFICATES) certCache.delete(certCache.keys().next().value!);
+	certCache.set(url, { bytes, expiresAt: Date.now() + MAX_AGE_MS });
+	return bytes;
 }
 
 /** Checks the SNS signature against the certificate Amazon published. Returns false on any problem. */

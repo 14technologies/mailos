@@ -1,3 +1,4 @@
+import { base64FromBuffer } from "@/lib/email/base64";
 import { awsJson, awsQuery, AwsError } from "@/lib/aws/client";
 import { xmlBlocks, xmlTag, xmlTags } from "@/lib/aws/xml";
 import type { AwsConfig, SesIdentityStatus } from "@/lib/aws/aws-types";
@@ -70,12 +71,6 @@ export type SesSendInput = {
 	attachments?: { filename: string; type: string; content: ArrayBuffer; disposition: "attachment" | "inline"; contentId?: string | null }[];
 };
 
-function toBase64(buffer: ArrayBuffer): string {
-	const bytes = new Uint8Array(buffer);
-	let binary = "";
-	for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-	return btoa(binary);
-}
 
 export async function sendSesEmail(config: AwsConfig, input: SesSendInput): Promise<{ messageId: string }> {
 	const headers = Object.entries(input.headers ?? {}).filter(([name]) => name.toLowerCase() !== "message-id").map(([Name, Value]) => ({ Name, Value }));
@@ -95,7 +90,7 @@ export async function sendSesEmail(config: AwsConfig, input: SesSendInput): Prom
 					...(headers.length ? { Headers: headers } : {}),
 					...(input.attachments?.length ? {
 						Attachments: input.attachments.map((attachment) => ({
-							RawContent: toBase64(attachment.content),
+							RawContent: base64FromBuffer(attachment.content),
 							FileName: attachment.filename,
 							ContentType: attachment.type,
 							ContentDisposition: attachment.disposition === "inline" ? "INLINE" : "ATTACHMENT",
