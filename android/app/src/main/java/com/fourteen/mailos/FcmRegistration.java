@@ -3,6 +3,7 @@ package com.fourteen.mailos;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.webkit.CookieManager;
+import android.os.SystemClock;
 
 import com.google.firebase.messaging.FirebaseMessaging;
 
@@ -20,6 +21,7 @@ import java.util.concurrent.Executors;
 final class FcmRegistration {
     private static final String PREFS = "mailos_fcm";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final FcmRegistrationThrottle THROTTLE = new FcmRegistrationThrottle();
 
     private FcmRegistration() {}
 
@@ -42,7 +44,14 @@ final class FcmRegistration {
 
     private static void postRegistration(Context context, String origin, String cookie, String token) {
         HttpURLConnection connection = null;
+        String fingerprint = null;
+        boolean accepted = false;
+        boolean attempted = false;
         try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            fingerprint = android.util.Base64.encodeToString(digest.digest((origin + "\0" + cookie + "\0" + token).getBytes(java.nio.charset.StandardCharsets.UTF_8)), android.util.Base64.NO_WRAP);
+            if (!THROTTLE.shouldAttempt(fingerprint, SystemClock.elapsedRealtime())) return;
+            attempted = true;
             connection = (HttpURLConnection) new URL(origin + "/api/mobile/push/fcm").openConnection();
             connection.setRequestMethod("PUT");
             connection.setConnectTimeout(15000);
@@ -66,7 +75,9 @@ final class FcmRegistration {
                     byte[] buffer = new byte[2048];
                     int count;
                     while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                    active = new JSONObject(output.toString("UTF-8")).optBoolean("deliverable", false);
+                    JSONObject result = new JSONObject(output.toString("UTF-8"));
+                    accepted = result.optBoolean("ok", false);
+                    active = accepted && result.optBoolean("deliverable", false);
                 }
             }
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -76,6 +87,7 @@ final class FcmRegistration {
                     .putBoolean("fcm_push_active", false).apply();
             // A later page load or token refresh retries registration.
         } finally {
+            if (attempted) THROTTLE.record(fingerprint, SystemClock.elapsedRealtime(), accepted);
             if (connection != null) connection.disconnect();
         }
     }
