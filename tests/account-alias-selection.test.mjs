@@ -20,7 +20,7 @@ await build({
 			export { POST as dashboardCreate } from "./src/app/api/accounts/route.ts";
 			export { POST as apiCreate } from "./src/app/api/v1/accounts/route.ts";
 			export { registerAdminMcpTools } from "./src/lib/mcp/admin-tools.ts";
-			export { getMailboxDomainAddresses } from "./src/lib/mailboxes/domain-addresses.ts";
+			export { getMailboxDomainAddresses, getMailboxDomainSenderOptions } from "./src/lib/mailboxes/domain-addresses.ts";
 			export { resolveInboundAddress } from "./src/lib/email/routing.ts";
 			export { getAuthorizedSenderAddress } from "./src/lib/email/sender.ts";
 		`,
@@ -39,7 +39,7 @@ await build({
 });
 const {
 	SqliteDatabase, applyMigrations, getDb, createSession, generateApiKey, createUserAccountSchema,
-	dashboardCreate, apiCreate, registerAdminMcpTools, getMailboxDomainAddresses, resolveInboundAddress, getAuthorizedSenderAddress,
+	dashboardCreate, apiCreate, registerAdminMcpTools, getMailboxDomainAddresses, getMailboxDomainSenderOptions, resolveInboundAddress, getAuthorizedSenderAddress,
 } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 const key = await generateApiKey();
 
@@ -306,3 +306,16 @@ for (const kind of ["dashboard", "api"]) {
 		assert.equal((await f.post(kind, { username: "solo", domainId: "two", useAllDomains: false }, token)).status, 201);
 	});
 }
+
+test("sender provider hints follow exact permitted primary and alias addresses", async (t) => {
+	const f = await fixture(t);
+	assert.equal((await f.post("dashboard", { useAllDomains: false, aliases: [{ domainId: "two", localPart: "sales" }] })).status, 201);
+	f.database.db.exec("UPDATE domains SET sending_provider='resend' WHERE id='one'; UPDATE domains SET sending_provider='cloudflare' WHERE id='two';");
+	const options = await getMailboxDomainSenderOptions(f.db, f.mailbox());
+	assert.deepEqual(options, [
+		{ address: "sam@one.test", provider: "resend" },
+		{ address: "sales@two.test", provider: "cloudflare" },
+	]);
+	assert.deepEqual(await getMailboxDomainAddresses(f.db, f.mailbox()), options.map(({ address }) => address));
+	assert.ok(options.every(({ address }) => !address.includes("foreign.test") && !address.includes("pending.test")));
+});

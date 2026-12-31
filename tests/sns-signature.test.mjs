@@ -52,3 +52,16 @@ test("rejects stale timestamps, missing signatures and foreign certificate URLs"
 	}
 	assert.equal(isValidSigningCertUrl("https://sns.eu-west-1.amazonaws.com/SimpleNotificationService-abc.pem"), true);
 });
+
+test("concurrent verification fetches independently and reuses only completed certificate bytes", async (t) => {
+	const waiting = [];
+	t.mock.method(globalThis,"fetch", () => new Promise(resolve => waiting.push(resolve)));
+	const envelope = { ...base, SigningCertURL: "https://sns.us-east-1.amazonaws.com/quota-test-cert.pem", Signature: sign(base) };
+	const first = verifySnsSignature(envelope);
+	const second = verifySnsSignature(envelope);
+	assert.equal(waiting.length, 2);
+	for (const resolve of waiting) resolve(new Response(certPem));
+	assert.deepEqual(await Promise.all([first, second]), [true, true]);
+	assert.equal(await verifySnsSignature(envelope),true);
+	assert.equal(waiting.length,2);
+});
