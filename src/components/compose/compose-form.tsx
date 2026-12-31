@@ -49,6 +49,7 @@ import {
 import { headerToRecipients, isValidRecipient, recipientsToHeader } from "./recipient-utils";
 import type { ComposeAttachment, ComposeStoredAttachment, ComposeThreading } from "./types";
 import type { ComposeAttachmentPolicy } from "./attachment-policy-types";
+import { CLOUD_ATTACHMENT_THRESHOLD_BYTES, getCloudAttachmentWarning } from "@/lib/email/cloud-attachment-budget";
 
 type Toast = { type: "success" | "error"; message: string } | null;
 
@@ -91,7 +92,7 @@ export function ComposeForm({
 	const [attachments, setAttachments] = useState<ComposeAttachment[]>([]);
 	// Attachments the draft already holds server-side (a forwarded message's files).
 	const [storedAttachments, setStoredAttachments] = useState<ComposeStoredAttachment[]>([]);
-	const [attachmentPolicy, setAttachmentPolicy] = useState<ComposeAttachmentPolicy>({ maxMb: 25, cloudThresholdBytes: 3_000_000 });
+	const [attachmentPolicy, setAttachmentPolicy] = useState<ComposeAttachmentPolicy>({ maxMb: 25, cloudThresholdBytes: CLOUD_ATTACHMENT_THRESHOLD_BYTES });
 	const [draggingFiles, setDraggingFiles] = useState(false);
 	const [modalMode, setModalMode] = useState(false);
 	const [minimized, setMinimized] = useState(false);
@@ -806,7 +807,20 @@ export function ComposeForm({
 		setBodyMode(next);
 	}
 
-	const attachmentContent = (attachments.length > 0 || storedAttachments.length > 0) && (
+	const attachmentSizes = [...storedAttachments.map((item) => item.size), ...attachments.map((item) => item.file.size)];
+	const senderProvider = selectedMailbox?.senderProviders?.[selectedFrom.toLowerCase()];
+	const shouldEstimateCloudBudget = attachmentSizes.length > 0 && (senderProvider === "cloudflare" || senderProvider === undefined);
+	const budgetHtml = shouldEstimateCloudBudget ? joinQuotedHtml(outgoingBody(html), quotedHtml) : "";
+	const cloudWarning = getCloudAttachmentWarning(senderProvider, attachmentSizes, {
+		subject,
+		html: budgetHtml,
+		text: shouldEstimateCloudBudget ? htmlToPlainText(budgetHtml) : "",
+		headers: {
+			...(threading?.inReplyTo ? { "In-Reply-To": threading.inReplyTo } : {}),
+			...(threading?.references ? { References: threading.references } : {}),
+		},
+	}, attachmentPolicy.cloudThresholdBytes);
+	const attachmentContent = attachmentSizes.length > 0 && (
 		<div>
 		<div className="flex min-w-0 flex-nowrap gap-2 overflow-x-auto overflow-y-hidden px-3 py-2">
 			{storedAttachments.map((attachment) => (
@@ -853,7 +867,7 @@ export function ComposeForm({
 				</div>
 			))}
 		</div>
-		<p className="px-3 pb-2 text-xs text-amber-700">{[...attachments.map((item) => item.file.size), ...storedAttachments.map((item) => item.size)].some((size) => size > attachmentPolicy.cloudThresholdBytes) ? t("compose.cloudWarning.will") : t("compose.cloudWarning.may")}</p>
+		{cloudWarning && <p className="px-3 pb-2 text-xs text-amber-700">{t(cloudWarning === "will" ? "compose.cloudWarning.will" : "compose.cloudWarning.may")}</p>}
 		</div>
 	);
 
