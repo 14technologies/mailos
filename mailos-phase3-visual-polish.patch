@@ -1,0 +1,583 @@
+diff --git a/src/app/(dashboard)/layout.tsx b/src/app/(dashboard)/layout.tsx
+--- a/src/app/(dashboard)/layout.tsx
++++ b/src/app/(dashboard)/layout.tsx
+@@ -71,10 +71,10 @@
+             <MailSearchProvider>
+               <ShortcutsProvider>
+                 <RouteTitle />
+-                <div className={clsx("mailos-shell grid h-dvh grid-cols-[minmax(0,1fr)] overflow-hidden bg-[#f7f7f7] transition-[grid-template-columns]", mailSidebar ? "md:grid-cols-[80px_var(--sidebar-width)_minmax(0,1fr)]" : "mailos-shell-wide md:grid-cols-[80px_minmax(0,1fr)]")} style={{ transitionDuration: "var(--sidebar-transition-duration)" }}>
++                <div className={clsx("mailos-shell grid h-dvh grid-cols-[minmax(0,1fr)] overflow-hidden bg-[#f7f7f7] transition-[grid-template-columns]", mailSidebar ? "mailos-workspace-polished md:grid-cols-[80px_var(--sidebar-width)_minmax(0,1fr)]" : "mailos-shell-wide md:grid-cols-[80px_minmax(0,1fr)]")} style={{ transitionDuration: "var(--sidebar-transition-duration)" }}>
+                   <SkipToContent />
+                   <AppRail />
+-                  <SidebarAside className={mailSidebar ? undefined : "md:hidden"}>
++                  <SidebarAside className={mailSidebar ? "mailos-workspace-sidebar" : "md:hidden"}>
+                     <div className="h-full">
+                       <DashboardNav />
+                     </div>
+@@ -82,7 +82,7 @@
+                   </SidebarAside>
+                   <div className="flex min-h-0 min-w-0 flex-col">
+                     {/* Phones: one bar with the menu, the search and the inbox picture. */}
+-                    <header className={clsx(reading && "max-md:hidden", "flex h-16 w-full shrink-0 items-center gap-3 bg-white pe-4 ps-4 text-sm md:border-b md:border-neutral-200", mailSidebar ? "mailos-mobile-searchbar max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:px-1" : "max-md:h-14 max-md:px-2")}>
++                    <header className={clsx(reading && "max-md:hidden", "flex h-16 w-full shrink-0 items-center gap-3 bg-white pe-4 ps-4 text-sm md:border-b md:border-neutral-200", mailSidebar ? "mailos-workspace-topbar mailos-mobile-searchbar max-md:mx-auto max-md:my-2 max-md:h-12 max-md:w-[calc(100%-1rem)] max-md:gap-1 max-md:rounded-full max-md:px-1" : "max-md:h-14 max-md:px-2")}>
+                       <BackButton className="max-md:-me-2 md:-ms-2" />
+                       {mailSidebar && <MobileMenuButton />}
+                       <div className={clsx("min-w-0 flex-1 md:max-w-2xl", !mailSidebar && "max-md:hidden")}><MailSearchInput mobileBar /></div>
+diff --git a/src/app/globals.css b/src/app/globals.css
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -1383,3 +1383,254 @@
+ @media (prefers-reduced-motion: reduce) {
+   .mailos-folder-surface, .mailos-folder-surface .mailos-reader-enter, .mailos-folder-surface .mailos-pop-back, .mailos-skeleton-row, .mailos-nav-item, .mailos-message-row { animation: none !important; transition: none !important; }
+ }
++
++/* MailOS workspace refinement. A quiet, high-contrast inbox surface, using the chosen
++   MailOS Classic/accent palette and light/dark tokens. All rules are scoped to the
++   mail dashboard; custom/draft/reader behaviors and existing density are untouched. */
++.mailos-workspace-polished {
++  --mail-workspace-surface: var(--card);
++  --mail-workspace-tonal: color-mix(in srgb, var(--card) 96%, var(--foreground));
++  --mail-workspace-line: color-mix(in srgb, var(--card) 88%, var(--foreground));
++  --mail-workspace-accent: var(--accent-mark);
++  --mail-workspace-hover: color-mix(in srgb, var(--card) 96%, var(--foreground));
++  --mail-workspace-unread: color-mix(in srgb, var(--card) 97%, var(--mail-workspace-accent));
++  --mail-workspace-selected: color-mix(in srgb, var(--card) 87%, var(--mail-workspace-accent));
++  --mail-workspace-pressed: color-mix(in srgb, var(--card) 90%, var(--mail-workspace-accent));
++  --mail-workspace-muted: var(--color-neutral-600);
++}
++.mailos-workspace-polished .mailos-workspace-sidebar {
++  background: var(--mail-workspace-tonal);
++  border-color: var(--mail-workspace-line);
++}
++.mailos-workspace-polished .mailos-workspace-topbar {
++  border-color: var(--mail-workspace-line);
++}
++.mailos-workspace-polished .mailos-workspace-compose {
++  border-radius: 14px;
++  box-shadow: 0 2px 5px -3px color-mix(in srgb, var(--foreground) 48%, transparent);
++}
++.mailos-workspace-polished .mailos-nav-item {
++  position: relative;
++  border-radius: 9px;
++  transition: background-color 120ms ease-out, color 120ms ease-out;
++}
++.mailos-workspace-polished .mailos-nav-active,
++.mailos-workspace-polished .mailos-nav-active:hover {
++  background: var(--mail-workspace-selected);
++  color: var(--foreground);
++  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mail-workspace-accent) 16%, transparent);
++}
++.mailos-workspace-polished .mailos-nav-active::before {
++  content: "";
++  position: absolute;
++  inset-inline-start: 0;
++  inset-block: 9px;
++  width: 3px;
++  border-radius: 999px;
++  background: var(--mail-workspace-accent);
++  pointer-events: none;
++}
++.mailos-workspace-polished .mailos-workspace-nav-count {
++  font-size: 0.75rem;
++  line-height: 1.25rem;
++  min-width: 1.5rem;
++  padding-inline: 0.3rem;
++  border-radius: 6px;
++  text-align: center;
++  background: color-mix(in srgb, var(--foreground) 5%, transparent);
++  color: var(--foreground);
++  font-variant-numeric: tabular-nums;
++}
++.mailos-workspace-polished .mailos-nav-active .mailos-workspace-nav-count {
++  background: color-mix(in srgb, var(--mail-workspace-accent) 12%, transparent);
++}
++.mailos-workspace-polished :is(.mailos-workspace-toolbar,.mailos-workspace-reader-toolbar) {
++  background: var(--mail-workspace-surface);
++  border-color: var(--mail-workspace-line);
++}
++.mailos-workspace-polished .mailos-workspace-folder-title {
++  font-weight: 650;
++  letter-spacing: -0.018em;
++}
++.mailos-workspace-polished .mailos-workspace-page-range {
++  color: var(--mail-workspace-muted);
++  font-variant-numeric: tabular-nums;
++  font-weight: 500;
++}
++.mailos-workspace-polished .mailos-workspace-toolbar button:not(:disabled),
++.mailos-workspace-polished .mailos-workspace-reader-toolbar button:not(:disabled) {
++  border-radius: 9px;
++  transition: background-color 110ms ease-out, color 110ms ease-out;
++}
++@media (hover: hover) {
++  .mailos-workspace-polished :is(.mailos-workspace-toolbar,.mailos-workspace-reader-toolbar) button:not(:disabled):hover {
++    background-color: var(--mail-workspace-hover);
++  }
++}
++.mailos-workspace-polished .mailos-workspace-list-scroll {
++  background: var(--mail-workspace-surface);
++}
++.mailos-workspace-polished .mailos-workspace-rows > * {
++  border-color: var(--mail-workspace-line);
++}
++/* Surface variables are also consumed by the existing gradient behind row actions. */
++.mailos-workspace-polished .mailos-workspace-rows .mailos-message-row {
++  --list-surface: var(--mail-workspace-surface);
++  --row-surface: var(--list-surface);
++  background-color: var(--row-surface);
++  transition: background-color 120ms ease-out, color 120ms ease-out;
++}
++.mailos-workspace-polished .mailos-workspace-rows .mailos-message-row.mailos-unread {
++  --row-surface: var(--mail-workspace-unread);
++}
++@media (hover: hover) {
++  .mailos-workspace-polished .mailos-workspace-rows .mailos-message-row:hover {
++    --row-surface: var(--mail-workspace-hover);
++  }
++}
++.mailos-workspace-polished .mailos-workspace-rows .mailos-message-row.mailos-row-open,
++.mailos-workspace-polished .mailos-workspace-rows .mailos-message-row.mailos-row-open:hover {
++  --row-surface: var(--mail-workspace-selected);
++  border-inline-start-color: var(--mail-workspace-accent);
++}
++/* Full rows do not have a physical side border; use a non-interactive marker
++   to keep the selected state distinct without shifting the grid or unread dot. */
++.mailos-workspace-polished .mailos-workspace-rows .mailos-message-row.mailos-row-open::after {
++  content: "";
++  position: absolute;
++  inset-inline-start: 0;
++  inset-block: 7px;
++  width: 3px;
++  background: var(--mail-workspace-accent);
++  border-radius: 999px;
++  pointer-events: none;
++}
++.mailos-workspace-polished .mailos-workspace-rows .mailos-message-row:active {
++  --row-surface: var(--mail-workspace-pressed);
++}
++.mailos-workspace-polished .mailos-workspace-row-party:not(.text-red-600),
++.mailos-workspace-polished .mailos-workspace-row-subject {
++  color: var(--foreground);
++  font-weight: 520;
++}
++.mailos-workspace-polished .mailos-unread .mailos-workspace-row-party:not(.text-red-600),
++.mailos-workspace-polished .mailos-unread .mailos-workspace-row-subject {
++  font-weight: 670;
++}
++.mailos-workspace-polished .mailos-workspace-row-preview,
++.mailos-workspace-polished .mailos-workspace-row-time {
++  color: var(--mail-workspace-muted);
++}
++.mailos-workspace-polished .mailos-workspace-row-time {
++  font-variant-numeric: tabular-nums;
++  font-size: 0.75rem;
++}
++.mailos-workspace-polished .mailos-unread .mailos-workspace-row-time { color: var(--foreground); font-weight: 650; }
++.mailos-workspace-polished .mailos-workspace-mailbox-label {
++  background: var(--mail-workspace-tonal);
++  border-color: var(--mail-workspace-line);
++  color: var(--mail-workspace-muted);
++}
++.mailos-workspace-polished .mailos-workspace-skeleton-list .mailos-skeleton-row {
++  border-bottom: 1px solid var(--mail-workspace-line);
++  animation: none; /* skeleton is immediately readable; no stagger delay */
++}
++.mailos-workspace-polished .mailos-workspace-skeleton-list .mailos-skeleton {
++  background: linear-gradient(90deg,var(--mail-workspace-tonal) 25%,var(--mail-workspace-line) 50%,var(--mail-workspace-tonal) 75%);
++  background-size: 200% 100%;
++}
++.mailos-workspace-polished .mailos-workspace-empty {
++  max-width: 34rem;
++  margin-inline: auto;
++  color: var(--foreground);
++}
++.mailos-workspace-polished .mailos-workspace-empty .mailos-empty-icon {
++  background: var(--mail-workspace-selected);
++  color: var(--mail-workspace-accent);
++  border: 1px solid color-mix(in srgb,var(--mail-workspace-accent) 18%,transparent);
++  border-radius: 20px;
++}
++.mailos-workspace-polished .mailos-workspace-reader-standard {
++  width: 100%;
++  max-width: 68rem;
++  margin-inline: auto;
++}
++.mailos-workspace-polished .mailos-workspace-reader-title {
++  color: var(--foreground);
++  letter-spacing: -0.025em;
++  font-weight: 630;
++  overflow-wrap: anywhere;
++}
++.mailos-workspace-polished .mailos-workspace-folder-chip {
++  background: var(--mail-workspace-tonal);
++  border: 1px solid var(--mail-workspace-line);
++  color: var(--mail-workspace-muted);
++  border-radius: 6px;
++}
++.mailos-workspace-polished .mailos-workspace-reader-standard .mailos-workspace-subject-bar {
++  padding-block-start: 0.9rem;
++  padding-block-end: 0.85rem;
++}
++.mailos-workspace-polished .mailos-workspace-message-head {
++  padding-bottom: 1rem;
++}
++.mailos-workspace-polished .mailos-workspace-message-text {
++  margin-inline: 0 auto;
++  max-inline-size: 78ch;
++  line-height: 1.65;
++  overflow-wrap: anywhere;
++  font-size: 0.9rem;
++}
++/* Existing focusable children, not clickable wrapper elements. No layout displacement. */
++.mailos-workspace-polished :is(.mailos-workspace-toolbar,.mailos-workspace-reader-toolbar,.mailos-workspace-rows) :is(a,button,input):focus-visible {
++  outline: 2px solid var(--mail-workspace-accent);
++  outline-offset: -2px;
++}
++.mailos-workspace-polished .mailos-folder-surface { position: relative; }
++/* Content is already usable if cached. This short deferred strip only communicates
++   that the real route/history is still committing, never blocks pointer or keyboard. */
++.mailos-workspace-polished .mailos-workspace-route-pending {
++  position: absolute;
++  inset-block-start: 0;
++  inset-inline-start: 0;
++  z-index: 45;
++  height: 2px;
++  width: 100%;
++  background: var(--mail-workspace-accent);
++  opacity: 0.45;
++  pointer-events: none;
++  transform-origin: left;
++}
++[dir="rtl"] .mailos-workspace-polished .mailos-workspace-route-pending { transform-origin: right; }
++@keyframes mailos-workspace-pending-reveal {
++  from { opacity: 0; transform: scaleX(0); }
++  to { opacity: 0.45; transform: scaleX(1); }
++}
++@media (prefers-reduced-motion: no-preference) {
++  .mailos-workspace-polished .mailos-workspace-route-pending {
++    animation: mailos-workspace-pending-reveal 340ms 180ms both ease-out;
++  }
++  .mailos-workspace-polished .mailos-workspace-compose {
++    transition: background-color 120ms ease-out, transform 100ms ease-out;
++  }
++  .mailos-workspace-polished .mailos-workspace-compose:active { transform: scale(0.985); }
++}
++@media (prefers-reduced-motion: reduce) {
++  .mailos-workspace-polished :is(.mailos-workspace-route-pending,.mailos-workspace-compose,.mailos-nav-item,.mailos-message-row,.mailos-skeleton) {
++    animation: none !important;
++    transition: none !important;
++    transform: none !important;
++  }
++}
++@media (min-width: 1700px) {
++  .mailos-workspace-polished .mailos-workspace-list[data-compact="false"] .mailos-workspace-rows {
++    max-width: 92rem;
++    margin-inline: auto;
++  }
++}
++@media (max-width: 767px) {
++  .mailos-workspace-polished .mailos-workspace-reader-title { font-size: 1.45rem; line-height: 1.3; }
++  .mailos-workspace-polished .mailos-workspace-message-text { font-size: 0.95rem; }
++  .mailos-workspace-polished .mailos-workspace-toolbar button:not(:disabled) { min-height: 2.5rem; }
++  .mailos-workspace-polished .mailos-workspace-reader-toolbar { gap: 0.25rem; }
++}
+diff --git a/src/components/components-nav.tsx b/src/components/components-nav.tsx
+--- a/src/components/components-nav.tsx
++++ b/src/components/components-nav.tsx
+@@ -50,7 +50,7 @@
+     minimal && "relative mx-auto w-11 justify-center px-0",
+     active && !link.primary && "mailos-nav-active font-semibold",
+     dragOver && "bg-blue-100 text-blue-900 ring-2 ring-inset ring-blue-500",
+-    link.primary && "mailos-solid mb-4 h-11 justify-center rounded-full px-5 font-medium",
++    link.primary && "mailos-workspace-compose mailos-solid mb-4 h-11 justify-center rounded-full px-5 font-medium",
+     !!link.count && "font-semibold",
+     link.primary && minimal && "h-11 w-11 px-0",
+     wrap && !minimal && "h-auto min-h-9 items-start py-2",
+@@ -157,7 +157,7 @@
+       />
+       {!minimal && <span className={cn("flex-1", wrap && "min-w-0 break-words leading-5 max-md:leading-6", labelClassName, typeof link.count === "number" && link.count > 0 && "font-semibold")}>{link.label}</span>}
+       {!minimal && typeof link.count === "number" && link.count > 0 && (
+-        <span className={cn("ms-auto me-3 text-sm font-semibold tabular-nums", wrap && "shrink-0 py-0 leading-5")}>
++        <span className={cn("ms-auto me-3 mailos-workspace-nav-count text-sm font-semibold tabular-nums", wrap && "shrink-0 py-0 leading-5")}>
+           {link.count > 99 ? "99+" : link.count}
+         </span>
+       )}
+diff --git a/src/components/messages/message-folder-page.tsx b/src/components/messages/message-folder-page.tsx
+--- a/src/components/messages/message-folder-page.tsx
++++ b/src/components/messages/message-folder-page.tsx
+@@ -251,27 +251,27 @@
+ 					{config.folder !== "drafts" && <PartyAvatar mailboxId={rowMessage.mailboxId} address={getMessagePartyAddress(rowMessage, config.folder)} name={party} className="mt-0.5 h-10 w-10 shrink-0 text-sm" />}
+ 					<span className="block min-w-0 flex-1">
+ 					<span className="flex items-baseline justify-between gap-3">
+-						<span className={clsx(unread ? "font-bold text-neutral-900" : "text-neutral-700", getMessagePartyClassName(rowMessage, config.folder), "inline-flex min-w-0 items-center text-[15px]")}>
++						<span className={clsx(unread ? "font-bold text-neutral-900" : "text-neutral-700", getMessagePartyClassName(rowMessage, config.folder), "mailos-workspace-row-party inline-flex min-w-0 items-center text-[15px]")}>
+ 							{unread && <span className="sr-only">{t("list.unread")} </span>}
+ 							<span className="truncate">{party}</span>
+-				{message.mailboxLabel && <span className="ms-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
++				{message.mailboxLabel && <span className="mailos-workspace-mailbox-label ms-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
+ 
+ 							{(message.threadCount ?? 1) > 1 && (
+ 								<span className="ml-1.5 text-xs font-normal text-neutral-500">{message.threadCount}</span>
+ 							)}
+ 						</span>
+-						<span className={clsx(unread ? "font-bold text-neutral-900" : "text-neutral-500", "shrink-0 text-xs")}>
++						<span className={clsx(unread ? "font-bold text-neutral-900" : "text-neutral-500", "mailos-workspace-row-time shrink-0 text-xs")}>
+ 							<OpenedIndicator count={message.openCount} />
+ 							{message.scheduledAt ? formatScheduledSendTime(message.scheduledAt, t) : formatMessageListTimestamp(message.createdAt)}
+ 						</span>
+ 					</span>
+ 					<span
+-						className={`block truncate text-sm ${unread ? "font-bold text-neutral-900" : "text-neutral-700"
++						className={`mailos-workspace-row-subject block truncate text-sm ${unread ? "font-bold text-neutral-900" : "text-neutral-700"
+ 							}`}
+ 					>
+ 						{message.subject ?? t("list.noSubject")}
+ 					</span>
+-					<span className={clsx("block truncate text-sm leading-5 text-neutral-500", starToggle && "pe-9")}>
++					<span className={clsx("mailos-workspace-row-preview block truncate text-sm leading-5 text-neutral-500", starToggle && "pe-9")}>
+ 						{preview}
+ 					</span>
+ 					</span>
+@@ -338,11 +338,11 @@
+ 			{(config.folder !== "inbox" || message.direction !== "inbound") && (
+ 				<Icon className="h-4 w-4 text-neutral-300" />
+ 			)}
+-			<span className={clsx(unread && "font-semibold", getMessagePartyClassName(rowMessage, config.folder), "inline-flex min-w-0 items-center gap-2.5")}>
++			<span className={clsx(unread && "font-semibold", getMessagePartyClassName(rowMessage, config.folder), "mailos-workspace-row-party inline-flex min-w-0 items-center gap-2.5")}>
+ 				{config.folder !== "drafts" && <PartyAvatar mailboxId={rowMessage.mailboxId} address={getMessagePartyAddress(rowMessage, config.folder)} name={party} />}
+ 				{unread && <span className="sr-only">{t("list.unread")} </span>}
+ 				<span className="truncate">{party}</span>
+-				{message.mailboxLabel && <span className="ms-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
++				{message.mailboxLabel && <span className="mailos-workspace-mailbox-label ms-1 shrink-0 rounded-full border border-neutral-200 px-1.5 text-[10px] font-medium leading-4 text-neutral-500" title={message.mailboxLabel}>{message.mailboxLabel}@</span>}
+ 
+ 				{(message.threadCount ?? 1) > 1 && (
+ 					<span className="ms-2 text-xs text-neutral-500">{message.threadCount}</span>
+@@ -361,15 +361,15 @@
+ 					aria-current={active ? "true" : undefined}
+ 					className="focus-visible:outline-none after:absolute after:inset-0"
+ 				>
+-					<span className={unread ? "font-semibold text-neutral-900" : ""}>
++					<span className={clsx("mailos-workspace-row-subject",unread && "font-semibold text-neutral-900")}>
+ 						{rowMessage.subject ?? t("list.noSubject")}
+ 					</span>
+-					<span className="text-neutral-500"> - {getMessagePreview(rowMessage, config.folder, t)}</span>
++					<span className="mailos-workspace-row-preview text-neutral-500"> - {getMessagePreview(rowMessage, config.folder, t)}</span>
+ 				</Link>
+ 			</span>
+ 			<time
+ 				dateTime={message.createdAt}
+-				className={`min-w-[96px] whitespace-nowrap text-end text-xs group-hover:opacity-0 ${unread ? "font-semibold text-neutral-800" : "text-neutral-500"
++				className={`mailos-workspace-row-time min-w-[96px] whitespace-nowrap text-end text-xs group-hover:opacity-0 ${unread ? "font-semibold text-neutral-800" : "text-neutral-500"
+ 					}`}
+ 			>
+ 				<OpenedIndicator count={message.openCount} />
+@@ -661,8 +661,8 @@
+ 	}
+ 
+ 	return (
+-		<div className="flex h-full min-h-0 flex-col">
+-			<div className={clsx("flex h-14 shrink-0 items-center justify-between border-b border-neutral-200", isMobile ? "pe-1 ps-1" : compact ? "px-4" : "px-6")}>
++		<div className="mailos-workspace-list flex h-full min-h-0 flex-col" data-compact={compact ? "true" : "false"}>
++			<div className={clsx("mailos-workspace-toolbar flex h-14 shrink-0 items-center justify-between border-b border-neutral-200", isMobile ? "pe-1 ps-1" : compact ? "px-4" : "px-6")}>
+ 				{selectedMessageId ? <h2 className="sr-only">{title}</h2> : <h1 className="sr-only">{title}</h1>}
+ 				<div className="flex h-full w-full min-w-0 items-center gap-3">
+ 					{showSelection && <Tooltip label={t("list.selectAll")}>
+@@ -685,13 +685,13 @@
+ 						/>
+ 					) : (
+ 						isMobile ? <MailFolderTabs title={title} /> : (
+-							<p aria-hidden="true" className={clsx("truncate font-semibold text-neutral-900", compact ? "ps-1" : "ps-2 text-lg tracking-tight")}>{title}</p>
++							<p aria-hidden="true" className={clsx("mailos-workspace-folder-title truncate font-semibold text-neutral-900", compact ? "ps-1" : "ps-2 text-lg tracking-tight")}>{title}</p>
+ 						)
+ 					)}
+ 				</div>
+ 				{(selectedIds.length === 0 || compact || selectionMode) && (
+ 					<div className="flex shrink-0 items-center gap-2 text-neutral-500 max-md:gap-0">
+-						{!isMobile && <span className="text-xs text-neutral-500 whitespace-nowrap">
++						{!isMobile && <span className="mailos-workspace-page-range text-xs text-neutral-500 whitespace-nowrap">
+ 							{t("list.range", { start: pageRange.start, end: pageRange.end, total: pageRange.total })}
+ 						</span>}
+ 						{!compact && !isMobile && <Tooltip label={t("list.previousPage")}>
+@@ -814,10 +814,10 @@
+ 					}}>{t("list.refresh")}</Button>
+ 				</div>
+ 			)}
+-			<div ref={scrollContainerRef} aria-busy={isLoading || isLoadingMore} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable">
++			<div ref={scrollContainerRef} aria-busy={isLoading || isLoadingMore} className="mailos-workspace-list-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable">
+ 				<PullToRefresh scrollRef={scrollContainerRef} refreshing={isLoading} label={t("list.refresh")} />
+ 				{config.folder === "inbox" && !config.folderId && offset === 0 && !mailboxesLoading && <DueFollowUps mailboxId={selectedMailbox?.id} />}
+-				<div role="list" aria-label={title} className="divide-y divide-neutral-100">
++				<div role="list" aria-label={title} className="mailos-workspace-rows divide-y divide-neutral-100">
+ 					{messages.map((message) => (
+ 						<MessageListRow
+ 							key={message.id}
+@@ -850,7 +850,7 @@
+ 				{messages.length < total && <div ref={loadMoreSentinelRef} aria-hidden="true" className="h-2" />}
+ 				{isLoadingMore && <div role="status" className="flex items-center justify-center gap-2 px-4 py-5 text-sm text-neutral-500"><RefreshCw className="h-4 w-4 animate-spin" />{t("list.loadingMore")}</div>}
+ 				{(mailboxesLoading || isLoading) && messages.length === 0 && (
+-					<div role="status" aria-label={t("list.loading")} className="mailos-skeleton-list">
++					<div role="status" aria-label={t("list.loading")} className="mailos-skeleton-list mailos-workspace-skeleton-list">
+ 						{Array.from({ length: 8 }, (_, index) => (
+ 							<div key={index} className="mailos-skeleton-row" style={{ animationDelay: `${index * 45}ms` }}>
+ 								<span className="mailos-skeleton mailos-skeleton--avatar" />
+@@ -864,7 +864,7 @@
+ 					</div>
+ 				)}
+ 				{!mailboxesLoading && !isLoading && !loadFailed && messages.length === 0 && (
+-					<div className="mailos-empty-state flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
++					<div className="mailos-empty-state mailos-workspace-empty flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+ 						<span className="mailos-empty-icon flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-50 text-blue-700">
+ 							{hasActiveFilters ? <Search className="h-7 w-7" /> : <MailOpen className="h-7 w-7" />}
+ 						</span>
+diff --git a/src/app/(dashboard)/inbox/[messageId]/message-detail-content.tsx b/src/app/(dashboard)/inbox/[messageId]/message-detail-content.tsx
+--- a/src/app/(dashboard)/inbox/[messageId]/message-detail-content.tsx
++++ b/src/app/(dashboard)/inbox/[messageId]/message-detail-content.tsx
+@@ -243,7 +243,7 @@
+       : { month: "short", day: "2-digit", year: "numeric" });
+   return (<>
+ 
+-    <div className={clsx("flex py-2 h-12 items-center px-2 border-b sticky top-0 bg-white z-40 gap-3 max-sm:h-14 max-sm:gap-1", scrolled ? "border-neutral-200" : "border-transparent")}>
++    <div className={clsx("mailos-workspace-reader-toolbar flex py-2 h-12 items-center px-2 border-b sticky top-0 bg-white z-40 gap-3 max-sm:h-14 max-sm:gap-1", scrolled ? "border-neutral-200" : "border-transparent")}>
+       <MessageReadingHeaderButton assistantVisible={assistantVisible} />
+       {/* <div className="min-w-0 flex-1" /> */}
+       {/* <div className="flex items-center flex-row gap-6">
+@@ -275,13 +275,13 @@
+       </div>
+     </div>
+ 
+-    <div ref={scrollRef} onScroll={handleScroll} className="h-full overflow-y-auto overscroll-contain scrollbar-gutter-stable flex-1 min-h-0">
+-    <div className="flex min-h-full flex-col">
+-      <div className={clsx(!isAnyPanelVisible ? "sm:pl-16" : "sm:pl-10", "flex items-start gap-2 px-4 pb-3 pt-2 sm:pr-6 max-sm:pb-4")}>
+-        <h1 className="min-w-0 flex-1 text-2xl text-neutral-900 max-sm:text-[26px] max-sm:leading-[1.3]" title={message.subject ?? t("list.noSubject")}>
++    <div ref={scrollRef} onScroll={handleScroll} className="mailos-workspace-reader-scroll h-full overflow-y-auto overscroll-contain scrollbar-gutter-stable flex-1 min-h-0">
++    <div className={clsx("mailos-workspace-reader-content flex min-h-full flex-col",!chatStyle && "mailos-workspace-reader-standard")}>
++      <div className={clsx(!isAnyPanelVisible ? "sm:pl-16" : "sm:pl-10", "mailos-workspace-subject-bar flex items-start gap-2 px-4 pb-3 pt-2 sm:pr-6 max-sm:pb-4")}>
++        <h1 className="mailos-workspace-reader-title min-w-0 flex-1 text-2xl text-neutral-900 max-sm:text-[26px] max-sm:leading-[1.3]" title={message.subject ?? t("list.noSubject")}>
+           {message.subject ?? t("list.noSubject")}
+           {backLabel && (
+-            <span className="ml-2 inline-block translate-y-[-3px] rounded-md bg-neutral-100 px-1.5 py-0.5 align-middle text-xs font-normal text-neutral-700 max-sm:text-[13px]">
++            <span className="mailos-workspace-folder-chip ml-2 inline-block translate-y-[-3px] rounded-md bg-neutral-100 px-1.5 py-0.5 align-middle text-xs font-normal text-neutral-700 max-sm:text-[13px]">
+               {backLabel}
+             </span>
+           )}
+@@ -314,9 +314,9 @@
+         expandedAll={threadExpanded}
+         onExpandedAllChange={setThreadExpanded}
+       />
+-      <article className={chatStyle ? clsx("mailos-chat-backdrop flex px-3 py-3", message.direction === "outbound" ? "justify-end" : "justify-start") : clsx("mailos-thread-card py-4 sm:px-6", !isAnyPanelVisible && "sm:pl-12")}>
++      <article className={chatStyle ? clsx("mailos-chat-backdrop flex px-3 py-3", message.direction === "outbound" ? "justify-end" : "justify-start") : clsx("mailos-workspace-message-card mailos-thread-card py-4 sm:px-6", !isAnyPanelVisible && "sm:pl-12")}>
+         <div className={chatStyle ? clsx("mailos-chat-bubble w-full max-w-[88%] rounded-2xl px-3 sm:max-w-[75%]", message.direction === "outbound" ? "mailos-chat-out rounded-br-md" : "mailos-chat-in rounded-bl-md") : "w-full"}>
+-          <div className="flex items-start justify-between gap-x-2 gap-y-1 px-4 pb-5 sm:flex-wrap sm:gap-x-3 sm:px-0 sm:pl-4">
++          <div className={clsx(!chatStyle && "mailos-workspace-message-head", "flex items-start justify-between gap-x-2 gap-y-1 px-4 pb-5 sm:flex-wrap sm:gap-x-3 sm:px-0 sm:pl-4")}>
+             <div className="mailos-chat-head flex min-w-0 items-start gap-3">
+               <ContactAvatar
+                 mailboxId={message.mailboxId}
+@@ -383,7 +383,7 @@
+             </div>
+           )}
+           {scheduledAt && <div className="px-4 sm:px-0 sm:pl-10"><ScheduledSendBanner messageId={message.id} scheduledAt={scheduledAt} heldForLimit={data?.heldForLimit} onRescheduled={(next, heldForLimit) => setData((current) => current ? { ...current, scheduledAt: next, heldForLimit } : current)} /></div>}
+-          <div className="prose max-w-none px-4 text-neutral-900 sm:px-0 sm:pl-16">
++          <div className={clsx(!chatStyle && "mailos-workspace-message-body", "prose max-w-none px-4 text-neutral-900 sm:px-0 sm:pl-16")}>
+             {bodyError ? (
+               <div role="alert" className="not-prose rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+                 <p className="text-sm text-neutral-700">{t("source.loadFailed")}</p>
+@@ -401,7 +401,7 @@
+             ) : htmlBody ? (
+               <EmailHtmlRenderer key={message.id} className="mx-auto" html={htmlBody} autoAllowRemote={remote.autoAllow} onAllowRemote={remote.allowSender} />
+             ) : (
+-              <pre className="whitespace-pre-wrap text-sm text mx-auto">
++              <pre className={clsx(!chatStyle && "mailos-workspace-message-text", "whitespace-pre-wrap text-sm text mx-auto")}>
+                 {cloudAttachmentResult.content}
+               </pre>
+             )}
+diff --git a/src/components/messages/mail-route-surface.tsx b/src/components/messages/mail-route-surface.tsx
+--- a/src/components/messages/mail-route-surface.tsx
++++ b/src/components/messages/mail-route-surface.tsx
+@@ -4,6 +4,7 @@
+ import {FileText} from '@/components/icons';
+ import {MessageDetailSkeleton} from '@/components/page-skeletons';
+ import {useSelectedMailbox} from '@/components/mailbox-provider';
++import {useLanguage} from '@/components/language-provider';
+ import {MessageFolderPage} from './message-folder-page';
+ import {MessageSplitLayout} from './message-split-layout';
+ import {useMailNavigationIntent,useMailPathname} from './mail-route-provider';
+@@ -21,14 +22,17 @@
+ export function MailRouteSurface({children}:{children:ReactNode}) {
+   const route=parseMailRoute(useMailPathname());
+   const nav=useMailNavigationIntent();
++  const {t}=useLanguage();
+   const {selectedMailbox,isLoading}=useSelectedMailbox();
+   if(!route||!nav)return <>{children}</>;
+   const config=configs[route.folder];
+   const scope=`${nav.sessionVersion}:${selectedMailbox?.id??''}:${route.folder}`;
+   // Do not show a previous account's reader before its new mailbox context is resolved.
+   if(route.messageId&&(isLoading||!selectedMailbox))return <MessageDetailSkeleton/>;
+-  if(route.folder==='drafts')return <section key={scope} className="mailos-folder-surface h-full min-h-0"><MessageFolderPage config={config}/></section>;
+-  return <section key={scope} className="mailos-folder-surface h-full min-h-0">
++  const pendingMarker=nav.pending?<span role="status" aria-label={t("nav.loadingPage")} className="mailos-workspace-route-pending"><span className="sr-only">{t("nav.loadingPage")}</span></span>:null;
++  if(route.folder==='drafts')return <section key={scope} className="mailos-folder-surface h-full min-h-0" data-route-pending={nav.pending||undefined}>{pendingMarker}<MessageFolderPage config={config}/></section>;
++  return <section key={scope} className="mailos-folder-surface h-full min-h-0" data-route-pending={nav.pending||undefined}>
++    {pendingMarker}
+     <MessageSplitLayout config={config}>
+       {route.messageId?<Suspense fallback={<MessageDetailSkeleton/>}><Reader key={`${scope}:${route.messageId}`} messageId={route.messageId}/></Suspense>:<MessageFolderPage config={config}/>}
+     </MessageSplitLayout>
+diff --git a/tests/mail-route-surface-cache.test.mjs b/tests/mail-route-surface-cache.test.mjs
+--- a/tests/mail-route-surface-cache.test.mjs
++++ b/tests/mail-route-surface-cache.test.mjs
+@@ -14,6 +14,7 @@
+ globalThis.scopeToken='test-session-a';globalThis.readerMounts=0;
+ const entry=join(temp,'entry.tsx');writeFileSync(entry,`import React from 'react';import {MailRouteProvider,useMailNavigationIntent} from ${JSON.stringify(join(project,'src/components/messages/mail-route-provider.tsx'))};import {MailRouteSurface} from ${JSON.stringify(join(project,'src/components/messages/mail-route-surface.tsx'))};export * from ${JSON.stringify(join(project,'src/hooks/utils.ts'))};export * from ${JSON.stringify(join(project,'src/lib/messages/detail-cache.ts'))};export function App(){return <MailRouteProvider><View/></MailRouteProvider>}function View(){globalThis.surfaceNav=useMailNavigationIntent();return <MailRouteSurface><span data-fallback>ORIGINAL ROUTE</span></MailRouteSurface>}`);
+ const mocks={
++ '@/components/language-provider':`export function useLanguage(){return {t:key=>key}}`,
+  'next/navigation':`import React from 'react';let current='/inbox';const listeners=new Set();globalThis.commitSurfacePath=p=>{current=p;for(const l of listeners)l()};const router={push(){},replace(){}};export function usePathname(){return React.useSyncExternalStore(l=>{listeners.add(l);return()=>listeners.delete(l)},()=>current,()=>current)}export function useRouter(){return router}`,
+  '@/lib/auth/client':`export const AUTH_SESSION_CHANGED_EVENT='test-session';export function getClientSessionToken(){return globalThis.scopeToken}export function authFetch(...a){return globalThis.fakeSurfaceFetch(...a)}`,
+  '@/components/mailbox-provider':`import React from 'react';let value={selectedMailbox:{id:'mb1'},isLoading:false};const ls=new Set();globalThis.setSurfaceMailbox=v=>{value=v;for(const l of ls)l()};export function useSelectedMailbox(){return React.useSyncExternalStore(l=>{ls.add(l);return()=>ls.delete(l)},()=>value,()=>value)}`,
+@@ -33,8 +34,8 @@
+ after(async()=>{await act(async()=>root.unmount());rmSync(temp,{recursive:true,force:true});dom.window.close();});
+ test('actual surface with real list query cache paints exact cached folder before commit without new GET',async()=>{
+  assert.match(view().textContent,/Inbox fixture/);const initialCalls=calls;
+- await act(async()=>globalThis.surfaceNav.navigate('/sent'));assert.match(view().textContent,/Sent fixture/);assert.doesNotMatch(view().textContent,/Inbox fixture/);assert.equal(calls,initialCalls);
+- const node=view().querySelector('[data-folder]');await act(async()=>globalThis.commitSurfacePath('/sent'));assert.equal(view().querySelector('[data-folder]'),node);
++ await act(async()=>globalThis.surfaceNav.navigate('/sent'));assert.match(view().textContent,/Sent fixture/);assert.doesNotMatch(view().textContent,/Inbox fixture/);assert.equal(calls,initialCalls);assert.ok(view().querySelector('[data-route-pending=true] [role=status][aria-label="nav.loadingPage"]')); 
++ const node=view().querySelector('[data-folder]');await act(async()=>globalThis.commitSurfacePath('/sent'));assert.equal(view().querySelector('[data-folder]'),node);assert.equal(view().querySelector('[data-route-pending=true]'),null);
+ });
+ test('same mailbox cached detail rendered before router commit; no reader remount or body GET after commit',async()=>{
+  mod.primeMessageDetail({id:'msg_1',mailboxId:'mb1',textBody:'Authenticated cached body'});const initialCalls=calls;
+diff --git a/tests/mail-workspace-visual-polish.test.mjs b/tests/mail-workspace-visual-polish.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/mail-workspace-visual-polish.test.mjs
+@@ -0,0 +1,33 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import {readFileSync} from 'node:fs';
++import postcss from 'postcss';
++const read=p=>readFileSync(new URL('../'+p, import.meta.url),'utf8');
++const css=read('src/app/globals.css'); const marker='/* MailOS workspace refinement.';
++const design=css.slice(css.indexOf(marker));const ast=postcss.parse(design);
++test('workspace polish only targets mail dashboard and preserves existing theme tokens',()=>{
++ assert.ok(css.includes(marker));
++ ast.walkRules(rule=>{if(rule.parent?.type==='atrule'&&rule.parent.name==='keyframes')return;for(const selector of rule.selectors)assert.match(selector,/\.mailos-workspace-polished/,selector);});
++ for(const token of ['var(--card)','var(--foreground)','var(--accent-mark)','var(--color-neutral-600)'])assert.ok(design.includes(token),token);
++ assert.doesNotMatch(design,/#(?:[0-9a-f]{3}|[0-9a-f]{6})\b/i); // no new fixed brand color
++ assert.match(read('src/app/(dashboard)/layout.tsx'),/mailSidebar \? "mailos-workspace-polished/);
++});
++test('selected/active indicators are pointer inert, no hover geometry changes, draft semantic color retained',()=>{
++ assert.match(design,/mailos-row-open::after\s*\{[^}]*pointer-events:\s*none/s);
++ assert.match(design,/mailos-nav-active::before\s*\{[^}]*pointer-events:\s*none/s);
++ assert.match(design,/mailos-workspace-row-party:not\(\.text-red-600\)/);
++ ast.walkRules(rule=>{if(!rule.selector.includes(':hover')&&!rule.selector.includes(':active'))return;rule.walkDecls(d=>{assert.ok(!/^(margin|padding|width|height|font-weight|font-size|border-width|grid-template)/.test(d.prop),`${rule.selector}: ${d.prop}`)});});
++});
++test('pending status is explicit and nonblocking; reduced motion and keyboard focus are provided',()=>{
++ assert.match(design,/mailos-workspace-route-pending\s*\{[^}]*pointer-events:\s*none/s);
++ assert.match(design,/prefers-reduced-motion:\s*reduce[\s\S]*animation:\s*none !important;[\s\S]*transition:\s*none !important;/);
++ assert.match(design,/:focus-visible\s*\{[^}]*outline:\s*2px/s);
++ const surface=read('src/components/messages/mail-route-surface.tsx');assert.match(surface,/nav\.pending\?<span role="status" aria-label=\{t\("nav.loadingPage"\)\}/);
++ assert.doesNotMatch(surface,/pushState|replaceState/);
++});
++test('reader measure is confined to standard mode, text wrapping and compact list remain intact',()=>{
++ assert.match(design,/mailos-workspace-reader-standard\s*\{[^}]*max-width:\s*68rem/s);
++ assert.match(design,/mailos-workspace-message-text\s*\{[^}]*max-inline-size:\s*78ch/s);
++ const reader=read('src/app/(dashboard)/inbox/[messageId]/message-detail-content.tsx');assert.match(reader,/!chatStyle && "mailos-workspace-reader-standard"/);assert.match(reader,/!chatStyle && "mailos-workspace-message-text"/);
++ const list=read('src/components/messages/message-folder-page.tsx');assert.match(list,/data-compact=\{compact \? "true" : "false"\}/);
++});
