@@ -1,0 +1,574 @@
+diff --git a/src/components/components-nav-utils.ts b/src/components/components-nav-utils.ts
+--- a/src/components/components-nav-utils.ts
++++ b/src/components/components-nav-utils.ts
+@@ -6,13 +6,13 @@
+ 	grouped?: boolean;
+ };
+ 
+-export async function preloadMailboxPage(href: string, mailboxId?: string, options: MailboxPrefetchOptions = {}) {
++export function getMailboxPrefetchParams(href: string, mailboxId?: string, options: MailboxPrefetchOptions = {}) {
+ 	const customFolderMatch = href.match(/^\/folders\/([^/]+)$/);
+ 	const folder = (customFolderMatch ? "inbox" : href.slice(1)) as MessageFolder;
+ 	const supportedFolders: MessageFolder[] = ["inbox", "starred", "snoozed", "sent", "scheduled", "drafts", "archived", "spam", "trash"];
+ 	if (!supportedFolders.includes(folder)) return;
+ 
+-	const params = getMessageQueryParams(
++	return getMessageQueryParams(
+ 		folder,
+ 		mailboxId,
+ 		{
+@@ -20,9 +20,14 @@
+ 			read: "all",
+ 			limit: 25,
+ 			offset: 0,
+-			group: options.grouped ? "thread" : undefined,
++			// Drafts are individual messages even when conversation view is enabled.
++			group: options.grouped && folder !== "drafts" ? "thread" : undefined,
+ 		},
+ 		customFolderMatch?.[1],
+ 	);
+-	await fetchMessageList(params);
++}
++
++export async function preloadMailboxPage(href: string, mailboxId?: string, options: MailboxPrefetchOptions = {}) {
++	const params = getMailboxPrefetchParams(href, mailboxId, options);
++	if (params) await fetchMessageList(params);
+ }
+diff --git a/src/components/components-nav.tsx b/src/components/components-nav.tsx
+--- a/src/components/components-nav.tsx
++++ b/src/components/components-nav.tsx
+@@ -1,6 +1,6 @@
+ import Link from "next/link";
+-import type { DragEvent } from "react";
+-import { useRef, useState } from "react";
++import type { DragEvent, MouseEvent, PointerEvent } from "react";
++import { useEffect, useRef, useState } from "react";
+ 
+ import { cn } from "@/lib/utils";
+ import { usePathname, useRouter } from "next/navigation";
+@@ -25,12 +25,14 @@
+   const pathname = usePathname();
+   const router = useRouter();
+   const { openComposer } = useCompose();
+-  const { selectedMailbox } = useSelectedMailbox();
++  const { selectedMailbox, isLoading: mailboxesLoading } = useSelectedMailbox();
+   const { minimal } = useSidebar();
+   const { query } = useMailSearch();
+   const [conversationView] = useConversationView();
+   const [dragOver, setDragOver] = useState(false);
+-  const prefetchedKey = useRef<string | null>(null);
++  const prefetchedRoute = useRef<string | null>(null);
++  const hoverTimer = useRef<number | null>(null);
++  useEffect(() => () => cancelPrefetch(), [selectedMailbox?.id, query, conversationView, link.href, mailboxesLoading, pathname]);
+ 
+   if (!link.href) {
+     return <span className="flex-1" />;
+@@ -89,21 +91,53 @@
+     return minimal && link.label ? <Tooltip label={link.label} placement="right" className="mx-auto">{composeButton}</Tooltip> : composeButton;
+   }
+ 
++  function cancelPrefetch() {
++    if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
++    hoverTimer.current = null;
++  }
++
++  function canPreload() {
++    return !!link.preloadMessages && !!link.href && pathname !== link.href && !mailboxesLoading && !!selectedMailbox?.id;
++  }
++
++  function warmData() {
++    if (!canPreload() || !link.href) return;
++    // The request/cache layer deduplicates exact query keys and invalidates on session or message changes.
++    // Never remember a successful prefetch forever: its data may since have been invalidated.
++    void preloadMailboxPage(link.href, selectedMailbox?.id, { query, grouped: conversationView }).catch(() => {});
++  }
++
+   function prefetch() {
+-    if (!link.preloadMessages || active || !link.href) return;
+-    const key = [link.href, selectedMailbox?.id ?? "", query, conversationView].join("\u0000");
+-    if (prefetchedKey.current === key) return;
+-    prefetchedKey.current = key;
+-    router.prefetch(link.href, FULL_ROUTE_PREFETCH);
+-    void preloadMailboxPage(link.href, selectedMailbox?.id, { query, grouped: conversationView })
+-      .catch(() => { prefetchedKey.current = null; });
++    if (!canPreload() || !link.href) return;
++    if (prefetchedRoute.current !== link.href) {
++      prefetchedRoute.current = link.href;
++      router.prefetch(link.href, FULL_ROUTE_PREFETCH);
++    }
++    warmData();
++  }
++
++  function onPointerEnter(event: PointerEvent<HTMLAnchorElement>) {
++    if (event.pointerType !== "mouse" || !canPreload()) return;
++    cancelPrefetch();
++    // A pointer merely crossing a folder should not start another read or RSC request.
++    hoverTimer.current = window.setTimeout(() => { hoverTimer.current = null; prefetch(); }, 100);
++  }
++
++  function onClick(event: MouseEvent<HTMLAnchorElement>) {
++    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
++    cancelPrefetch();
++    // Start the exact list GET before the route mounts (mouse, keyboard, touch).
++    // Next handles navigation; do not start another explicit RSC prefetch on click.
++    warmData();
+   }
+ 
+   const navLink = (
+     <Link
+       href={link.href}
+-      onPointerEnter={prefetch}
++      onPointerEnter={onPointerEnter}
++      onPointerLeave={cancelPrefetch}
+       onFocus={prefetch}
++      onClick={onClick}
+       aria-label={minimal ? link.label : undefined}
+       aria-current={active ? "page" : undefined}
+       className={cn(!minimal && "ps-3", classes)}
+diff --git a/src/lib/auth/session-read-cache.ts b/src/lib/auth/session-read-cache.ts
+new file mode 100644
+--- /dev/null
++++ b/src/lib/auth/session-read-cache.ts
+@@ -0,0 +1,44 @@
++import { AUTH_SESSION_CHANGED_EVENT, getClientSessionToken } from "@/lib/auth/client";
++
++/** Small browser-only read coordinator. Never shares server request state, caches errors,
++ * or returns a response begun in another login session. No persistent storage. */
++export function createSessionReadCache<T>(ttlMs: number, maxEntries = 32, cacheable: (value: T) => boolean = () => true) {
++  const values = new Map<string, { value: T; expiresAt: number }>();
++  const pending = new Map<string, Promise<T>>();
++  let generation = 0;
++  let token: string | null | undefined;
++  function invalidate() { generation++; values.clear(); pending.clear(); }
++  function syncToken() {
++    const current = getClientSessionToken();
++    if (current !== token) { token = current; invalidate(); }
++  }
++  if (typeof window !== "undefined") window.addEventListener(AUTH_SESSION_CHANGED_EVENT, invalidate);
++  function peek(key: string): T | undefined {
++    if (typeof window === "undefined") return undefined;
++    syncToken();
++    const item = values.get(key);
++    if (!item || item.expiresAt <= Date.now()) { values.delete(key); return undefined; }
++    return item.value;
++  }
++  async function read(key: string, loader: () => Promise<T>): Promise<T> {
++    if (typeof window === "undefined") return loader();
++    const existing = peek(key);
++    if (existing !== undefined) return existing;
++    const active = pending.get(key);
++    if (active) return active;
++    const started = generation;
++    const request = loader().then(value => {
++      syncToken();
++      if (started !== generation) throw new Error("Session read invalidated");
++      if (ttlMs > 0 && cacheable(value)) {
++        values.delete(key);
++        values.set(key, { value, expiresAt: Date.now() + ttlMs });
++        while (values.size > maxEntries) values.delete(values.keys().next().value!);
++      }
++      return value;
++    }).finally(() => { if (pending.get(key) === request) pending.delete(key); });
++    pending.set(key, request);
++    return request;
++  }
++  return { read, peek, invalidate };
++}
+diff --git a/src/components/messages/use-show-full-recipient-addresses-utils.ts b/src/components/messages/use-show-full-recipient-addresses-utils.ts
+--- a/src/components/messages/use-show-full-recipient-addresses-utils.ts
++++ b/src/components/messages/use-show-full-recipient-addresses-utils.ts
+@@ -1,4 +1,9 @@
+ import { authFetch } from "@/lib/auth/client";
++import { createSessionReadCache } from "@/lib/auth/session-read-cache";
++
++const reads = createSessionReadCache<boolean>(60_000, 1);
++export const RECIPIENT_ADDRESSES_CHANGED_EVENT = "mailos:recipient-addresses-changed";
++export function peekShowFullRecipientAddresses() { return reads.peek("settings"); }
+ 
+ type RecipientAddressSettingsResponse = {
+ 	enabled?: boolean;
+@@ -14,8 +19,7 @@
+ }
+ 
+ export async function loadShowFullRecipientAddresses(): Promise<boolean> {
+-	const response = await authFetch("/api/settings/recipient-addresses");
+-	return readEnabled(response, "Failed to load recipient address settings");
++	return reads.read("settings", async () => readEnabled(await authFetch("/api/settings/recipient-addresses"), "Failed to load recipient address settings"));
+ }
+ 
+ export async function updateShowFullRecipientAddresses(enabled: boolean): Promise<boolean> {
+@@ -24,5 +28,8 @@
+ 		headers: { "Content-Type": "application/json" },
+ 		body: JSON.stringify({ enabled }),
+ 	});
+-	return readEnabled(response, "Failed to update recipient address settings");
++	const value = await readEnabled(response, "Failed to update recipient address settings");
++	reads.invalidate();
++	if (typeof window !== "undefined") window.dispatchEvent(new Event(RECIPIENT_ADDRESSES_CHANGED_EVENT));
++	return value;
+ }
+diff --git a/src/components/messages/use-show-full-recipient-addresses.ts b/src/components/messages/use-show-full-recipient-addresses.ts
+--- a/src/components/messages/use-show-full-recipient-addresses.ts
++++ b/src/components/messages/use-show-full-recipient-addresses.ts
+@@ -1,29 +1,40 @@
+ "use client";
+ 
+ import { useCallback, useEffect, useState } from "react";
+-import { loadShowFullRecipientAddresses, updateShowFullRecipientAddresses } from "./use-show-full-recipient-addresses-utils";
++import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
++import { loadShowFullRecipientAddresses, updateShowFullRecipientAddresses, peekShowFullRecipientAddresses, RECIPIENT_ADDRESSES_CHANGED_EVENT } from "./use-show-full-recipient-addresses-utils";
+ 
+ /** The signed-in user's choice for To, Cc, and Bcc. Default is the mailbox only. */
+ export function useShowFullRecipientAddresses() {
+-	const [enabled, setEnabledState] = useState(false);
+-	const [isLoading, setIsLoading] = useState(true);
++	const [enabled, setEnabledState] = useState(() => peekShowFullRecipientAddresses() ?? false);
++	const [isLoading, setIsLoading] = useState(() => peekShowFullRecipientAddresses() === undefined);
+ 	const [error, setError] = useState<string | null>(null);
+ 
+ 	useEffect(() => {
+ 		let cancelled = false;
+-		loadShowFullRecipientAddresses()
++		let loadNumber = 0;
++		const load = () => {
++			const n = ++loadNumber;
++			return loadShowFullRecipientAddresses()
+ 			.then((stored) => {
+-				if (!cancelled) setEnabledState(stored);
++				if (!cancelled && n === loadNumber) setEnabledState(stored);
+ 			})
+ 			.catch((loadError) => {
+-				if (cancelled) return;
++				if (cancelled || n !== loadNumber) return;
+ 				setError(loadError instanceof Error ? loadError.message : "Failed to load recipient address settings");
+ 			})
+ 			.finally(() => {
+-				if (!cancelled) setIsLoading(false);
++				if (!cancelled && n === loadNumber) setIsLoading(false);
+ 			});
++		};
++		const onSession = () => { setEnabledState(false); setIsLoading(true); setError(null); void load(); };
++		void load();
++		window.addEventListener(RECIPIENT_ADDRESSES_CHANGED_EVENT, load);
++		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onSession);
+ 		return () => {
+ 			cancelled = true;
++			window.removeEventListener(RECIPIENT_ADDRESSES_CHANGED_EVENT, load);
++			window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onSession);
+ 		};
+ 	}, []);
+ 
+diff --git a/src/components/messages/use-remote-content-utils.ts b/src/components/messages/use-remote-content-utils.ts
+--- a/src/components/messages/use-remote-content-utils.ts
++++ b/src/components/messages/use-remote-content-utils.ts
+@@ -1,4 +1,5 @@
+ import { authFetch } from "@/lib/auth/client";
++import { createSessionReadCache } from "@/lib/auth/session-read-cache";
+ 
+ export type RemoteContentMode = "ask" | "new_sender" | "allow";
+ 
+@@ -11,6 +12,8 @@
+ export const REMOTE_CONTENT_CHANGE_EVENT = "mailos:remote-content-changed";
+ 
+ const ENDPOINT = "/api/settings/remote-content";
++// Only in-flight deduplication: never reuse stale permission to load tracking images.
++const reads = createSessionReadCache<RemoteContentPolicy>(0);
+ 
+ /** Spam never loads remote content on its own, whatever the setting. */
+ export function shouldAutoLoadRemote(policy: RemoteContentPolicy | null, spam: boolean): boolean {
+@@ -27,7 +30,7 @@
+ 
+ export async function loadRemoteContentPolicy(sender?: string): Promise<RemoteContentPolicy> {
+ 	const query = sender ? `?sender=${encodeURIComponent(sender)}` : "";
+-	return readPolicy(await authFetch(`${ENDPOINT}${query}`), "Failed to load remote content settings");
++	return reads.read(query, async () => readPolicy(await authFetch(`${ENDPOINT}${query}`), "Failed to load remote content settings"));
+ }
+ 
+ export async function updateRemoteContentMode(mode: RemoteContentMode): Promise<RemoteContentMode> {
+@@ -37,6 +40,7 @@
+ 		body: JSON.stringify({ mode }),
+ 	});
+ 	const updated = await readPolicy(response, "Failed to update remote content settings");
++	reads.invalidate();
+ 	window.dispatchEvent(new Event(REMOTE_CONTENT_CHANGE_EVENT));
+ 	return updated.mode;
+ }
+@@ -48,4 +52,6 @@
+ 		body: JSON.stringify({ sender }),
+ 	});
+ 	if (!response.ok) throw new Error("Failed to remember sender");
++	reads.invalidate();
++	if (typeof window !== "undefined") window.dispatchEvent(new Event(REMOTE_CONTENT_CHANGE_EVENT));
+ }
+diff --git a/src/components/messages/use-remote-content.ts b/src/components/messages/use-remote-content.ts
+--- a/src/components/messages/use-remote-content.ts
++++ b/src/components/messages/use-remote-content.ts
+@@ -1,6 +1,7 @@
+ "use client";
+ 
+ import { useCallback, useEffect, useState } from "react";
++import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
+ import {
+ 	REMOTE_CONTENT_CHANGE_EVENT,
+ 	allowRemoteContentFromSender,
+@@ -20,16 +21,22 @@
+ 
+ 	useEffect(() => {
+ 		let cancelled = false;
++		let loadNumber = 0;
+ 		const load = () => {
++			const n = ++loadNumber;
++			// A settings or account change must immediately stop automatic remote loads.
++			setPolicy(null);
+ 			loadRemoteContentPolicy(address)
+-				.then((loaded) => { if (!cancelled) setPolicy(loaded); })
+-				.catch(() => { if (!cancelled) setPolicy(null); });
++				.then((loaded) => { if (!cancelled && n === loadNumber) setPolicy(loaded); })
++				.catch(() => { if (!cancelled && n === loadNumber) setPolicy(null); });
+ 		};
+ 		load();
+ 		window.addEventListener(REMOTE_CONTENT_CHANGE_EVENT, load);
++		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, load);
+ 		return () => {
+ 			cancelled = true;
+ 			window.removeEventListener(REMOTE_CONTENT_CHANGE_EVENT, load);
++			window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, load);
+ 		};
+ 	}, [address]);
+ 
+diff --git a/src/components/follow-ups/follow-up-client-utils.ts b/src/components/follow-ups/follow-up-client-utils.ts
+--- a/src/components/follow-ups/follow-up-client-utils.ts
++++ b/src/components/follow-ups/follow-up-client-utils.ts
+@@ -1,9 +1,20 @@
+ import { authFetch } from "@/lib/auth/client";
++import { createSessionReadCache } from "@/lib/auth/session-read-cache";
+ import type { DueFollowUp, MessageFollowUp } from "@/lib/follow-ups/types";
+ import type { TranslationKey } from "@/lib/i18n/types";
+ 
+ /** Fired after a reminder changes so the inbox block and thread view reload. */
+ export const FOLLOW_UPS_CHANGED_EVENT = "mailos:follow-ups-changed";
++// Brief read-only cache collapses inbox/list remounts and duplicate concurrent widgets.
++const dueReads = createSessionReadCache<DueFollowUp[]>(10_000, 8);
++const messageReads = createSessionReadCache<MessageFollowUp | null>(10_000, 32);
++function clearReads() { dueReads.invalidate(); messageReads.invalidate(); }
++if (typeof window !== "undefined") {
++	window.addEventListener(FOLLOW_UPS_CHANGED_EVENT, clearReads);
++	window.addEventListener("mailos:messages-changed", (event) => {
++		if ((event as CustomEvent<{kind?:string}>).detail?.kind !== "read") clearReads();
++	});
++}
+ 
+ export function followUpOptionKey(days: number): TranslationKey {
+ 	if (days === 1) return "followUp.in1Day";
+@@ -13,15 +24,19 @@
+ 
+ export async function fetchDueFollowUps(mailboxId?: string | null): Promise<DueFollowUp[]> {
+ 	const query = mailboxId ? `?mailboxId=${encodeURIComponent(mailboxId)}` : "";
+-	const response = await authFetch(`/api/follow-ups${query}`);
+-	if (!response.ok) return [];
+-	return ((await response.json()) as { followUps: DueFollowUp[] }).followUps;
++	return dueReads.read(query, async () => {
++		const response = await authFetch(`/api/follow-ups${query}`);
++		if (!response.ok) throw new Error("Failed to load follow-ups");
++		return ((await response.json()) as { followUps: DueFollowUp[] }).followUps;
++	}).catch(() => []);
+ }
+ 
+ export async function fetchMessageFollowUp(messageId: string): Promise<MessageFollowUp | null> {
+-	const response = await authFetch(`/api/messages/${messageId}/follow-up`);
+-	if (!response.ok) return null;
+-	return ((await response.json()) as { followUp: MessageFollowUp | null }).followUp;
++	return messageReads.read(messageId, async () => {
++		const response = await authFetch(`/api/messages/${messageId}/follow-up`);
++		if (!response.ok) throw new Error("Failed to load message follow-up");
++		return ((await response.json()) as { followUp: MessageFollowUp | null }).followUp;
++	}).catch(() => null);
+ }
+ 
+ async function expectOk(response: Response): Promise<void> {
+diff --git a/src/app/(dashboard)/use-assistant-availability.ts b/src/app/(dashboard)/use-assistant-availability.ts
+--- a/src/app/(dashboard)/use-assistant-availability.ts
++++ b/src/app/(dashboard)/use-assistant-availability.ts
+@@ -4,6 +4,18 @@
+ import { AUTH_SESSION_CHANGED_EVENT, authFetch, getClientSessionToken } from "@/lib/auth/client";
+ import { readInitialAssistantAvailability, saveAssistantAvailability } from "@/lib/agent/availability-client";
+ import type { AssistantAvailabilityResponse } from "./assistant-availability-types";
++import { createSessionReadCache } from "@/lib/auth/session-read-cache";
++
++const availabilityReads = createSessionReadCache<boolean>(60_000, 1);
++async function readAvailability() {
++	return availabilityReads.read("availability", async () => {
++		const response = await authFetch("/api/agent/availability", { redirectOnUnauthorized: false });
++		if (!response.ok) throw new Error("Availability unavailable");
++		const data = await response.json() as AssistantAvailabilityResponse;
++		if (typeof data.enabled !== "boolean") throw new Error("Invalid availability");
++		return data.enabled;
++	});
++}
+ 
+ export function useAssistantAvailability() {
+ 	const [enabled, setEnabled] = useState<boolean | null>(null);
+@@ -23,12 +35,10 @@
+ 			inFlight = true;
+ 			lastCheck = Date.now();
+ 			try {
+-				const response = await authFetch("/api/agent/availability", { redirectOnUnauthorized: false });
+-				if (!response.ok) return;
+-				const data = await response.json() as AssistantAvailabilityResponse;
++				const enabled = await readAvailability();
+ 				if (active && current === generation && token === getClientSessionToken()) {
+-					setEnabled(data.enabled);
+-					saveAssistantAvailability(data.enabled);
++					setEnabled(enabled);
++					saveAssistantAvailability(enabled);
+ 				}
+ 			} catch { /* Availability can be refreshed when the window regains focus. */ }
+ 			finally { if (current === generation) inFlight = false; }
+diff --git a/src/components/messages/message-navigation.tsx b/src/components/messages/message-navigation.tsx
+--- a/src/components/messages/message-navigation.tsx
++++ b/src/components/messages/message-navigation.tsx
+@@ -13,12 +13,10 @@
+ export function useMessageNavigation(href: string, message: Message): MessageNavigationState {
+ 	const router = useRouter();
+ 	const hoverTimer = useRef<number | null>(null);
+-	const idleCallback = useRef<number | null>(null);
+ 	const routePrefetched = useRef(false);
+ 
+ 	useEffect(() => () => {
+ 		if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
+-		if (idleCallback.current !== null && "cancelIdleCallback" in window) window.cancelIdleCallback(idleCallback.current);
+ 	}, []);
+ 
+ 	function prefetchRoute() {
+@@ -36,15 +34,12 @@
+ 	}
+ 
+ 	function prefetch() {
+-		if (hoverTimer.current || getCachedMessageDetail(message.id)?.body) return;
++		// A cached message body does not mean its separate route is warm.
++		if (hoverTimer.current) return;
+ 		hoverTimer.current = window.setTimeout(() => {
+ 			hoverTimer.current = null;
+ 			const warm = () => { prefetchRoute(); warmDetail(); };
+-			if ("requestIdleCallback" in window) {
+-				idleCallback.current = window.requestIdleCallback(warm, { timeout: 400 });
+-			} else {
+-				warm();
+-			}
++			warm();
+ 		}, HOVER_PREFETCH_DELAY_MS);
+ 	}
+ 
+@@ -58,10 +53,6 @@
+ 			window.clearTimeout(hoverTimer.current);
+ 			hoverTimer.current = null;
+ 		}
+-		if (idleCallback.current !== null && "cancelIdleCallback" in window) {
+-			window.cancelIdleCallback(idleCallback.current);
+-			idleCallback.current = null;
+-		}
+ 	}
+ 
+ 	function onNavigate(event: MouseEvent<HTMLAnchorElement>, markRead = false) {
+diff --git a/tests/navigation-cache-polish.test.mjs b/tests/navigation-cache-polish.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/navigation-cache-polish.test.mjs
+@@ -0,0 +1,68 @@
++import assert from 'node:assert/strict';
++import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
++import {dirname,join} from 'node:path';
++import {fileURLToPath,pathToFileURL} from 'node:url';
++import test,{after} from 'node:test';
++import {build} from 'esbuild';
++const project=join(dirname(fileURLToPath(import.meta.url)),'..');
++const temp=mkdtempSync(join(project,'node_modules','navigation-polish-'));
++globalThis.window=new EventTarget();
++globalThis.fakeSession='session1';
++after(()=>{rmSync(temp,{recursive:true,force:true});delete globalThis.window;delete globalThis.fakeSession;delete globalThis.fakeFetch;});
++const entry=join(temp,'entry.ts');
++writeFileSync(entry, [
++  'export * from '+JSON.stringify(join(project,'src/hooks/utils.ts')),
++  'export * from '+JSON.stringify(join(project,'src/components/components-nav-utils.ts')),
++  'export * from '+JSON.stringify(join(project,'src/lib/auth/session-read-cache.ts')),
++  'export * from '+JSON.stringify(join(project,'src/components/messages/use-show-full-recipient-addresses-utils.ts')),
++  'export * from '+JSON.stringify(join(project,'src/components/messages/use-remote-content-utils.ts')),
++  'export * from '+JSON.stringify(join(project,'src/components/follow-ups/follow-up-client-utils.ts')),
++].join(';\n'));
++await build({entryPoints:[entry],outfile:join(temp,'entry.mjs'),bundle:true,platform:'node',format:'esm',logLevel:'silent',tsconfig:join(project,'tsconfig.json'),plugins:[{name:'mock-auth',setup(b){b.onResolve({filter:/^@\/lib\/auth\/client$/},()=>({path:'auth',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const AUTH_SESSION_CHANGED_EVENT="session";export function getClientSessionToken(){return globalThis.fakeSession;}export function authFetch(...args){return globalThis.fakeFetch(...args);}',loader:'js'}));}}]});
++const m=await import(pathToFileURL(join(temp,'entry.mjs')).href);
++const ok=x=>({ok:true,json:async()=>x});
++const wait=ms=>new Promise(r=>setTimeout(r,ms));
++test('Drafts prefetch uses exact list query; old grouped key consumed two GETs, new consumes one',async()=>{
++  const options={query:'',grouped:true}, filters={query:'',limit:25,offset:0,read:'all'};
++  const actual=m.getMessageQueryParams('drafts','mb1',filters);
++  const old=m.getMessageQueryParams('drafts','mb1',{...filters,group:'thread'});
++  assert.notEqual(old.toString(),actual.toString());
++  assert.equal(m.getMailboxPrefetchParams('/drafts','mb1',options).toString(),actual.toString());
++  assert.equal(m.getMailboxPrefetchParams('/inbox','mb1',options).get('group'),'thread');
++  assert.equal(m.getMailboxPrefetchParams('/folders/fo1','mb1',options).get('folderId'),'fo1');
++  assert.equal(m.getMailboxPrefetchParams('/settings','mb1',options),undefined);
++  let calls=0; globalThis.fakeFetch=async()=>{calls++;await wait(25);return ok({messages:[{id:'fixture'}],total:1});};
++  m.clearMessageClientState();await Promise.all([m.fetchMessageList(old),m.fetchMessageList(actual)]);assert.equal(calls,2);
++  m.clearMessageClientState();calls=0;await Promise.all([m.preloadMailboxPage('/drafts','mb1',options),m.fetchMessageList(actual)]);assert.equal(calls,1);
++  await m.preloadMailboxPage('/drafts','mb1',options);assert.equal(calls,1);
++  m.clearMessageListCache();await m.preloadMailboxPage('/drafts','mb1',options);assert.equal(calls,2);
++});
++test('session read joins concurrent calls; errors and expired results are not retained',async()=>{
++  const c=m.createSessionReadCache(20,2);let calls=0; const read=async()=>{calls++;await wait(3);return false;};
++  assert.deepEqual(await Promise.all([c.read('x',read),c.read('x',read)]),[false,false]);assert.equal(calls,1);assert.equal(c.peek('x'),false);
++  await wait(25);await c.read('x',read);assert.equal(calls,2);
++  await assert.rejects(c.read('err',async()=>{throw new Error('network');}));assert.equal(c.peek('err'),undefined);
++  await c.read('err',async()=>true);assert.equal(c.peek('err'),true);
++});
++test('session change invalidates completed and pending reads without removing newer ones',async()=>{
++  const c=m.createSessionReadCache(60000);await c.read('a',async()=> 'old');let finish;
++  const old=c.read('b',()=>new Promise(r=>finish=r));globalThis.fakeSession='session2';window.dispatchEvent(new Event('session'));assert.equal(c.peek('a'),undefined);
++  const newer=c.read('b',async()=> 'new');finish('private');await assert.rejects(old,/invalidated/);assert.equal(await newer,'new');assert.equal(c.peek('b'),'new');
++});
++test('recipient preference deduplicates repeated opens, invalidates after update',async()=>{
++ let reads=0,enabled=false;globalThis.fakeFetch=async(_url,opts)=>{if(opts?.method==='PATCH')enabled=true;else reads++;return ok({enabled});};
++ assert.deepEqual(await Promise.all([m.loadShowFullRecipientAddresses(),m.loadShowFullRecipientAddresses()]),[false,false]);
++ assert.equal(await m.loadShowFullRecipientAddresses(),false);assert.equal(reads,1);
++ await m.updateShowFullRecipientAddresses(true);assert.equal(await m.loadShowFullRecipientAddresses(),true);assert.equal(reads,2);
++});
++test('remote-content permission is only in-flight shared, never reused after response',async()=>{
++ let reads=0;globalThis.fakeFetch=async()=>{reads++;await wait(5);return ok({mode:reads===1?'allow':'ask'});};
++ const both=await Promise.all([m.loadRemoteContentPolicy('alice@example.test'),m.loadRemoteContentPolicy('alice@example.test')]);assert.equal(reads,1);assert.equal(both[0].mode,'allow');
++ assert.equal((await m.loadRemoteContentPolicy('alice@example.test')).mode,'ask');assert.equal(reads,2);
++});
++test('follow-up remounts deduplicate by mailbox; mutation and session invalidate',async()=>{
++ let reads=0;globalThis.fakeFetch=async()=>{reads++;return ok({followUps:[]});};
++ await Promise.all([m.fetchDueFollowUps('one'),m.fetchDueFollowUps('one')]);await m.fetchDueFollowUps('one');assert.equal(reads,1);
++ await m.fetchDueFollowUps('two');assert.equal(reads,2);window.dispatchEvent(new Event(m.FOLLOW_UPS_CHANGED_EVENT));await m.fetchDueFollowUps('one');assert.equal(reads,3);
++ globalThis.fakeSession='session3';window.dispatchEvent(new Event('session'));await m.fetchDueFollowUps('one');assert.equal(reads,4);
++});
+diff --git a/tests/release-build-guard.test.mjs b/tests/release-build-guard.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/release-build-guard.test.mjs
+@@ -0,0 +1,24 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import {createHash} from 'node:crypto';
++import {validateReleaseInput,verifyGeneratedConfig} from '../scripts/prepare-release-build.mjs';
++const name='mailflare-test-version-only',account='a'.repeat(32),commit='b'.repeat(40),origin='https://test.example.invalid';
++const config={
++ name,account_id:account,main:'./worker.ts',compatibility_date:'2026-05-20',compatibility_flags:['nodejs_compat','global_fetch_strictly_public'],placement:{mode:'targeted',region:'aws:ap-southeast-1'},keep_vars:true,vars:{CF_EMAIL_WORKER_NAME:name,APP_URL:origin},assets:{binding:'ASSETS',not_found_handling:'none',run_worker_first:false},
++ durable_objects:{bindings:[{name:'REALTIME',class_name:'RealtimeHub'}]},d1_databases:[{binding:'DB',database_name:name,database_id:'11111111-2222-4333-8444-555555555555',migrations_dir:'drizzle/migrations'}],r2_buckets:[{binding:'BUCKET',bucket_name:name+'-raw'}],queues:{producers:[{binding:'INBOUND_QUEUE',queue:name+'-inbound'},{binding:'OUTBOUND_QUEUE',queue:name+'-outbound'},{binding:'AGENT_QUEUE',queue:name+'-agent'}]},services:[{binding:'WORKER_SELF_REFERENCE',service:name}],images:{binding:'IMAGES'},ai:{binding:'AI'},send_email:[{name:'EMAIL',remote:false}],ratelimits:[{name:'LOGIN_RATE_LIMIT',namespace_id:'1001',simple:{limit:20,period:60}},{name:'AGENT_RATE_LIMIT',namespace_id:'1002',simple:{limit:120,period:60}},{name:'DEVICE_LOGIN_RATE_LIMIT',namespace_id:'1003',simple:{limit:10,period:60}}],observability:{enabled:true,redact_query_string:true,logs:{enabled:true,head_sampling_rate:.05,invocation_logs:false,persist:true},traces:{enabled:false},issues:{enabled:false}},upload_source_maps:true,cache:{enabled:false}
++};
++function environment(config,changes={}){const json=JSON.stringify(config);return {...{MAILOS_RELEASE_CONFIRM:'UPLOAD_VERSION_ONLY',WORKERS_CI:'1',MAILOS_RELEASE_WORKER:name,WRANGLER_CI_OVERRIDE_NAME:name,MAILOS_RELEASE_ACCOUNT:account,CLOUDFLARE_ACCOUNT_ID:account,MAILOS_RELEASE_COMMIT:commit,WORKERS_CI_COMMIT_SHA:commit,MAILOS_RELEASE_ORIGIN:origin,MAILOS_RELEASE_CONFIG_JSON:json,MAILOS_RELEASE_CONFIG_SHA256:createHash('sha256').update(json).digest('hex')},...changes};}
++function generated(c){return {...structuredClone(c),main:'index.js',assets:{...c.assets,directory:'../client'},migrations:[],triggers:{},routes:[],exports:{},queues:{...c.queues,consumers:[]}};}
++test('guard accepts pinned version-only config and generated output',()=>{assert.deepEqual(validateReleaseInput(environment(config),commit),config);assert.equal(verifyGeneratedConfig(generated(config),config),true);});
++test('guard refuses wrong account, Worker, checked-out commit, digest, origin and confirm',()=>{
++ for(const delta of [{CLOUDFLARE_ACCOUNT_ID:'f'.repeat(32)},{WRANGLER_CI_OVERRIDE_NAME:'other'},{WORKERS_CI_COMMIT_SHA:'c'.repeat(40)},{MAILOS_RELEASE_CONFIG_SHA256:'0'.repeat(64)},{MAILOS_RELEASE_ORIGIN:'https://other.invalid'},{MAILOS_RELEASE_CONFIRM:'DEPLOY'}]) assert.throws(()=>validateReleaseInput(environment(config,delta),commit));
++ assert.throws(()=>validateReleaseInput(environment(config),'c'.repeat(40)));
++});
++test('guard refuses production-affecting changes, missing/pseudo bindings and runtime secret input',()=>{
++ for(const change of [{migrations:[{tag:'v2'}]},{routes:[{pattern:'x.invalid/*'}]},{triggers:{crons:['* * * * *']}},{queues:{...config.queues,consumers:[]}},{vars:{...config.vars,CF_TOKEN:'fake'}},{d1_databases:[{binding:'DB',database_name:'unknown'}]},{keep_vars:false},{cache:{enabled:true}}]) assert.throws(()=>validateReleaseInput(environment({...config,...change}),commit));
++});
++test('postbuild verification rejects drift after build',()=>{
++ for(const change of [{name:'other'},{account_id:'e'.repeat(32)},{triggers:{crons:['* * * * *']}},{migrations:[{tag:'v2'}]},{queues:{...config.queues,consumers:[{queue:'x'}]}},{d1_databases:[{...config.d1_databases[0],database_id:'22222222-2222-4333-8444-555555555555'}]},{services:[]},{vars:{}},{assets:{...config.assets,directory:'../wrong'}}]) assert.throws(()=>verifyGeneratedConfig({...generated(config),...change},config));
++});
++// Export only a public synthetic fixture to drive an isolated production-shaped build in CI tests.
++export {config};
