@@ -1,0 +1,1823 @@
+diff --git a/src/app/(dashboard)/inbox/[messageId]/page.tsx b/src/app/(dashboard)/inbox/[messageId]/page.tsx
+--- a/src/app/(dashboard)/inbox/[messageId]/page.tsx
++++ b/src/app/(dashboard)/inbox/[messageId]/page.tsx
+@@ -1,517 +1,9 @@
+ "use client";
+ 
+-import { ChatReplyBar } from "@/components/messages/chat-reply-bar";
+ import { useParams } from "next/navigation";
+-import { useEffect, useMemo, useState } from "react";
+-import { Cloud, ExternalLink } from "@/components/icons";
+-import { useLanguage } from "@/components/language-provider";
+-import { formatUserDate } from "@/lib/time/utils";
+-import { markMessageRead } from "@/components/mark-read";
+-import { useSelectedMailbox } from "@/components/mailbox-provider";
+-import { ContactDetailsTrigger } from "@/components/contacts/contact-details";
+-import { ContactAvatar } from "@/components/contacts/contact-avatar";
+-import { MessageActions } from "@/components/message-actions/message-actions";
+-import { MessageAttachmentViewer } from "@/components/message-attachment-viewer";
+-import { MessageAttachmentCard } from "@/components/message-attachment-card";
+-import { MessageDetailSkeleton } from "@/components/page-skeletons";
+-import { Skeleton } from "@/components/ui/skeleton";
+-import { Button } from "@/components/ui/button";
+-import { usePageLoading } from "@/components/page-loading";
+-import { PreviousMessage } from "@/components/previous-message";
+-import { ConversationThread } from "@/components/messages/conversation-thread";
+-import { MessageDetailNavigation } from "@/components/messages/message-detail-navigation";
+-import { MessageReadingHeaderButton } from "@/components/messages/message-reading-header-button";
+-import { ScheduledSendBanner } from "@/components/messages/scheduled-send-banner";
+-import { formatScheduledSendTime } from "@/components/messages/scheduled-send-utils";
+-import { QuotedEmailToggle } from "@/components/messages/quoted-email-toggle";
+-import { ThreadMessageActions } from "@/components/messages/thread-message-actions";
+-import { MessageUnsubscribeButton } from "@/components/messages/unsubscribe-button";
+-import { MessageDetailsPanel } from "@/components/messages/message-details-panel";
+-import { SenderCheckNotice } from "@/components/messages/sender-check-notice";
+-import { useMessageThread } from "@/components/messages/use-message-thread";
+-import { useLatestMessagesFirst } from "@/components/messages/use-latest-messages-first";
+-import { useMessageListVisibility } from "@/components/messages/message-list-visibility";
+-import { useChatConversationStyle } from "@/components/messages/use-chat-conversation-style";
+-import { MessageRecipientsToggle } from "@/components/messages/message-recipients-toggle";
+-import { MessageReplyBar } from "@/components/messages/message-reply-bar";
+-import { SubjectStarButton } from "@/components/messages/subject-star-button";
+-import { formatMessageListTimestamp } from "@/components/messages/utils";
+-import { useShowFullRecipientAddresses } from "@/components/messages/use-show-full-recipient-addresses";
+-import type { MessageAttachment, MessageDetailResponse } from "./types";
+-import {
+-  fetchMessageDetail,
+-  fetchMessageMetadata,
+-  getCachedMessageDetailForDisplay,
+-  getMessageBodyDisplay,
+-  getMessageHeaderParties,
+-  getOwnAddressForMessage,
+-  resolveInlineAttachmentUrls,
+-} from "./utils";
+-import { extractCloudAttachments } from "./cloud-attachment-utils";
+-import { EmailHtmlRenderer } from "@/components/messages/email-html-renderer";
+-import { getEmailAddress } from "@/lib/email/address";
+-import { useRemoteContent } from "@/components/messages/use-remote-content";
+-import clsx from "clsx";
+-import { useAssistantOpen } from "@/components/agent/assistant-open-state";
+-import { useMessageContentScroll } from "./use-message-content-scroll";
+-import { useAssistantAvailability } from "../../use-assistant-availability";
+-import { ThreadSummary } from "@/components/messages/thread-summary";
+-import { useSendViewStatus } from "@/components/messages/use-send-view-status";
+-
+-const EMPTY_ATTACHMENTS: MessageAttachment[] = [];
++import { MessageDetailContent } from "./message-detail-content";
+ 
+ export default function MessageDetailPage() {
+   const params = useParams<{ messageId: string }>();
+   return <MessageDetailContent key={params.messageId} messageId={params.messageId} />;
+ }
+-
+-function MessageDetailContent({ messageId }: { messageId: string }) {
+-  const { t } = useLanguage();
+-  const [chatStyle] = useChatConversationStyle();
+-  const aiEnabled = useAssistantAvailability() === true;
+-  const { selectedMailbox, mailboxes } = useSelectedMailbox();
+-  useSendViewStatus(messageId);
+-  const [data, setData] = useState<MessageDetailResponse | null>(
+-    () => getCachedMessageDetailForDisplay(messageId) ?? null,
+-  );
+-  const [loading, setLoading] = useState(
+-    () => !getCachedMessageDetailForDisplay(messageId)?.message,
+-  );
+-  const [bodyPending, setBodyPending] = useState(() => {
+-    const cached = getCachedMessageDetailForDisplay(messageId);
+-    return !!cached?.message && !cached.body;
+-  });
+-  const [bodyError, setBodyError] = useState(false);
+-  const [previewAttachment, setPreviewAttachment] =
+-    useState<MessageAttachment | null>(null);
+-  const [threadExpanded, setThreadExpanded] = useState(false);
+-  const [detailsOpen, setDetailsOpen] = useState(false);
+-  const [latestMessagesFirst] = useLatestMessagesFirst();
+-  const conversationMessagesFirst = chatStyle ? false : latestMessagesFirst;
+-  const { enabled: showFullRecipientAddresses } = useShowFullRecipientAddresses();
+-  const remote = useRemoteContent(
+-    data?.message ? getEmailAddress(data.message.fromAddr) : undefined,
+-    data?.message?.status === "spam",
+-  );
+-  const { visible: messageListVisible, backLabel } = useMessageListVisibility();
+-  usePageLoading(loading, true);
+-  const thread = useMessageThread(messageId, data?.message?.threadId);
+-  const assistantVisible = useAssistantOpen();
+-  const isAnyPanelVisible = messageListVisible || assistantVisible;
+-  const { scrollRef, scrolled, handleScroll } = useMessageContentScroll(messageId, loading);
+-
+-  useEffect(() => {
+-    let cancelled = false;
+-
+-    async function loadMessage() {
+-      const cachedData = getCachedMessageDetailForDisplay(messageId);
+-      if (cachedData?.message) {
+-        setData(cachedData);
+-        setLoading(false);
+-        if (!cachedData.message.read) void markMessageRead(cachedData.message.id);
+-        if (cachedData.body) {
+-          setBodyPending(false);
+-          if (cachedData.attachments !== undefined) return;
+-          try {
+-            const metadata = await fetchMessageMetadata(messageId);
+-            if (!cancelled) setData((current) => current ? { ...current, ...metadata } : current);
+-          } catch { /* Metadata is optional. */ }
+-          return;
+-        }
+-        setBodyPending(true);
+-        setBodyError(false);
+-        try {
+-          const full = await fetchMessageDetail(messageId, true);
+-          if (!cancelled) {
+-            setData((current) => {
+-              // A prefetched body may predate the read flip.
+-              if (current?.message?.read && full.message) return { ...full, message: { ...full.message, read: true } };
+-              return full;
+-            });
+-            setBodyPending(false);
+-          }
+-        } catch {
+-          if (!cancelled) {
+-            setBodyPending(false);
+-            setBodyError(true);
+-          }
+-        }
+-        return;
+-      }
+-      setLoading(true);
+-      const nextData = await fetchMessageDetail(messageId).catch(() => fetchMessageDetail(messageId)).catch(() => ({ error: t("message.notFound") }));
+-      if (!cancelled) {
+-        setData(nextData);
+-        setLoading(false);
+-        if ("message" in nextData && nextData.message && !nextData.message.read) void markMessageRead(nextData.message.id);
+-      }
+-    }
+-
+-    void loadMessage();
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [messageId]);
+-
+-  // A bulk read/unread action can include the message that is already open.
+-  // Keep the mounted reader in sync with the cache instead of remounting it.
+-  useEffect(() => {
+-    function syncCachedReadState() {
+-      const cached = getCachedMessageDetailForDisplay(messageId);
+-      if (!cached?.message) return;
+-      const cachedRead = cached.message.read;
+-      setData((current) => {
+-        if (!current?.message || current.message.read === cachedRead) return current;
+-        return { ...current, message: { ...current.message, read: cachedRead } };
+-      });
+-    }
+-    window.addEventListener("mailos:messages-changed", syncCachedReadState);
+-    return () => window.removeEventListener("mailos:messages-changed", syncCachedReadState);
+-  }, [messageId]);
+-
+-  async function retryBody() {
+-    setBodyPending(true);
+-    setBodyError(false);
+-    try {
+-      const full = await fetchMessageDetail(messageId, true);
+-      setData((current) => {
+-        if (current?.message?.read && full.message) return { ...full, message: { ...full.message, read: true } };
+-        return full;
+-      });
+-      setBodyPending(false);
+-    } catch {
+-      setBodyPending(false);
+-      setBodyError(true);
+-    }
+-  }
+-
+-  const message = data?.message;
+-  const body = data?.body;
+-  const attachments = data?.attachments ?? EMPTY_ATTACHMENTS;
+-  const scheduledAt = data?.scheduledAt;
+-  const messageMailbox =
+-    mailboxes.find((mailbox) => mailbox.id === message?.mailboxId) ?? selectedMailbox;
+-  const currentAccountName =
+-    messageMailbox?.displayName ?? messageMailbox?.localPart;
+-  const headerParties = message
+-    ? getMessageHeaderParties(message, currentAccountName)
+-    : null;
+-  const fromName = headerParties?.fromName ?? "";
+-  const fromAddress = headerParties?.fromAddress ?? "";
+-  const ownAddresses = messageMailbox
+-    ? messageMailbox.senderAddresses?.length
+-      ? messageMailbox.senderAddresses
+-      : [`${messageMailbox.localPart}@${messageMailbox.hostname}`]
+-    : [];
+-  const ownAddress = message ? getOwnAddressForMessage(message, ownAddresses) : "";
+-  const bodyDisplay = useMemo(
+-    () => getMessageBodyDisplay(body?.textBody, body?.htmlBody, message?.snippet, ownAddress),
+-    [body?.textBody, body?.htmlBody, message?.snippet, ownAddress],
+-  );
+-  const htmlBody = useMemo(
+-    () => resolveInlineAttachmentUrls(bodyDisplay.htmlBody, message?.id ?? "", attachments),
+-    [attachments, bodyDisplay.htmlBody, message?.id],
+-  );
+-  const quotedHtml = useMemo(
+-    () => resolveInlineAttachmentUrls(bodyDisplay.quotedHtml, message?.id ?? "", attachments),
+-    [attachments, bodyDisplay.quotedHtml, message?.id],
+-  );
+-  const cloudAttachmentResult = useMemo(
+-    () => extractCloudAttachments(bodyDisplay.latestContent),
+-    [bodyDisplay.latestContent],
+-  );
+-
+-  if (loading) {
+-    return <MessageDetailSkeleton />;
+-  }
+-
+-  if (!message) {
+-    return (
+-      <p className="px-6 py-4 text-sm text-neutral-500">
+-        {data?.error ?? t("message.notFound")}
+-      </p>
+-    );
+-  }
+-
+-  const currentThreadMessage = {
+-    ...message,
+-    textBody: body?.textBody ?? null,
+-    htmlBody: body?.htmlBody ?? null,
+-    attachments,
+-  };
+-  // Gmail answers the newest message of the conversation.
+-  const latestMessage = [currentThreadMessage, ...thread.messages].reduce((latest, item) =>
+-    new Date(item.createdAt).getTime() > new Date(latest.createdAt).getTime() ? item : latest);
+-  const messageDate = (withTime: boolean) => scheduledAt
+-    ? formatScheduledSendTime(scheduledAt, t)
+-    : formatUserDate(message.createdAt, withTime
+-      ? { month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }
+-      : { month: "short", day: "2-digit", year: "numeric" });
+-  return (<>
+-
+-    <div className={clsx("flex py-2 h-12 items-center px-2 border-b sticky top-0 bg-white z-40 gap-3 max-sm:h-14 max-sm:gap-1", scrolled ? "border-neutral-200" : "border-transparent")}>
+-      <MessageReadingHeaderButton assistantVisible={assistantVisible} />
+-      {/* <div className="min-w-0 flex-1" /> */}
+-      {/* <div className="flex items-center flex-row gap-6">
+-					<Link
+-						href={getMessageBackHref(message.direction, message.status)}
+-						className="rounded-full p-2 text-neutral-600 hover:bg-neutral-100"
+-					>
+-						<ArrowLeft className="h-5 w-5 rtl:rotate-180" />
+-					</Link>
+-				</div> */}
+-      <MessageActions
+-        messageId={message.id}
+-        mailboxId={message.mailboxId}
+-        senderAddress={message.fromAddr}
+-        direction={message.direction}
+-        status={message.status}
+-        read={message.read}
+-        unsubscribeUrl={data.unsubscribeUrl ?? data.unsubscribeViaBody}
+-        subject={message.subject}
+-        bodyText={body?.textBody}
+-        ownAddress={ownAddress}
+-        ownAddresses={ownAddresses}
+-        message={message}
+-        messageMeta={message}
+-        bodyHtml={body?.htmlBody}
+-      />
+-      <div className="contents max-sm:hidden">
+-        <MessageDetailNavigation messageId={message.id} unread={message.direction === "inbound" && !message.read} />
+-      </div>
+-    </div>
+-
+-    <div ref={scrollRef} onScroll={handleScroll} className="h-full overflow-y-auto overscroll-contain scrollbar-gutter-stable flex-1 min-h-0">
+-    <div className="flex min-h-full flex-col">
+-      <div className={clsx(!isAnyPanelVisible ? "sm:pl-16" : "sm:pl-10", "flex items-start gap-2 px-4 pb-3 pt-2 sm:pr-6 max-sm:pb-4")}>
+-        <h1 className="min-w-0 flex-1 text-2xl text-neutral-900 max-sm:text-[26px] max-sm:leading-[1.3]" title={message.subject ?? t("list.noSubject")}>
+-          {message.subject ?? t("list.noSubject")}
+-          {backLabel && (
+-            <span className="ml-2 inline-block translate-y-[-3px] rounded-md bg-neutral-100 px-1.5 py-0.5 align-middle text-xs font-normal text-neutral-700 max-sm:text-[13px]">
+-              {backLabel}
+-            </span>
+-          )}
+-        </h1>
+-        <SubjectStarButton key={message.id} messageId={message.id} starred={message.starred} />
+-      </div>
+-      {aiEnabled && message.status !== "draft" && (
+-        <ThreadSummary key={message.id} messageId={message.id} className={clsx(!isAnyPanelVisible ? "sm:pl-16" : "sm:pl-10", "px-4 pb-3 sm:pr-6")} />
+-      )}
+-      {/* <div className="px-6">
+-        <div className="mx-auto w-full max-w-[640px]">
+-          <SpamScoreDetails
+-            score={message.spamScore}
+-            verdict={message.spamVerdict}
+-            signals={message.spamSignals}
+-            analysisError={message.spamAnalysisError}
+-          />
+-        </div>
+-      </div> */}
+-      <ConversationThread
+-        currentMessageId={message.id}
+-        position={conversationMessagesFirst ? "after" : "before"}
+-        messages={thread.messages}
+-        mailboxId={message.mailboxId}
+-        currentAccountName={currentAccountName}
+-        ownAddress={ownAddress}
+-        ownAddresses={ownAddresses}
+-        latestMessagesFirst={conversationMessagesFirst}
+-        showFullRecipientAddresses={showFullRecipientAddresses}
+-        expandedAll={threadExpanded}
+-        onExpandedAllChange={setThreadExpanded}
+-      />
+-      <article className={chatStyle ? clsx("mailos-chat-backdrop flex px-3 py-3", message.direction === "outbound" ? "justify-end" : "justify-start") : clsx("mailos-thread-card py-4 sm:px-6", !isAnyPanelVisible && "sm:pl-12")}>
+-        <div className={chatStyle ? clsx("mailos-chat-bubble w-full max-w-[88%] rounded-2xl px-3 sm:max-w-[75%]", message.direction === "outbound" ? "mailos-chat-out rounded-br-md" : "mailos-chat-in rounded-bl-md") : "w-full"}>
+-          <div className="flex items-start justify-between gap-x-2 gap-y-1 px-4 pb-5 sm:flex-wrap sm:gap-x-3 sm:px-0 sm:pl-4">
+-            <div className="mailos-chat-head flex min-w-0 items-start gap-3">
+-              <ContactAvatar
+-                mailboxId={message.mailboxId}
+-                address={message.fromAddr}
+-                name={fromName}
+-                hasManagedAvatar={message.direction === "inbound"}
+-                managedAvatarUrl={message.direction === "outbound" && message.mailboxId
+-                  ? `/api/mailboxes/${message.mailboxId}/avatar`
+-                  : undefined}
+-                className="mailos-chat-avatar mt-1 max-sm:h-10 max-sm:w-10"
+-              />
+-              <div className="flex-1 min-w-0">
+-                <p className="text-sm text-neutral-900 mt-1.25 flex flex-row items-center gap-1 w-full  overflow-hidden">
+-                  <b className="mailos-chat-name whitespace-nowrap">
+-                    {message.direction === "inbound" ? (
+-                      <ContactDetailsTrigger
+-                        mailboxId={message.mailboxId}
+-                        address={message.fromAddr}
+-                        name={fromName}
+-                      />
+-                    ) : (
+-                      fromName
+-                    )}
+-                  </b>{" "}
+-                  <span className="hidden sm:block text-neutral-500 text-xs flex-1 overflow-hidden text-ellipsis min-w-0">&lt;{fromAddress}&gt;</span>
+-                  <span className="mailos-chat-time shrink-0 text-xs text-neutral-500 sm:hidden">{scheduledAt ? messageDate(false) : formatMessageListTimestamp(message.createdAt)}</span>
+-                  {message.direction === "inbound" && message.status !== "spam" && message.hasUnsubscribe && (
+-                    <MessageUnsubscribeButton key={message.id} messageId={message.id} />
+-                  )}
+-                </p>
+-                {message.sentByName && <p className="mailos-chat-meta truncate text-xs text-neutral-500">{t("message.sentBy", { name: message.sentByName })}</p>}
+-                <MessageRecipientsToggle
+-                  toAddr={message.toAddr}
+-                  ccAddr={message.ccAddr}
+-                  bccAddr={message.direction === "outbound" ? message.bccAddr : null}
+-                  ownAddresses={ownAddresses}
+-                  open={detailsOpen}
+-                  onToggle={() => setDetailsOpen((open) => !open)}
+-                />
+-              </div>
+-            </div>
+-            <div className="mailos-chat-actions-row flex shrink-0 items-center gap-2">
+-              <p className="hidden text-xs sm:block">{messageDate(true)}</p>
+-              <ThreadMessageActions
+-                message={currentThreadMessage}
+-                mailboxId={message.mailboxId}
+-                ownAddress={ownAddress}
+-                ownAddresses={ownAddresses}
+-                starInMenu
+-              />
+-            </div>
+-          </div>
+-          <div className="mb-4 px-4 sm:px-0 sm:pl-4 sm:pr-4">
+-            <SenderCheckNotice
+-              message={message}
+-              detailsOpen={detailsOpen}
+-              onViewDetails={() => setDetailsOpen((open) => !open)}
+-              announce
+-            />
+-          </div>
+-          {detailsOpen && (
+-            <div className="mb-4 px-4 sm:px-0 sm:pl-4 sm:pr-4">
+-              <MessageDetailsPanel message={message} onClose={() => setDetailsOpen(false)} />
+-            </div>
+-          )}
+-          {scheduledAt && <div className="px-4 sm:px-0 sm:pl-10"><ScheduledSendBanner messageId={message.id} scheduledAt={scheduledAt} heldForLimit={data?.heldForLimit} onRescheduled={(next, heldForLimit) => setData((current) => current ? { ...current, scheduledAt: next, heldForLimit } : current)} /></div>}
+-          <div className="prose max-w-none px-4 text-neutral-900 sm:px-0 sm:pl-16">
+-            {bodyError ? (
+-              <div role="alert" className="not-prose rounded-lg border border-neutral-200 bg-neutral-50 p-4">
+-                <p className="text-sm text-neutral-700">{t("source.loadFailed")}</p>
+-                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void retryBody()}>
+-                  {t("webhooks.retry")}
+-                </Button>
+-              </div>
+-            ) : bodyPending ? (
+-              <div aria-busy="true" aria-label={t("common.loading")} className="space-y-3">
+-                <Skeleton className="h-4 w-full" />
+-                <Skeleton className="h-4 w-11/12" />
+-                <Skeleton className="h-4 w-4/5" />
+-                <Skeleton className="h-4 w-5/6" />
+-              </div>
+-            ) : htmlBody ? (
+-              <EmailHtmlRenderer key={message.id} className="mx-auto" html={htmlBody} autoAllowRemote={remote.autoAllow} onAllowRemote={remote.allowSender} />
+-            ) : (
+-              <pre className="whitespace-pre-wrap text-sm text mx-auto">
+-                {cloudAttachmentResult.content}
+-              </pre>
+-            )}
+-            {quotedHtml && <QuotedEmailToggle html={quotedHtml} autoAllowRemote={remote.autoAllow} onAllowRemote={remote.allowSender} />}
+-            {bodyDisplay.quotedContent.map((quotedContent) => (
+-              <PreviousMessage
+-                key={`${quotedContent.dateLine}-${quotedContent.content.slice(0, 24)}`}
+-                message={quotedContent}
+-              />
+-            ))}
+-          </div>
+-          {cloudAttachmentResult.attachments.length > 0 && (
+-            <section className="mt-8 border-t border-neutral-100 px-4 py-6 sm:px-0 sm:pl-16">
+-              <h2 className="mb-3 text-sm font-semibold text-neutral-900">
+-                {t("message.cloudFiles", { count: cloudAttachmentResult.attachments.length })}
+-              </h2>
+-              <div className="grid gap-2 sm:grid-cols-2">
+-                {cloudAttachmentResult.attachments.map((attachment) => (
+-                  <a
+-                    key={attachment.id}
+-                    href={attachment.url}
+-                    target="_blank"
+-                    rel="noreferrer"
+-                    className="flex items-center gap-3 rounded-lg border border-neutral-200 p-3 text-left hover:border-blue-200 hover:bg-blue-50/40"
+-                  >
+-                    <Cloud className="h-5 w-5 shrink-0 text-blue-600" />
+-                    <span className="min-w-0 flex-1">
+-                      <span className="block truncate text-sm font-medium text-neutral-900">
+-                        {attachment.filename}
+-                      </span>
+-                      <span className="block text-xs text-neutral-500">
+-                        {t("message.openFrom", { provider: attachment.provider })}
+-                      </span>
+-                    </span>
+-                    <ExternalLink className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
+-                    <span className="sr-only"> ({t("common.opensInNewTab")})</span>
+-                  </a>
+-                ))}
+-              </div>
+-            </section>
+-          )}
+-          {attachments.length > 0 && (
+-            <section className="mt-8 border-t border-neutral-100 px-4 py-6 sm:px-0 sm:pl-16">
+-              <h2 className="mb-3 text-sm font-semibold text-neutral-900">
+-                {t("message.attachments", { count: attachments.length })}
+-              </h2>
+-              <div className="grid gap-2 sm:grid-cols-2">
+-                {attachments.map((attachment) => (
+-                  <MessageAttachmentCard
+-                    key={attachment.id}
+-                    attachment={attachment}
+-                    messageId={message.id}
+-                    onPreview={setPreviewAttachment}
+-                  />
+-                ))}
+-              </div>
+-            </section>
+-          )}
+-        </div>
+-      </article>
+-      <ConversationThread
+-        currentMessageId={message.id}
+-        position={conversationMessagesFirst ? "before" : "after"}
+-        messages={thread.messages}
+-        mailboxId={message.mailboxId}
+-        currentAccountName={currentAccountName}
+-        ownAddress={ownAddress}
+-        ownAddresses={ownAddresses}
+-        latestMessagesFirst={conversationMessagesFirst}
+-        showFullRecipientAddresses={showFullRecipientAddresses}
+-        expandedAll={threadExpanded}
+-        onExpandedAllChange={setThreadExpanded}
+-      />
+-      {chatStyle && message.mailboxId && message.status !== "draft" && (
+-        <ChatReplyBar
+-          // Reply to the newest message in the conversation, like answering the last chat message.
+-          message={latestMessage}
+-          mailboxId={message.mailboxId}
+-          ownAddress={ownAddress}
+-          ownAddresses={ownAddresses}
+-        />
+-      )}
+-      {!chatStyle && message.status !== "draft" && (
+-        <div className="mt-auto max-sm:sticky max-sm:bottom-0 max-sm:z-20 sm:mt-0">
+-          <MessageReplyBar
+-            key={latestMessage.id}
+-            message={latestMessage}
+-            mailboxId={message.mailboxId}
+-            ownAddress={ownAddress}
+-            ownAddresses={ownAddresses}
+-            aiEnabled={aiEnabled}
+-          />
+-        </div>
+-      )}
+-    </div>
+-      <MessageAttachmentViewer
+-        attachment={previewAttachment}
+-        messageId={message.id}
+-        open={previewAttachment !== null}
+-        onOpenChange={(open) => {
+-          if (!open) setPreviewAttachment(null);
+-        }}
+-      />
+-    </div>
+-  </>
+-  );
+-}
+diff --git a/src/app/(dashboard)/layout.tsx b/src/app/(dashboard)/layout.tsx
+--- a/src/app/(dashboard)/layout.tsx
++++ b/src/app/(dashboard)/layout.tsx
+@@ -6,7 +6,8 @@
+ import { hasMailSidebar } from "@/components/app-sections";
+ import { ScreenMain } from "@/components/screen-main";
+ import { useEffect } from "react";
+-import { usePathname } from "next/navigation";
++import { MailRouteProvider, useMailPathname } from "@/components/messages/mail-route-provider";
++import { MailRouteSurface } from "@/components/messages/mail-route-surface";
+ import { isMessageReadingPath } from "@/components/messages/reading-path";
+ import {  Sparkles } from "@/components/icons";
+ import { useLanguage } from "@/components/language-provider";
+@@ -40,12 +41,16 @@
+ }: {
+   children: React.ReactNode;
+ }) {
++  return <MailRouteProvider><DashboardLayoutContent>{children}</DashboardLayoutContent></MailRouteProvider>;
++}
++
++function DashboardLayoutContent({ children }: {children: React.ReactNode}) {
+   const { t } = useLanguage();
+   const { assistantOpen, setAssistantOpen, assistantFullSize, setAssistantFullSize } = useDashboardState();
+   const assistantEnabled = useAssistantAvailability();
+   const assistantVisible = assistantEnabled === true && assistantOpen;
+   // Phones read an open message full screen, like Gmail: the message's own bar replaces the search bar.
+-  const pathname = usePathname() ?? "";
++  const pathname = useMailPathname();
+   const reading = isMessageReadingPath(pathname);
+   // Contacts and Campaigns use the whole page; on phones their own title replaces the mail search.
+   const mailSidebar = hasMailSidebar(pathname);
+@@ -91,7 +96,7 @@
+                     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+                       <AssistantOpenContext.Provider value={assistantVisible}>
+                         <ScreenMain className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-y-auto bg-white overscroll-contain scrollbar-gutter-stable" aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>
+-                          {children}
++                          <MailRouteSurface>{children}</MailRouteSurface>
+                         </ScreenMain>
+                       </AssistantOpenContext.Provider>
+                       <aside className={clsx("min-h-0 min-w-0 shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none", assistantVisible ? clsx("pb-2 pe-2 max-md:p-0", !assistantFullSize && "ps-4") : "opacity-0")} style={{ width: assistantVisible ? assistantFullSize ? "100%" : "min(390px, 100%)" : "0px" }} aria-hidden={!assistantVisible} inert={!assistantVisible}>
+diff --git a/src/app/globals.css b/src/app/globals.css
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -1367,3 +1367,19 @@
+ 		transition: none;
+ 	}
+ }
++
++/* Mail workspace: real optimistic local content first; a brief spatial cue, never a gate. */
++@keyframes mailos-folder-arrive { from { transform: translateY(3px); } to { transform: none; } }
++@keyframes mailos-reader-arrive { from { transform: translateX(9px); } to { transform: none; } }
++.mailos-folder-surface { min-width: 0; background: var(--color-white); }
++.mailos-nav-item, .mailos-message-row { transition: background-color 120ms ease-out, color 120ms ease-out; }
++.mailos-nav-item:focus-visible, .mailos-message-row:focus-within { outline: 2px solid var(--accent-mark); outline-offset: -2px; }
++@media (prefers-reduced-motion: no-preference) {
++  .mailos-folder-surface { animation: mailos-folder-arrive 120ms var(--motion-ease-standard); }
++  .mailos-folder-surface .mailos-reader-enter { animation: mailos-reader-arrive 145ms var(--motion-ease-standard); }
++  .mailos-folder-surface .mailos-pop-back { animation: mailos-folder-arrive 120ms var(--motion-ease-standard); }
++  .mailos-folder-surface .mailos-skeleton-row { animation: none; }
++}
++@media (prefers-reduced-motion: reduce) {
++  .mailos-folder-surface, .mailos-folder-surface .mailos-reader-enter, .mailos-folder-surface .mailos-pop-back, .mailos-skeleton-row, .mailos-nav-item, .mailos-message-row { animation: none !important; transition: none !important; }
++}
+diff --git a/src/components/back-button.tsx b/src/components/back-button.tsx
+--- a/src/components/back-button.tsx
++++ b/src/components/back-button.tsx
+@@ -1,7 +1,8 @@
+ "use client";
++import { useMailPathname, useMailNavigationIntent } from "@/components/messages/mail-route-provider";
+ 
+ import clsx from "clsx";
+-import { usePathname } from "next/navigation";
++
+ import { ChevronLeft } from "@/components/icons";
+ import { goBackInApp, parentPath } from "@/lib/back-stack";
+ import { useLanguage } from "./language-provider";
+@@ -11,7 +12,8 @@
+ /** Back to the previous screen. On every screen except the inbox, which is where back ends. */
+ export function BackButton({ className, showLabel }: { className?: string; showLabel?: boolean }) {
+ 	const { t } = useLanguage();
+-	const pathname = usePathname() ?? "";
++	const pathname = useMailPathname() ?? "";
++	const navigation=useMailNavigationIntent();
+ 	const [twoColumnReading] = useTwoColumnReading();
+ 	const reading = isMessageReadingPath(pathname);
+ 	// The message reader has its own way back, except beside the list on wide screens.
+@@ -19,7 +21,7 @@
+ 	return (
+ 		<button
+ 			type="button"
+-			onClick={() => goBackInApp()}
++			onClick={() => { const target=parentPath(pathname); if(navigation?.pending&&target&&navigation.navigate(target,{replace:true}))return; goBackInApp(); }}
+ 			aria-label={t("navigation.back")}
+ 			title={t("navigation.back")}
+ 			className={clsx("h-11 shrink-0 items-center justify-center rounded-full text-blue-600 hover:bg-neutral-200 active:opacity-50", reading ? "hidden lg:flex" : "flex", showLabel ? "pl-1 pr-3 text-[15px]" : "w-10", className)}
+diff --git a/src/components/components-nav.tsx b/src/components/components-nav.tsx
+--- a/src/components/components-nav.tsx
++++ b/src/components/components-nav.tsx
+@@ -1,9 +1,10 @@
++import { useMailPathname, useMailNavigationIntent, isPlainMailClick } from "@/components/messages/mail-route-provider";
+ import Link from "next/link";
+ import type { DragEvent, MouseEvent, PointerEvent } from "react";
+ import { useEffect, useRef, useState } from "react";
+ 
+ import { cn } from "@/lib/utils";
+-import { usePathname, useRouter } from "next/navigation";
++import { useRouter } from "next/navigation";
+ import { getMessageDragData } from "@/lib/messages/drag-utils";
+ import { useMailSearch } from "@/components/mail-search/mail-search-context";
+ import { useConversationView } from "@/components/messages/use-conversation-view";
+@@ -12,6 +13,7 @@
+ import { useCompose } from "./compose/compose-context";
+ import { Tooltip } from "./ui/tooltip";
+ import { FULL_ROUTE_PREFETCH } from "@/lib/navigation/prefetch";
++import {parseMailRoute} from "@/components/messages/mail-route-intent";
+ import { preloadMailboxPage } from "./components-nav-utils";
+ import type { NavLink } from "./components-nav-types";
+ 
+@@ -22,8 +24,9 @@
+   wrap?: boolean
+ }
+ export function NavItem({ link, iconClassName, labelClassName, wrap }: Props) {
+-  const pathname = usePathname();
++  const pathname = useMailPathname();
+   const router = useRouter();
++  const mailNavigation = useMailNavigationIntent();
+   const { openComposer } = useCompose();
+   const { selectedMailbox, isLoading: mailboxesLoading } = useSelectedMailbox();
+   const { minimal } = useSidebar();
+@@ -109,7 +112,7 @@
+ 
+   function prefetch() {
+     if (!canPreload() || !link.href) return;
+-    if (prefetchedRoute.current !== link.href) {
++    if (!(mailNavigation && parseMailRoute(link.href)) && prefetchedRoute.current !== link.href) {
+       prefetchedRoute.current = link.href;
+       router.prefetch(link.href, FULL_ROUTE_PREFETCH);
+     }
+@@ -124,16 +127,18 @@
+   }
+ 
+   function onClick(event: MouseEvent<HTMLAnchorElement>) {
+-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
++    if (!isPlainMailClick(event)) return;
+     cancelPrefetch();
+     // Start the exact list GET before the route mounts (mouse, keyboard, touch).
+     // Next handles navigation; do not start another explicit RSC prefetch on click.
+     warmData();
++    if (link.href && mailNavigation?.navigate(link.href, {focus:event.detail===0})) event.preventDefault();
+   }
+ 
+   const navLink = (
+     <Link
+       href={link.href}
++      prefetch={link.preloadMessages ? false : undefined}
+       onPointerEnter={onPointerEnter}
+       onPointerLeave={cancelPrefetch}
+       onFocus={prefetch}
+diff --git a/src/components/mailbox-selector.tsx b/src/components/mailbox-selector.tsx
+--- a/src/components/mailbox-selector.tsx
++++ b/src/components/mailbox-selector.tsx
+@@ -1,4 +1,5 @@
+ "use client";
++import { useMailNavigationIntent } from "@/components/messages/mail-route-provider";
+ 
+ import Link from "next/link";
+ import { usePathname, useRouter } from "next/navigation";
+@@ -157,6 +158,7 @@
+ 	const { selectedMailbox, setSelectedMailbox, mailboxes, isLoading } = useSelectedMailbox();
+ 	const pathname = usePathname();
+ 	const router = useRouter();
++	const mailNavigation = useMailNavigationIntent();
+ 	const [open, setOpen] = useState(false);
+ 	const [user, setUser] = useState<MailboxSelectorUser | null>(initialUser ?? null);
+ 	const [hasAvatar, setHasAvatar] = useState(!!initialUser?.hasAvatar);
+@@ -387,7 +389,7 @@
+ 											onSelect={() => {
+ 												setSelectedMailbox(mailbox);
+ 												setOpen(false);
+-												router.push("/inbox");
++												if (!mailNavigation?.navigate("/inbox")) router.push("/inbox");
+ 											}}
+ 										/>
+ 									);
+diff --git a/src/components/messages/mail-folder-tabs.tsx b/src/components/messages/mail-folder-tabs.tsx
+--- a/src/components/messages/mail-folder-tabs.tsx
++++ b/src/components/messages/mail-folder-tabs.tsx
+@@ -1,7 +1,8 @@
+ "use client";
++import { useMailPathname, useMailNavigationIntent, isPlainMailClick } from "@/components/messages/mail-route-provider";
+ 
+ import Link from "next/link";
+-import { usePathname } from "next/navigation";
++
+ import { useEffect, useRef } from "react";
+ import clsx from "clsx";
+ import { useLanguage } from "@/components/language-provider";
+@@ -18,7 +19,8 @@
+ /** The folders people open most, one tap away above the mail list on phones. Any other folder shows first while it is open. */
+ export function MailFolderTabs({ title }: { title: string }) {
+ 	const { t } = useLanguage();
+-	const pathname = usePathname() ?? "";
++	const pathname = useMailPathname() ?? "";
++	const navigation = useMailNavigationIntent();
+ 	const activeRef = useRef<HTMLAnchorElement>(null);
+ 	const listed = FOLDERS.some((folder) => folder.href === pathname);
+ 	const tabs = [...(listed ? [] : [{ href: pathname, label: title }]), ...FOLDERS.map((folder) => ({ href: folder.href, label: t(folder.labelKey) }))];
+@@ -34,6 +36,8 @@
+ 						key={tab.href}
+ 						ref={active ? activeRef : undefined}
+ 						href={tab.href}
++						prefetch={false}
++						onClick={event=>{if(isPlainMailClick(event)&&navigation?.navigate(tab.href,{focus:event.detail===0})) event.preventDefault();}}
+ 						aria-current={active ? "page" : undefined}
+ 						className={clsx("relative flex shrink-0 items-center px-3 text-[15px]", active ? "mailos-folder-tab font-semibold text-neutral-950" : "text-neutral-500")}
+ 					>
+diff --git a/src/components/messages/message-detail-navigation.tsx b/src/components/messages/message-detail-navigation.tsx
+--- a/src/components/messages/message-detail-navigation.tsx
++++ b/src/components/messages/message-detail-navigation.tsx
+@@ -2,6 +2,8 @@
+ 
+ import { createContext, useCallback, useContext, useEffect, useState } from "react";
+ import { useRouter } from "next/navigation";
++import { useMailNavigationIntent } from "./mail-route-provider";
++import { parseMailRoute } from "./mail-route-intent";
+ import { ChevronLeft, ChevronRight } from "@/components/icons";
+ import { useLanguage } from "@/components/language-provider";
+ import { Button } from "@/components/ui/button";
+@@ -82,6 +84,7 @@
+ 	const context = useContext(NavigationContext);
+ 	const recordUnread = context?.recordUnread;
+ 	const router = useRouter();
++	const mailNavigation=useMailNavigationIntent();
+ 	useEffect(() => {
+ 		if (unread) recordUnread?.(messageId);
+ 	}, [recordUnread, messageId, unread]);
+@@ -95,14 +98,14 @@
+ 	const totalUnread = navigation?.totalUnread ?? 0;
+ 
+ 	useEffect(() => {
+-		if (!previousId && !nextId) return;
++		if ((!previousId && !nextId) || document.visibilityState !== "visible" || (navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData) return;
+ 		const warm = (id: string | null) => {
+ 			if (!id || getCachedMessageDetail(id)?.body) return;
+ 			void fetchCachedMessageDetail(id, true).catch(() => {});
+ 		};
+ 		const run = () => {
+-			warm(previousId);
+-			warm(nextId);
++			// At most one speculative neighbor; the other warms on explicit intent.
++			warm(nextId ?? previousId);
+ 		};
+ 		if ("requestIdleCallback" in window) {
+ 			const id = window.requestIdleCallback(run, { timeout: 1000 });
+@@ -117,7 +120,8 @@
+ 
+ 	function prefetchMessage(id: string | null) {
+ 		if (!id) return;
+-		router.prefetch(`${hrefPrefix}/${id}`, FULL_ROUTE_PREFETCH);
++		const href=`${hrefPrefix}/${id}`;
++		if (!(mailNavigation && parseMailRoute(href))) router.prefetch(href, FULL_ROUTE_PREFETCH);
+ 		if (!getCachedMessageDetail(id)?.body) void fetchCachedMessageDetail(id, true).catch(() => {});
+ 	}
+ 
+@@ -140,7 +144,7 @@
+ 					onTouchStart={() => prefetchMessage(previousId)}
+ 					onClick={() => {
+ 						prefetchMessage(previousId);
+-						if (previousId) router.push(`${hrefPrefix}/${previousId}`);
++						if (previousId && !mailNavigation?.navigate(`${hrefPrefix}/${previousId}`)) router.push(`${hrefPrefix}/${previousId}`);
+ 					}}
+ 				>
+ 					<ChevronLeft size={18} className="rtl:rotate-180" />
+@@ -158,7 +162,7 @@
+ 					onTouchStart={() => prefetchMessage(nextId)}
+ 					onClick={() => {
+ 						prefetchMessage(nextId);
+-						if (nextId) router.push(`${hrefPrefix}/${nextId}`);
++						if (nextId && !mailNavigation?.navigate(`${hrefPrefix}/${nextId}`)) router.push(`${hrefPrefix}/${nextId}`);
+ 					}}
+ 				>
+ 					<ChevronRight size={18} className="rtl:rotate-180" />
+diff --git a/src/components/messages/message-folder-page.tsx b/src/components/messages/message-folder-page.tsx
+--- a/src/components/messages/message-folder-page.tsx
++++ b/src/components/messages/message-folder-page.tsx
+@@ -237,8 +237,9 @@
+ 			/>}
+ 				<Link
+ 					href={href}
++					prefetch={false}
+ 					onClick={onRowLinkClick}
+-					onPointerEnter={config.folder === "drafts" ? undefined : navigation.prefetch}
++					onPointerEnter={event => { if(event.pointerType === "mouse" && config.folder !== "drafts") navigation.prefetch(); }}
+ 					onPointerLeave={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
+ 					onFocus={config.folder === "drafts" ? undefined : navigation.prefetch}
+ 					onBlur={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
+@@ -350,8 +351,9 @@
+ 			<span dir="auto" className="truncate text-start text-neutral-700">
+ 				<Link
+ 					href={href}
++					prefetch={false}
+ 					onClick={onRowLinkClick}
+-					onPointerEnter={config.folder === "drafts" ? undefined : navigation.prefetch}
++					onPointerEnter={event => { if(event.pointerType === "mouse" && config.folder !== "drafts") navigation.prefetch(); }}
+ 					onPointerLeave={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
+ 					onFocus={config.folder === "drafts" ? undefined : navigation.prefetch}
+ 					onBlur={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
+diff --git a/src/components/messages/message-navigation.tsx b/src/components/messages/message-navigation.tsx
+--- a/src/components/messages/message-navigation.tsx
++++ b/src/components/messages/message-navigation.tsx
+@@ -3,6 +3,8 @@
+ import { useEffect, useRef } from "react";
+ import type { MouseEvent } from "react";
+ import { useRouter } from "next/navigation";
++import { useMailNavigationIntent, isPlainMailClick } from "./mail-route-provider";
++import { parseMailRoute } from "./mail-route-intent";
+ import { fetchCachedMessageDetail, getCachedMessageDetail, primeMessageDetail } from "@/lib/messages/detail-cache";
+ import { FULL_ROUTE_PREFETCH } from "@/lib/navigation/prefetch";
+ import type { Message } from "@/hooks/types";
+@@ -12,6 +14,7 @@
+ 
+ export function useMessageNavigation(href: string, message: Message): MessageNavigationState {
+ 	const router = useRouter();
++	const mailNavigation = useMailNavigationIntent();
+ 	const hoverTimer = useRef<number | null>(null);
+ 	const routePrefetched = useRef(false);
+ 
+@@ -20,7 +23,8 @@
+ 	}, []);
+ 
+ 	function prefetchRoute() {
+-		if (routePrefetched.current) return;
++		// Supported local mail surfaces do not need a second speculative RSC request.
++		if (routePrefetched.current || (mailNavigation && parseMailRoute(href))) return;
+ 		routePrefetched.current = true;
+ 		// A dynamic route only gets a shell from automatic prefetch.
+ 		router.prefetch(href, FULL_ROUTE_PREFETCH);
+@@ -56,14 +60,14 @@
+ 	}
+ 
+ 	function onNavigate(event: MouseEvent<HTMLAnchorElement>, markRead = false) {
+-		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
++		if (!isPlainMailClick(event)) return;
+ 		event.preventDefault();
+ 		cancelPrefetch();
+ 		primeMessageDetail({ ...message, read: markRead || message.read });
+ 		// Start the authenticated body request in parallel with the route transition. The detail
+ 		// view joins this in-flight request; a cached body does not trigger another read.
+ 		if (!getCachedMessageDetail(message.id)?.body) void fetchCachedMessageDetail(message.id, true).catch(() => {});
+-		router.push(href);
++		if (!mailNavigation?.navigate(href, {focus:event.detail===0})) router.push(href);
+ 	}
+ 
+ 	return { onNavigate, prefetch, prefetchNow, cancelPrefetch };
+diff --git a/src/components/messages/message-reading-header-button.tsx b/src/components/messages/message-reading-header-button.tsx
+--- a/src/components/messages/message-reading-header-button.tsx
++++ b/src/components/messages/message-reading-header-button.tsx
+@@ -1,6 +1,7 @@
+ "use client";
+ 
+ import { useRouter } from "next/navigation";
++import { useMailNavigationIntent } from "./mail-route-provider";
+ import { ArrowLeft, ChevronLeft, Columns2 } from "@/components/icons";
+ import clsx from "clsx";
+ import { returnTo } from "@/lib/back-stack";
+@@ -12,13 +13,14 @@
+ export function MessageReadingHeaderButton({ assistantVisible }: MessageReadingHeaderButtonProps) {
+ 	const { t } = useLanguage();
+ 	const router = useRouter();
++	const navigation=useMailNavigationIntent();
+ 	const { visible, toggle, singleColumn, backHref, backLabel } = useMessageListVisibility();
+ 	const label = singleColumn
+ 		? t("message.nav.backTo", { folder: backLabel })
+ 		: assistantVisible ? null : visible ? t("message.nav.hideList") : t("message.nav.showList");
+ 
+ 	function handleClick() {
+-		if (singleColumn) router.push(backHref);
++		if (singleColumn) { if (!navigation?.navigate(backHref,{replace:navigation.pending})) router.push(backHref); }
+ 		else toggle();
+ 	}
+ 
+@@ -29,7 +31,7 @@
+ 			<button
+ 				type="button"
+ 				className="relative z-10 -ml-1 flex min-w-0 max-w-[45%] shrink items-center rounded-full py-2 pl-0.5 pr-2 text-[17px] text-blue-600 active:opacity-50 lg:hidden"
+-				onClick={() => returnTo(backHref, (path) => router.push(path), (path) => router.replace(path))}
++				onClick={() => { if(navigation?.pending){navigation.navigate(backHref,{replace:true});return;} returnTo(backHref, (path) => router.push(path), (path) => router.replace(path)); }}
+ 				aria-label={backToList}
+ 			>
+ 				<ChevronLeft size={28} className="shrink-0 rtl:rotate-180" />
+diff --git a/src/components/messages/message-split-layout.tsx b/src/components/messages/message-split-layout.tsx
+--- a/src/components/messages/message-split-layout.tsx
++++ b/src/components/messages/message-split-layout.tsx
+@@ -1,6 +1,7 @@
+ "use client";
++import { useMailPathname, useMailNavigationIntent } from "@/components/messages/mail-route-provider";
+ 
+-import { usePathname, useRouter } from "next/navigation";
++import { useRouter } from "next/navigation";
+ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+ import { useLanguage } from "@/components/language-provider";
+ import { useSidebar } from "@/components/sidebar-state";
+@@ -26,7 +27,7 @@
+ 	children,
+ 	config,
+ }: MessageSplitLayoutProps) {
+-	const pathname = usePathname();
++	const pathname = useMailPathname();
+ 	const { query } = useMailSearch();
+ 	const { selectedMailbox } = useSelectedMailbox();
+ 	const [conversationView] = useConversationView();
+@@ -115,9 +116,10 @@
+ 	// iPhone-style navigation on phones: the message slides in from the right, a swipe from the
+ 	// left edge takes it away, and the list slides back in from the left.
+ 	const router = useRouter();
++	const mailNavigation=useMailNavigationIntent();
+ 	const readerRef = useRef<HTMLDivElement>(null);
+ 	const backHref = config.hrefPrefix;
+-	const goBack = useCallback(() => returnTo(backHref, (path) => router.push(path), (path) => router.replace(path)), [router, backHref]);
++	const goBack = useCallback(() => { if(mailNavigation?.pending){mailNavigation.navigate(backHref,{replace:true});return;} returnTo(backHref, (path) => router.push(path), (path) => router.replace(path)); }, [router, backHref, mailNavigation]);
+ 	useEdgeSwipeBack(readerRef, goBack, !!selectedMessageId, selectedMessageId);
+ 	const previousSelected = useRef(selectedMessageId);
+ 	const [poppedBack, setPoppedBack] = useState(false);
+@@ -139,10 +141,10 @@
+ 
+ 	return (
+ 		<MessageListStateContext.Provider value={listState}>
+-			<div ref={containerRef} className="h-full min-h-0 overflow-hidden lg:grid lg:transition-[grid-template-columns] lg:ease-in-out motion-reduce:transition-none" style={{ gridTemplateColumns: twoColumnReading ? `${listVisible ? renderedListWidth : 0}px minmax(0,1fr)` : "minmax(0,1fr)", transitionDuration: widthReady ? "300ms" : "0ms" }}>
++			<div ref={containerRef} className="h-full min-h-0 overflow-hidden lg:grid lg:transition-[grid-template-columns] lg:ease-in-out motion-reduce:transition-none" style={{ gridTemplateColumns: twoColumnReading ? `${listVisible ? renderedListWidth : 0}px minmax(0,1fr)` : "minmax(0,1fr)", transitionDuration: widthReady ? "180ms" : "0ms" }}>
+ 				{twoColumnReading && (
+ 				<aside className={`relative hidden min-h-0 min-w-0 overflow-hidden bg-white lg:block ${listVisible ? "border-r border-neutral-200" : "pointer-events-none"}`} aria-hidden={!listVisible} inert={!listVisible}>
+-					<div className={`h-full overflow-hidden transition-transform duration-300 ease-in-out motion-reduce:transition-none ${listVisible ? "translate-x-0" : "-translate-x-full"}`} style={{ width: renderedListWidth }}>
++					<div className={`h-full overflow-hidden transition-transform duration-150 ease-in-out motion-reduce:transition-none ${listVisible ? "translate-x-0" : "-translate-x-full"}`} style={{ width: renderedListWidth }}>
+ 					<MessageFolderPage
+ 						config={config}
+ 						compact
+diff --git a/src/components/mobile-bottom-nav.tsx b/src/components/mobile-bottom-nav.tsx
+--- a/src/components/mobile-bottom-nav.tsx
++++ b/src/components/mobile-bottom-nav.tsx
+@@ -1,8 +1,9 @@
+ "use client";
++import { useMailPathname, useMailNavigationIntent, isPlainMailClick } from "@/components/messages/mail-route-provider";
+ 
+ import Link from "next/link";
+ import { useEffect, useState, type MouseEvent } from "react";
+-import { usePathname } from "next/navigation";
++
+ import clsx from "clsx";
+ import { Pencil } from "@/components/icons";
+ import { useCompose } from "@/components/compose/compose-context";
+@@ -15,10 +16,11 @@
+ import { isMessageReadingPath } from "./messages/reading-path";
+ 
+ function Tab({ href, label, icon, solid, active, current, unread, onTap }: AppLink & { current: boolean; onTap: (event: MouseEvent, href: string) => void }) {
++	const navigation=useMailNavigationIntent();
+ 	return (
+ 		<Link
+ 			href={href}
+-			onClick={(event) => onTap(event, href)}
++			onClick={(event) => {onTap(event, href);if(isPlainMailClick(event)&&navigation?.navigate(href,{focus:event.detail===0}))event.preventDefault();}}
+ 			aria-current={current ? "page" : undefined}
+ 			className={clsx("mailos-tab flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-0.5 text-[10.5px] font-medium leading-tight", active ? "mailos-tab-open" : "text-neutral-500")}
+ 		>
+@@ -78,7 +80,7 @@
+  */
+ export function MobileBottomNav() {
+ 	const { t } = useLanguage();
+-	const pathname = usePathname() ?? "";
++	const pathname = useMailPathname() ?? "";
+ 	const { mobileOpen } = useSidebar();
+ 	const { openComposer, open: composing } = useCompose();
+ 	const { tapped, onTap } = useTappedApp();
+diff --git a/src/components/route-title.tsx b/src/components/route-title.tsx
+--- a/src/components/route-title.tsx
++++ b/src/components/route-title.tsx
+@@ -1,13 +1,14 @@
+ "use client";
++import { useMailPathname } from "@/components/messages/mail-route-provider";
+ 
+ import { useEffect } from "react";
+-import { usePathname } from "next/navigation";
++
+ import { useBranding } from "@/components/branding-provider";
+ import { useLanguage } from "@/components/language-provider";
+ import { getRouteTitleKey } from "./route-title-utils";
+ 
+ export function RouteTitle() {
+-	const pathname = usePathname();
++	const pathname = useMailPathname();
+ 	const { t } = useLanguage();
+ 	const { appName } = useBranding();
+ 	const key = getRouteTitleKey(pathname);
+diff --git a/src/components/screen-main.tsx b/src/components/screen-main.tsx
+--- a/src/components/screen-main.tsx
++++ b/src/components/screen-main.tsx
+@@ -1,6 +1,8 @@
+ "use client";
++import { useMailPathname } from "@/components/messages/mail-route-provider";
++import {parseMailRoute} from "@/components/messages/mail-route-intent";
++
+ 
+-import { usePathname } from "next/navigation";
+ import { useCallback, useLayoutEffect, useRef, type ComponentPropsWithoutRef } from "react";
+ import { goBackInApp, isGoingBack, parentPath } from "@/lib/back-stack";
+ import { isMessageReadingPath } from "./messages/reading-path";
+@@ -18,13 +20,14 @@
+  */
+ export function ScreenMain(props: ComponentPropsWithoutRef<"main">) {
+ 	const ref = useRef<HTMLElement>(null);
+-	const pathname = usePathname() ?? "";
++	const pathname = useMailPathname() ?? "";
+ 
+ 	useLayoutEffect(() => {
+ 		const motion = getScreenMotion(previousPath, pathname, isGoingBack());
+ 		previousPath = pathname;
+ 		const element = ref.current;
+-		if (!motion || !element || typeof element.animate !== "function" || typeof window.matchMedia !== "function") return;
++		// Built-in mail surfaces own their short motion; avoid a competing whole-screen slide.
++		if (parseMailRoute(pathname) || !motion || !element || typeof element.animate !== "function" || typeof window.matchMedia !== "function") return;
+ 		if (!window.matchMedia("(max-width: 767px)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+ 		const start = motion === "push"
+ 			? { transform: "translateX(100%)" }
+diff --git a/src/components/messages/mail-route-intent.ts b/src/components/messages/mail-route-intent.ts
+new file mode 100644
+--- /dev/null
++++ b/src/components/messages/mail-route-intent.ts
+@@ -0,0 +1,31 @@
++/** Only ordinary built-in mail pages whose API authorization and UI are shared.
++ * Draft editor, custom folders, all-inboxes and administrative routes stay on
++ * the existing route implementation. No native history interception. */
++export const MAIL_FOLDER_ROOTS = ["inbox", "sent", "drafts", "starred", "archived", "trash", "spam", "snoozed", "scheduled"] as const;
++export type MailFolderRoot = typeof MAIL_FOLDER_ROOTS[number];
++export type MailRoute = { folder: MailFolderRoot; messageId?: string; path: string };
++export function parseMailRoute(path: string | null | undefined): MailRoute | null {
++  if (!path || !path.startsWith('/') || path.includes('?') || path.includes('#')) return null;
++  const parts=path.split('/').slice(1);
++  if (parts.length<1 || parts.length>2 || !MAIL_FOLDER_ROOTS.includes(parts[0] as MailFolderRoot)) return null;
++  const folder=parts[0] as MailFolderRoot;
++  if (parts.length===1) return {folder,path};
++  if (folder==='drafts' || !/^[A-Za-z0-9_-]{1,128}$/.test(parts[1])) return null;
++  return {folder,messageId:parts[1],path};
++}
++export type MailIntent={ target:string; from:string; superseded:string[]; generation:number };
++export function beginMailIntent(current:string, target:string, generation:number, pending:MailIntent|null):MailIntent|null {
++  if (!parseMailRoute(target)) return null;
++  if (target===current && !pending) return null;
++  return {target,from:current,generation,superseded:pending ? [...new Set([...pending.superseded,pending.target])].slice(-4) : []};
++}
++/** Intermediate commits from a superseded click cannot replace the latest intent.
++ * Popstate, session changes and timeout clear intent explicitly in the provider. */
++export function reconcileMailIntent(pending:MailIntent|null, committedPath:string):MailIntent|null {
++  if (!pending || committedPath===pending.target) return null;
++  if (committedPath===pending.from || pending.superseded.includes(committedPath)) return pending;
++  return null;
++}
++export function visibleMailPath(committedPath:string,pending:MailIntent|null):string {
++  return reconcileMailIntent(pending,committedPath)?.target ?? committedPath;
++}
+diff --git a/src/components/messages/mail-route-provider.tsx b/src/components/messages/mail-route-provider.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/components/messages/mail-route-provider.tsx
+@@ -0,0 +1,51 @@
++"use client";
++import {createContext,useCallback,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,startTransition} from 'react';
++import type {ReactNode, MouseEvent} from 'react';
++import {usePathname,useRouter} from 'next/navigation';
++import {AUTH_SESSION_CHANGED_EVENT} from '@/lib/auth/client';
++import {beginMailIntent,parseMailRoute,reconcileMailIntent,visibleMailPath,type MailIntent} from './mail-route-intent';
++
++type MailNav={ path:string; committedPath:string; pending:boolean; navigate:(href:string,options?:{replace?:boolean;focus?:boolean})=>boolean; cancel:()=>void; sessionVersion:number };
++const NavigationContext=createContext<MailNav|null>(null);
++export function useMailNavigationIntent(){return useContext(NavigationContext);}
++export function useMailPathname(){const path=usePathname();return useMailNavigationIntent()?.path ?? path ?? '';}
++export function isPlainMailClick(event:MouseEvent<HTMLAnchorElement>){return !event.defaultPrevented && event.button===0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.currentTarget.hasAttribute("download") && (!event.currentTarget.target || event.currentTarget.target==='_self');}
++export function MailRouteProvider({children}:{children:ReactNode}) {
++  const actual=usePathname()??'';
++  const router=useRouter();
++  const [pending,setPending]=useState<MailIntent|null>(null);
++  const [sessionVersion,setSessionVersion]=useState(0);
++  const pendingRef=useRef<MailIntent|null>(null);
++  const actualRef=useRef(actual);actualRef.current=actual;
++  const sequence=useRef(0);
++  const timeout=useRef<ReturnType<typeof setTimeout>|null>(null);
++  const clearTimer=()=>{if(timeout.current!==null)clearTimeout(timeout.current);timeout.current=null;};
++  const cancel=useCallback(()=>{clearTimer();pendingRef.current=null;setPending(null);},[]);
++  useLayoutEffect(()=>{
++    const next=reconcileMailIntent(pendingRef.current,actual);
++    if(next!==pendingRef.current){if(!next)clearTimer();pendingRef.current=next;setPending(next);}
++  },[actual]);
++  useEffect(()=>{
++    const session=()=>{cancel();setSessionVersion(n=>n+1);};
++    window.addEventListener('popstate',cancel);window.addEventListener(AUTH_SESSION_CHANGED_EVENT,session);
++    return()=>{clearTimer();window.removeEventListener('popstate',cancel);window.removeEventListener(AUTH_SESSION_CHANGED_EVENT,session);};
++  },[cancel]);
++  const navigate=useCallback((href:string,options?:{replace?:boolean;focus?:boolean})=>{
++    if(!parseMailRoute(href))return false;
++    const old=pendingRef.current;
++    if(href===actualRef.current&&!old)return true;
++    if(old?.target===href)return true;
++    const next=beginMailIntent(actualRef.current,href,++sequence.current,old);
++    if(!next)return false;
++    clearTimer();pendingRef.current=next;setPending(next);
++    timeout.current=setTimeout(()=>{if(pendingRef.current?.generation===next.generation)cancel();},8000);
++    // No await, network or history mutation before the optimistic paint. The existing
++    // router still owns URL, history, RSC, back/forward, redirects and authorization.
++    startTransition(()=>{try {if(options?.replace)router.replace(href);else router.push(href);}catch{if(pendingRef.current?.generation===next.generation)cancel();}});
++    if(options?.focus)requestAnimationFrame(()=>{if(pendingRef.current?.generation===next.generation||actualRef.current===href)document.getElementById('main-content')?.focus({preventScroll:true});});
++    return true;
++  },[router,cancel]);
++  const path=visibleMailPath(actual,pending);
++  const context=useMemo(()=>({path,committedPath:actual,pending:path!==actual,navigate,cancel,sessionVersion}),[path,actual,navigate,cancel,sessionVersion]);
++  return <NavigationContext.Provider value={context}>{children}</NavigationContext.Provider>;
++}
+diff --git a/src/components/messages/mail-route-surface.tsx b/src/components/messages/mail-route-surface.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/components/messages/mail-route-surface.tsx
+@@ -0,0 +1,36 @@
++"use client";
++import {lazy,Suspense} from 'react';
++import type {ReactNode} from 'react';
++import {FileText} from '@/components/icons';
++import {MessageDetailSkeleton} from '@/components/page-skeletons';
++import {useSelectedMailbox} from '@/components/mailbox-provider';
++import {MessageFolderPage} from './message-folder-page';
++import {MessageSplitLayout} from './message-split-layout';
++import {useMailNavigationIntent,useMailPathname} from './mail-route-provider';
++import {parseMailRoute,type MailFolderRoot} from './mail-route-intent';
++import {inboxFolderConfig,sentFolderConfig,starredFolderConfig,archivedFolderConfig,trashFolderConfig,spamFolderConfig,snoozedFolderConfig,scheduledFolderConfig} from './message-folder-configs';
++import type {MessageFolderConfig} from './types';
++
++// Lazy only the heavy read view; common folders paint immediately from the existing session cache.
++const Reader=lazy(()=>import('@/app/(dashboard)/inbox/[messageId]/message-detail-content').then(m=>({default:m.MessageDetailContent})));
++const drafts:MessageFolderConfig={folder:'drafts',title:'Drafts',titleKey:'navigation.drafts',emptyText:'No drafts',emptyTextKey:'folder.drafts.empty',hrefPrefix:'/drafts',icon:FileText,badgeVariant:'outline'};
++const configs:Record<MailFolderRoot,MessageFolderConfig>={inbox:inboxFolderConfig,sent:sentFolderConfig,drafts,starred:starredFolderConfig,archived:archivedFolderConfig,trash:trashFolderConfig,spam:spamFolderConfig,snoozed:snoozedFolderConfig,scheduled:scheduledFolderConfig};
++
++/** This stays mounted in the protected dashboard shell. A route commit does not
++ * remount an already shown mail view; unsupported pages render the original router children. */
++export function MailRouteSurface({children}:{children:ReactNode}) {
++  const route=parseMailRoute(useMailPathname());
++  const nav=useMailNavigationIntent();
++  const {selectedMailbox,isLoading}=useSelectedMailbox();
++  if(!route||!nav)return <>{children}</>;
++  const config=configs[route.folder];
++  const scope=`${nav.sessionVersion}:${selectedMailbox?.id??''}:${route.folder}`;
++  // Do not show a previous account's reader before its new mailbox context is resolved.
++  if(route.messageId&&(isLoading||!selectedMailbox))return <MessageDetailSkeleton/>;
++  if(route.folder==='drafts')return <section key={scope} className="mailos-folder-surface h-full min-h-0"><MessageFolderPage config={config}/></section>;
++  return <section key={scope} className="mailos-folder-surface h-full min-h-0">
++    <MessageSplitLayout config={config}>
++      {route.messageId?<Suspense fallback={<MessageDetailSkeleton/>}><Reader key={`${scope}:${route.messageId}`} messageId={route.messageId}/></Suspense>:<MessageFolderPage config={config}/>}
++    </MessageSplitLayout>
++  </section>;
++}
+diff --git a/src/app/(dashboard)/inbox/[messageId]/message-detail-content.tsx b/src/app/(dashboard)/inbox/[messageId]/message-detail-content.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/app/(dashboard)/inbox/[messageId]/message-detail-content.tsx
+@@ -0,0 +1,511 @@
++"use client";
++
++import { ChatReplyBar } from "@/components/messages/chat-reply-bar";
++import { useEffect, useMemo, useState } from "react";
++import { Cloud, ExternalLink } from "@/components/icons";
++import { useLanguage } from "@/components/language-provider";
++import { formatUserDate } from "@/lib/time/utils";
++import { markMessageRead } from "@/components/mark-read";
++import { useSelectedMailbox } from "@/components/mailbox-provider";
++import { ContactDetailsTrigger } from "@/components/contacts/contact-details";
++import { ContactAvatar } from "@/components/contacts/contact-avatar";
++import { MessageActions } from "@/components/message-actions/message-actions";
++import { MessageAttachmentViewer } from "@/components/message-attachment-viewer";
++import { MessageAttachmentCard } from "@/components/message-attachment-card";
++import { MessageDetailSkeleton } from "@/components/page-skeletons";
++import { Skeleton } from "@/components/ui/skeleton";
++import { Button } from "@/components/ui/button";
++import { usePageLoading } from "@/components/page-loading";
++import { PreviousMessage } from "@/components/previous-message";
++import { ConversationThread } from "@/components/messages/conversation-thread";
++import { MessageDetailNavigation } from "@/components/messages/message-detail-navigation";
++import { MessageReadingHeaderButton } from "@/components/messages/message-reading-header-button";
++import { ScheduledSendBanner } from "@/components/messages/scheduled-send-banner";
++import { formatScheduledSendTime } from "@/components/messages/scheduled-send-utils";
++import { QuotedEmailToggle } from "@/components/messages/quoted-email-toggle";
++import { ThreadMessageActions } from "@/components/messages/thread-message-actions";
++import { MessageUnsubscribeButton } from "@/components/messages/unsubscribe-button";
++import { MessageDetailsPanel } from "@/components/messages/message-details-panel";
++import { SenderCheckNotice } from "@/components/messages/sender-check-notice";
++import { useMessageThread } from "@/components/messages/use-message-thread";
++import { useLatestMessagesFirst } from "@/components/messages/use-latest-messages-first";
++import { useMessageListVisibility } from "@/components/messages/message-list-visibility";
++import { useChatConversationStyle } from "@/components/messages/use-chat-conversation-style";
++import { MessageRecipientsToggle } from "@/components/messages/message-recipients-toggle";
++import { MessageReplyBar } from "@/components/messages/message-reply-bar";
++import { SubjectStarButton } from "@/components/messages/subject-star-button";
++import { formatMessageListTimestamp } from "@/components/messages/utils";
++import { useShowFullRecipientAddresses } from "@/components/messages/use-show-full-recipient-addresses";
++import type { MessageAttachment, MessageDetailResponse } from "./types";
++import {
++  fetchMessageDetail,
++  fetchMessageMetadata,
++  getCachedMessageDetailForDisplay,
++  getMessageBodyDisplay,
++  getMessageHeaderParties,
++  getOwnAddressForMessage,
++  resolveInlineAttachmentUrls,
++} from "./utils";
++import { extractCloudAttachments } from "./cloud-attachment-utils";
++import { EmailHtmlRenderer } from "@/components/messages/email-html-renderer";
++import { getEmailAddress } from "@/lib/email/address";
++import { useRemoteContent } from "@/components/messages/use-remote-content";
++import clsx from "clsx";
++import { useAssistantOpen } from "@/components/agent/assistant-open-state";
++import { useMessageContentScroll } from "./use-message-content-scroll";
++import { useAssistantAvailability } from "../../use-assistant-availability";
++import { ThreadSummary } from "@/components/messages/thread-summary";
++import { useSendViewStatus } from "@/components/messages/use-send-view-status";
++
++const EMPTY_ATTACHMENTS: MessageAttachment[] = [];
++
++export function MessageDetailContent({ messageId }: { messageId: string }) {
++  const { t } = useLanguage();
++  const [chatStyle] = useChatConversationStyle();
++  const aiEnabled = useAssistantAvailability() === true;
++  const { selectedMailbox, mailboxes } = useSelectedMailbox();
++  useSendViewStatus(messageId);
++  const [data, setData] = useState<MessageDetailResponse | null>(
++    () => getCachedMessageDetailForDisplay(messageId) ?? null,
++  );
++  const [loading, setLoading] = useState(
++    () => !getCachedMessageDetailForDisplay(messageId)?.message,
++  );
++  const [bodyPending, setBodyPending] = useState(() => {
++    const cached = getCachedMessageDetailForDisplay(messageId);
++    return !!cached?.message && !cached.body;
++  });
++  const [bodyError, setBodyError] = useState(false);
++  const [previewAttachment, setPreviewAttachment] =
++    useState<MessageAttachment | null>(null);
++  const [threadExpanded, setThreadExpanded] = useState(false);
++  const [detailsOpen, setDetailsOpen] = useState(false);
++  const [latestMessagesFirst] = useLatestMessagesFirst();
++  const conversationMessagesFirst = chatStyle ? false : latestMessagesFirst;
++  const { enabled: showFullRecipientAddresses } = useShowFullRecipientAddresses();
++  const remote = useRemoteContent(
++    data?.message ? getEmailAddress(data.message.fromAddr) : undefined,
++    data?.message?.status === "spam",
++  );
++  const { visible: messageListVisible, backLabel } = useMessageListVisibility();
++  usePageLoading(loading, true);
++  const thread = useMessageThread(messageId, data?.message?.threadId);
++  const assistantVisible = useAssistantOpen();
++  const isAnyPanelVisible = messageListVisible || assistantVisible;
++  const { scrollRef, scrolled, handleScroll } = useMessageContentScroll(messageId, loading);
++
++  useEffect(() => {
++    let cancelled = false;
++
++    async function loadMessage() {
++      const cachedData = getCachedMessageDetailForDisplay(messageId);
++      if (cachedData?.message) {
++        setData(cachedData);
++        setLoading(false);
++        if (!cachedData.message.read) void markMessageRead(cachedData.message.id);
++        if (cachedData.body) {
++          setBodyPending(false);
++          if (cachedData.attachments !== undefined) return;
++          try {
++            const metadata = await fetchMessageMetadata(messageId);
++            if (!cancelled) setData((current) => current ? { ...current, ...metadata } : current);
++          } catch { /* Metadata is optional. */ }
++          return;
++        }
++        setBodyPending(true);
++        setBodyError(false);
++        try {
++          const full = await fetchMessageDetail(messageId, true);
++          if (!cancelled) {
++            setData((current) => {
++              // A prefetched body may predate the read flip.
++              if (current?.message?.read && full.message) return { ...full, message: { ...full.message, read: true } };
++              return full;
++            });
++            setBodyPending(false);
++          }
++        } catch {
++          if (!cancelled) {
++            setBodyPending(false);
++            setBodyError(true);
++          }
++        }
++        return;
++      }
++      setLoading(true);
++      const nextData = await fetchMessageDetail(messageId).catch(() => fetchMessageDetail(messageId)).catch(() => ({ error: t("message.notFound") }));
++      if (!cancelled) {
++        setData(nextData);
++        setLoading(false);
++        if ("message" in nextData && nextData.message && !nextData.message.read) void markMessageRead(nextData.message.id);
++      }
++    }
++
++    void loadMessage();
++    return () => {
++      cancelled = true;
++    };
++  }, [messageId]);
++
++  // A bulk read/unread action can include the message that is already open.
++  // Keep the mounted reader in sync with the cache instead of remounting it.
++  useEffect(() => {
++    function syncCachedReadState() {
++      const cached = getCachedMessageDetailForDisplay(messageId);
++      if (!cached?.message) return;
++      const cachedRead = cached.message.read;
++      setData((current) => {
++        if (!current?.message || current.message.read === cachedRead) return current;
++        return { ...current, message: { ...current.message, read: cachedRead } };
++      });
++    }
++    window.addEventListener("mailos:messages-changed", syncCachedReadState);
++    return () => window.removeEventListener("mailos:messages-changed", syncCachedReadState);
++  }, [messageId]);
++
++  async function retryBody() {
++    setBodyPending(true);
++    setBodyError(false);
++    try {
++      const full = await fetchMessageDetail(messageId, true);
++      setData((current) => {
++        if (current?.message?.read && full.message) return { ...full, message: { ...full.message, read: true } };
++        return full;
++      });
++      setBodyPending(false);
++    } catch {
++      setBodyPending(false);
++      setBodyError(true);
++    }
++  }
++
++  const message = data?.message;
++  const body = data?.body;
++  const attachments = data?.attachments ?? EMPTY_ATTACHMENTS;
++  const scheduledAt = data?.scheduledAt;
++  const messageMailbox =
++    mailboxes.find((mailbox) => mailbox.id === message?.mailboxId) ?? selectedMailbox;
++  const currentAccountName =
++    messageMailbox?.displayName ?? messageMailbox?.localPart;
++  const headerParties = message
++    ? getMessageHeaderParties(message, currentAccountName)
++    : null;
++  const fromName = headerParties?.fromName ?? "";
++  const fromAddress = headerParties?.fromAddress ?? "";
++  const ownAddresses = messageMailbox
++    ? messageMailbox.senderAddresses?.length
++      ? messageMailbox.senderAddresses
++      : [`${messageMailbox.localPart}@${messageMailbox.hostname}`]
++    : [];
++  const ownAddress = message ? getOwnAddressForMessage(message, ownAddresses) : "";
++  const bodyDisplay = useMemo(
++    () => getMessageBodyDisplay(body?.textBody, body?.htmlBody, message?.snippet, ownAddress),
++    [body?.textBody, body?.htmlBody, message?.snippet, ownAddress],
++  );
++  const htmlBody = useMemo(
++    () => resolveInlineAttachmentUrls(bodyDisplay.htmlBody, message?.id ?? "", attachments),
++    [attachments, bodyDisplay.htmlBody, message?.id],
++  );
++  const quotedHtml = useMemo(
++    () => resolveInlineAttachmentUrls(bodyDisplay.quotedHtml, message?.id ?? "", attachments),
++    [attachments, bodyDisplay.quotedHtml, message?.id],
++  );
++  const cloudAttachmentResult = useMemo(
++    () => extractCloudAttachments(bodyDisplay.latestContent),
++    [bodyDisplay.latestContent],
++  );
++
++  if (loading) {
++    return <MessageDetailSkeleton />;
++  }
++
++  if (!message) {
++    return (
++      <p className="px-6 py-4 text-sm text-neutral-500">
++        {data?.error ?? t("message.notFound")}
++      </p>
++    );
++  }
++
++  const currentThreadMessage = {
++    ...message,
++    textBody: body?.textBody ?? null,
++    htmlBody: body?.htmlBody ?? null,
++    attachments,
++  };
++  // Gmail answers the newest message of the conversation.
++  const latestMessage = [currentThreadMessage, ...thread.messages].reduce((latest, item) =>
++    new Date(item.createdAt).getTime() > new Date(latest.createdAt).getTime() ? item : latest);
++  const messageDate = (withTime: boolean) => scheduledAt
++    ? formatScheduledSendTime(scheduledAt, t)
++    : formatUserDate(message.createdAt, withTime
++      ? { month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }
++      : { month: "short", day: "2-digit", year: "numeric" });
++  return (<>
++
++    <div className={clsx("flex py-2 h-12 items-center px-2 border-b sticky top-0 bg-white z-40 gap-3 max-sm:h-14 max-sm:gap-1", scrolled ? "border-neutral-200" : "border-transparent")}>
++      <MessageReadingHeaderButton assistantVisible={assistantVisible} />
++      {/* <div className="min-w-0 flex-1" /> */}
++      {/* <div className="flex items-center flex-row gap-6">
++					<Link
++						href={getMessageBackHref(message.direction, message.status)}
++						className="rounded-full p-2 text-neutral-600 hover:bg-neutral-100"
++					>
++						<ArrowLeft className="h-5 w-5 rtl:rotate-180" />
++					</Link>
++				</div> */}
++      <MessageActions
++        messageId={message.id}
++        mailboxId={message.mailboxId}
++        senderAddress={message.fromAddr}
++        direction={message.direction}
++        status={message.status}
++        read={message.read}
++        unsubscribeUrl={data.unsubscribeUrl ?? data.unsubscribeViaBody}
++        subject={message.subject}
++        bodyText={body?.textBody}
++        ownAddress={ownAddress}
++        ownAddresses={ownAddresses}
++        message={message}
++        messageMeta={message}
++        bodyHtml={body?.htmlBody}
++      />
++      <div className="contents max-sm:hidden">
++        <MessageDetailNavigation messageId={message.id} unread={message.direction === "inbound" && !message.read} />
++      </div>
++    </div>
++
++    <div ref={scrollRef} onScroll={handleScroll} className="h-full overflow-y-auto overscroll-contain scrollbar-gutter-stable flex-1 min-h-0">
++    <div className="flex min-h-full flex-col">
++      <div className={clsx(!isAnyPanelVisible ? "sm:pl-16" : "sm:pl-10", "flex items-start gap-2 px-4 pb-3 pt-2 sm:pr-6 max-sm:pb-4")}>
++        <h1 className="min-w-0 flex-1 text-2xl text-neutral-900 max-sm:text-[26px] max-sm:leading-[1.3]" title={message.subject ?? t("list.noSubject")}>
++          {message.subject ?? t("list.noSubject")}
++          {backLabel && (
++            <span className="ml-2 inline-block translate-y-[-3px] rounded-md bg-neutral-100 px-1.5 py-0.5 align-middle text-xs font-normal text-neutral-700 max-sm:text-[13px]">
++              {backLabel}
++            </span>
++          )}
++        </h1>
++        <SubjectStarButton key={message.id} messageId={message.id} starred={message.starred} />
++      </div>
++      {aiEnabled && message.status !== "draft" && (
++        <ThreadSummary key={message.id} messageId={message.id} className={clsx(!isAnyPanelVisible ? "sm:pl-16" : "sm:pl-10", "px-4 pb-3 sm:pr-6")} />
++      )}
++      {/* <div className="px-6">
++        <div className="mx-auto w-full max-w-[640px]">
++          <SpamScoreDetails
++            score={message.spamScore}
++            verdict={message.spamVerdict}
++            signals={message.spamSignals}
++            analysisError={message.spamAnalysisError}
++          />
++        </div>
++      </div> */}
++      <ConversationThread
++        currentMessageId={message.id}
++        position={conversationMessagesFirst ? "after" : "before"}
++        messages={thread.messages}
++        mailboxId={message.mailboxId}
++        currentAccountName={currentAccountName}
++        ownAddress={ownAddress}
++        ownAddresses={ownAddresses}
++        latestMessagesFirst={conversationMessagesFirst}
++        showFullRecipientAddresses={showFullRecipientAddresses}
++        expandedAll={threadExpanded}
++        onExpandedAllChange={setThreadExpanded}
++      />
++      <article className={chatStyle ? clsx("mailos-chat-backdrop flex px-3 py-3", message.direction === "outbound" ? "justify-end" : "justify-start") : clsx("mailos-thread-card py-4 sm:px-6", !isAnyPanelVisible && "sm:pl-12")}>
++        <div className={chatStyle ? clsx("mailos-chat-bubble w-full max-w-[88%] rounded-2xl px-3 sm:max-w-[75%]", message.direction === "outbound" ? "mailos-chat-out rounded-br-md" : "mailos-chat-in rounded-bl-md") : "w-full"}>
++          <div className="flex items-start justify-between gap-x-2 gap-y-1 px-4 pb-5 sm:flex-wrap sm:gap-x-3 sm:px-0 sm:pl-4">
++            <div className="mailos-chat-head flex min-w-0 items-start gap-3">
++              <ContactAvatar
++                mailboxId={message.mailboxId}
++                address={message.fromAddr}
++                name={fromName}
++                hasManagedAvatar={message.direction === "inbound"}
++                managedAvatarUrl={message.direction === "outbound" && message.mailboxId
++                  ? `/api/mailboxes/${message.mailboxId}/avatar`
++                  : undefined}
++                className="mailos-chat-avatar mt-1 max-sm:h-10 max-sm:w-10"
++              />
++              <div className="flex-1 min-w-0">
++                <p className="text-sm text-neutral-900 mt-1.25 flex flex-row items-center gap-1 w-full  overflow-hidden">
++                  <b className="mailos-chat-name whitespace-nowrap">
++                    {message.direction === "inbound" ? (
++                      <ContactDetailsTrigger
++                        mailboxId={message.mailboxId}
++                        address={message.fromAddr}
++                        name={fromName}
++                      />
++                    ) : (
++                      fromName
++                    )}
++                  </b>{" "}
++                  <span className="hidden sm:block text-neutral-500 text-xs flex-1 overflow-hidden text-ellipsis min-w-0">&lt;{fromAddress}&gt;</span>
++                  <span className="mailos-chat-time shrink-0 text-xs text-neutral-500 sm:hidden">{scheduledAt ? messageDate(false) : formatMessageListTimestamp(message.createdAt)}</span>
++                  {message.direction === "inbound" && message.status !== "spam" && message.hasUnsubscribe && (
++                    <MessageUnsubscribeButton key={message.id} messageId={message.id} />
++                  )}
++                </p>
++                {message.sentByName && <p className="mailos-chat-meta truncate text-xs text-neutral-500">{t("message.sentBy", { name: message.sentByName })}</p>}
++                <MessageRecipientsToggle
++                  toAddr={message.toAddr}
++                  ccAddr={message.ccAddr}
++                  bccAddr={message.direction === "outbound" ? message.bccAddr : null}
++                  ownAddresses={ownAddresses}
++                  open={detailsOpen}
++                  onToggle={() => setDetailsOpen((open) => !open)}
++                />
++              </div>
++            </div>
++            <div className="mailos-chat-actions-row flex shrink-0 items-center gap-2">
++              <p className="hidden text-xs sm:block">{messageDate(true)}</p>
++              <ThreadMessageActions
++                message={currentThreadMessage}
++                mailboxId={message.mailboxId}
++                ownAddress={ownAddress}
++                ownAddresses={ownAddresses}
++                starInMenu
++              />
++            </div>
++          </div>
++          <div className="mb-4 px-4 sm:px-0 sm:pl-4 sm:pr-4">
++            <SenderCheckNotice
++              message={message}
++              detailsOpen={detailsOpen}
++              onViewDetails={() => setDetailsOpen((open) => !open)}
++              announce
++            />
++          </div>
++          {detailsOpen && (
++            <div className="mb-4 px-4 sm:px-0 sm:pl-4 sm:pr-4">
++              <MessageDetailsPanel message={message} onClose={() => setDetailsOpen(false)} />
++            </div>
++          )}
++          {scheduledAt && <div className="px-4 sm:px-0 sm:pl-10"><ScheduledSendBanner messageId={message.id} scheduledAt={scheduledAt} heldForLimit={data?.heldForLimit} onRescheduled={(next, heldForLimit) => setData((current) => current ? { ...current, scheduledAt: next, heldForLimit } : current)} /></div>}
++          <div className="prose max-w-none px-4 text-neutral-900 sm:px-0 sm:pl-16">
++            {bodyError ? (
++              <div role="alert" className="not-prose rounded-lg border border-neutral-200 bg-neutral-50 p-4">
++                <p className="text-sm text-neutral-700">{t("source.loadFailed")}</p>
++                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void retryBody()}>
++                  {t("webhooks.retry")}
++                </Button>
++              </div>
++            ) : bodyPending ? (
++              <div aria-busy="true" aria-label={t("common.loading")} className="space-y-3">
++                <Skeleton className="h-4 w-full" />
++                <Skeleton className="h-4 w-11/12" />
++                <Skeleton className="h-4 w-4/5" />
++                <Skeleton className="h-4 w-5/6" />
++              </div>
++            ) : htmlBody ? (
++              <EmailHtmlRenderer key={message.id} className="mx-auto" html={htmlBody} autoAllowRemote={remote.autoAllow} onAllowRemote={remote.allowSender} />
++            ) : (
++              <pre className="whitespace-pre-wrap text-sm text mx-auto">
++                {cloudAttachmentResult.content}
++              </pre>
++            )}
++            {quotedHtml && <QuotedEmailToggle html={quotedHtml} autoAllowRemote={remote.autoAllow} onAllowRemote={remote.allowSender} />}
++            {bodyDisplay.quotedContent.map((quotedContent) => (
++              <PreviousMessage
++                key={`${quotedContent.dateLine}-${quotedContent.content.slice(0, 24)}`}
++                message={quotedContent}
++              />
++            ))}
++          </div>
++          {cloudAttachmentResult.attachments.length > 0 && (
++            <section className="mt-8 border-t border-neutral-100 px-4 py-6 sm:px-0 sm:pl-16">
++              <h2 className="mb-3 text-sm font-semibold text-neutral-900">
++                {t("message.cloudFiles", { count: cloudAttachmentResult.attachments.length })}
++              </h2>
++              <div className="grid gap-2 sm:grid-cols-2">
++                {cloudAttachmentResult.attachments.map((attachment) => (
++                  <a
++                    key={attachment.id}
++                    href={attachment.url}
++                    target="_blank"
++                    rel="noreferrer"
++                    className="flex items-center gap-3 rounded-lg border border-neutral-200 p-3 text-left hover:border-blue-200 hover:bg-blue-50/40"
++                  >
++                    <Cloud className="h-5 w-5 shrink-0 text-blue-600" />
++                    <span className="min-w-0 flex-1">
++                      <span className="block truncate text-sm font-medium text-neutral-900">
++                        {attachment.filename}
++                      </span>
++                      <span className="block text-xs text-neutral-500">
++                        {t("message.openFrom", { provider: attachment.provider })}
++                      </span>
++                    </span>
++                    <ExternalLink className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
++                    <span className="sr-only"> ({t("common.opensInNewTab")})</span>
++                  </a>
++                ))}
++              </div>
++            </section>
++          )}
++          {attachments.length > 0 && (
++            <section className="mt-8 border-t border-neutral-100 px-4 py-6 sm:px-0 sm:pl-16">
++              <h2 className="mb-3 text-sm font-semibold text-neutral-900">
++                {t("message.attachments", { count: attachments.length })}
++              </h2>
++              <div className="grid gap-2 sm:grid-cols-2">
++                {attachments.map((attachment) => (
++                  <MessageAttachmentCard
++                    key={attachment.id}
++                    attachment={attachment}
++                    messageId={message.id}
++                    onPreview={setPreviewAttachment}
++                  />
++                ))}
++              </div>
++            </section>
++          )}
++        </div>
++      </article>
++      <ConversationThread
++        currentMessageId={message.id}
++        position={conversationMessagesFirst ? "before" : "after"}
++        messages={thread.messages}
++        mailboxId={message.mailboxId}
++        currentAccountName={currentAccountName}
++        ownAddress={ownAddress}
++        ownAddresses={ownAddresses}
++        latestMessagesFirst={conversationMessagesFirst}
++        showFullRecipientAddresses={showFullRecipientAddresses}
++        expandedAll={threadExpanded}
++        onExpandedAllChange={setThreadExpanded}
++      />
++      {chatStyle && message.mailboxId && message.status !== "draft" && (
++        <ChatReplyBar
++          // Reply to the newest message in the conversation, like answering the last chat message.
++          message={latestMessage}
++          mailboxId={message.mailboxId}
++          ownAddress={ownAddress}
++          ownAddresses={ownAddresses}
++        />
++      )}
++      {!chatStyle && message.status !== "draft" && (
++        <div className="mt-auto max-sm:sticky max-sm:bottom-0 max-sm:z-20 sm:mt-0">
++          <MessageReplyBar
++            key={latestMessage.id}
++            message={latestMessage}
++            mailboxId={message.mailboxId}
++            ownAddress={ownAddress}
++            ownAddresses={ownAddresses}
++            aiEnabled={aiEnabled}
++          />
++        </div>
++      )}
++    </div>
++      <MessageAttachmentViewer
++        attachment={previewAttachment}
++        messageId={message.id}
++        open={previewAttachment !== null}
++        onOpenChange={(open) => {
++          if (!open) setPreviewAttachment(null);
++        }}
++      />
++    </div>
++  </>
++  );
++}
+diff --git a/tests/mail-route-intent.test.mjs b/tests/mail-route-intent.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/mail-route-intent.test.mjs
+@@ -0,0 +1,24 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import {readFileSync} from 'node:fs';
++import {transformSync} from 'esbuild';
++const code=transformSync(readFileSync(new URL('../src/components/messages/mail-route-intent.ts',import.meta.url),'utf8'),{loader:'ts',format:'esm'}).code;
++const m=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
++test('only ordinary built-in mail routes handled; admin, all inboxes, custom folders and draft editor unchanged',()=>{
++ for(const name of m.MAIL_FOLDER_ROOTS)assert.equal(m.parseMailRoute('/'+name).folder,name);
++ for(const name of m.MAIL_FOLDER_ROOTS.filter(n=>n!=='drafts'))assert.equal(m.parseMailRoute('/'+name+'/msg_123').messageId,'msg_123');
++ for(const p of ['/admin','/settings','/all-inboxes','/all-inboxes/msg_123','/folders/folder_1','/folders/folder_1/msg_123','/drafts/msg_123','/inbox/msg_123/extra','/inbox/../admin','/inbox/%2Ffoo','/inbox?bad=1','/inbox#x','//other.invalid','/login'])assert.equal(m.parseMailRoute(p),null,p);
++});
++test('click paints exact destination before router confirms, confirmation keeps same visible path',()=>{
++ const a=m.beginMailIntent('/inbox','/sent',1,null);assert.equal(m.visibleMailPath('/inbox',a),'/sent');assert.equal(m.visibleMailPath('/sent',a),'/sent');assert.equal(m.reconcileMailIntent(a,'/sent'),null);
++ const b=m.beginMailIntent('/sent','/sent/msg_1',2,null);assert.equal(m.visibleMailPath('/sent',b),'/sent/msg_1');assert.equal(m.reconcileMailIntent(b,'/sent/msg_1'),null);
++});
++test('rapid clicks keep last target through older router commits; unrelated route clears pending',()=>{
++ const a=m.beginMailIntent('/inbox','/sent',1,null),b=m.beginMailIntent('/inbox','/drafts',2,a);
++ assert.equal(m.visibleMailPath('/sent',b),'/drafts');assert.equal(m.visibleMailPath('/drafts',b),'/drafts');assert.equal(m.reconcileMailIntent(b,'/drafts'),null);
++ assert.equal(m.visibleMailPath('/settings',b),'/settings');assert.equal(m.reconcileMailIntent(b,'/settings'),null);
++});
++test('back to current folder while opening cancels optimistic reader; direct and history URLs remain authoritative',()=>{
++ const open=m.beginMailIntent('/inbox','/inbox/msg_1',1,null),back=m.beginMailIntent('/inbox','/inbox',2,open);
++ assert.equal(m.visibleMailPath('/inbox',back),'/inbox');assert.equal(m.visibleMailPath('/sent',null),'/sent');assert.equal(m.visibleMailPath('/inbox/msg_1',null),'/inbox/msg_1');
++});
+diff --git a/tests/mail-route-provider.test.mjs b/tests/mail-route-provider.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/mail-route-provider.test.mjs
+@@ -0,0 +1,38 @@
++import assert from 'node:assert/strict';
++import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
++import {dirname,join} from 'node:path';
++import {fileURLToPath,pathToFileURL} from 'node:url';
++import test,{after} from 'node:test';
++import {build} from 'esbuild';
++import {JSDOM} from 'jsdom';
++import React,{act} from 'react';
++import {createRoot} from 'react-dom/client';
++const project=join(dirname(fileURLToPath(import.meta.url)),'..');
++const temp=mkdtempSync(join(project,'node_modules','mail-route-provider-'));
++const dom=new JSDOM('<!DOCTYPE html><body><main id="main-content" tabindex="-1"><div id="root"></div></main></body>',{url:'http://local.test/inbox',pretendToBeVisual:true});
++globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.requestAnimationFrame=dom.window.requestAnimationFrame.bind(dom.window);globalThis.IS_REACT_ACT_ENVIRONMENT=true;
++after(()=>{rmSync(temp,{recursive:true,force:true});dom.window.close();});
++const entry=join(temp,'entry.tsx');
++writeFileSync(entry,`import React from 'react';import {MailRouteProvider,useMailNavigationIntent,useMailPathname} from ${JSON.stringify(join(project,'src/components/messages/mail-route-provider.tsx'))};
++export function App(){return <MailRouteProvider><View/></MailRouteProvider>}
++function View(){const n=useMailNavigationIntent();const path=useMailPathname();globalThis.currentNav=n;return <section data-path={path} data-commit={n.committedPath} data-session={n.sessionVersion}>{path}</section>}`);
++await build({entryPoints:[entry],outfile:join(temp,'entry.mjs'),bundle:true,platform:'node',format:'esm',jsx:'automatic',packages:'external',external:['react','react/*','react-dom','react-dom/*'],logLevel:'silent',tsconfig:join(project,'tsconfig.json'),plugins:[{name:'mock-router',setup(b){b.onResolve({filter:/^(next\/navigation|@\/lib\/auth\/client)$/},a=>({path:a.path,namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},a=>a.path==='next/navigation'?{contents:`import React from 'react';let current='/inbox';const listeners=new Set();globalThis.commitMailPath=p=>{current=p;for(const l of listeners)l()};globalThis.pushedMailPaths=[];const router={push:h=>globalThis.pushedMailPaths.push(['push',h]),replace:h=>globalThis.pushedMailPaths.push(['replace',h])};export function usePathname(){return React.useSyncExternalStore(l=>{listeners.add(l);return()=>listeners.delete(l)},()=>current,()=>current)}export function useRouter(){return router}`,loader:'js'}:{contents:'export const AUTH_SESSION_CHANGED_EVENT="test-session";',loader:'js'});}}]});
++const {App}=await import(pathToFileURL(join(temp,'entry.mjs')).href);const root=createRoot(document.getElementById('root'));const view=()=>document.querySelector('[data-path]');
++await act(async()=>root.render(React.createElement(App)));
++after(async()=>{await act(async()=>root.unmount());});
++test('router is deliberately unresolved yet actual provider renders requested path, confirmation keeps same DOM',async()=>{
++ const element=view();assert.equal(element.dataset.path,'/inbox');
++ await act(async()=>globalThis.currentNav.navigate('/sent'));
++ assert.equal(view().dataset.path,'/sent');assert.equal(view().dataset.commit,'/inbox');assert.deepEqual(globalThis.pushedMailPaths.at(-1),['push','/sent']);
++ await act(async()=>globalThis.commitMailPath('/sent'));assert.equal(view(),element);assert.equal(view().dataset.path,'/sent');assert.equal(view().dataset.commit,'/sent');
++ await act(async()=>globalThis.currentNav.navigate('/sent/msg_1'));assert.equal(view().dataset.path,'/sent/msg_1');assert.equal(view().dataset.commit,'/sent');
++ await act(async()=>globalThis.commitMailPath('/sent/msg_1'));assert.equal(view().dataset.path,'/sent/msg_1');
++});
++test('last click wins, unsupported paths use original router, session and popstate clear optimistic intent',async()=>{
++ await act(async()=>{globalThis.currentNav.navigate('/inbox');globalThis.currentNav.navigate('/drafts');});assert.equal(view().dataset.path,'/drafts');
++ await act(async()=>globalThis.commitMailPath('/inbox'));assert.equal(view().dataset.path,'/drafts');
++ await act(async()=>globalThis.commitMailPath('/drafts'));assert.equal(view().dataset.path,'/drafts');
++ assert.equal(globalThis.currentNav.navigate('/all-inboxes'),false);
++ await act(async()=>globalThis.currentNav.navigate('/sent'));await act(async()=>window.dispatchEvent(new window.Event('popstate')));assert.equal(view().dataset.path,'/drafts');
++ await act(async()=>globalThis.currentNav.navigate('/inbox'));const prior=view().dataset.session;await act(async()=>window.dispatchEvent(new window.Event('test-session')));assert.equal(view().dataset.path,'/drafts');assert.notEqual(view().dataset.session,prior);
++});
+diff --git a/tests/mail-route-surface-cache.test.mjs b/tests/mail-route-surface-cache.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/mail-route-surface-cache.test.mjs
+@@ -0,0 +1,53 @@
++import assert from 'node:assert/strict';
++import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
++import {dirname,join} from 'node:path';
++import {fileURLToPath,pathToFileURL} from 'node:url';
++import test,{after} from 'node:test';
++import {build} from 'esbuild';
++import {JSDOM} from 'jsdom';
++import React,{act} from 'react';
++import {createRoot} from 'react-dom/client';
++const project=join(dirname(fileURLToPath(import.meta.url)),'..');
++const temp=mkdtempSync(join(project,'node_modules','mail-surface-cache-'));
++const dom=new JSDOM('<!DOCTYPE html><body><main id="main-content"><div id="root"></div></main></body>',{url:'http://local.test/inbox',pretendToBeVisual:true});
++globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.requestAnimationFrame=dom.window.requestAnimationFrame.bind(dom.window);globalThis.IS_REACT_ACT_ENVIRONMENT=true;
++globalThis.scopeToken='test-session-a';globalThis.readerMounts=0;
++const entry=join(temp,'entry.tsx');writeFileSync(entry,`import React from 'react';import {MailRouteProvider,useMailNavigationIntent} from ${JSON.stringify(join(project,'src/components/messages/mail-route-provider.tsx'))};import {MailRouteSurface} from ${JSON.stringify(join(project,'src/components/messages/mail-route-surface.tsx'))};export * from ${JSON.stringify(join(project,'src/hooks/utils.ts'))};export * from ${JSON.stringify(join(project,'src/lib/messages/detail-cache.ts'))};export function App(){return <MailRouteProvider><View/></MailRouteProvider>}function View(){globalThis.surfaceNav=useMailNavigationIntent();return <MailRouteSurface><span data-fallback>ORIGINAL ROUTE</span></MailRouteSurface>}`);
++const mocks={
++ 'next/navigation':`import React from 'react';let current='/inbox';const listeners=new Set();globalThis.commitSurfacePath=p=>{current=p;for(const l of listeners)l()};const router={push(){},replace(){}};export function usePathname(){return React.useSyncExternalStore(l=>{listeners.add(l);return()=>listeners.delete(l)},()=>current,()=>current)}export function useRouter(){return router}`,
++ '@/lib/auth/client':`export const AUTH_SESSION_CHANGED_EVENT='test-session';export function getClientSessionToken(){return globalThis.scopeToken}export function authFetch(...a){return globalThis.fakeSurfaceFetch(...a)}`,
++ '@/components/mailbox-provider':`import React from 'react';let value={selectedMailbox:{id:'mb1'},isLoading:false};const ls=new Set();globalThis.setSurfaceMailbox=v=>{value=v;for(const l of ls)l()};export function useSelectedMailbox(){return React.useSyncExternalStore(l=>{ls.add(l);return()=>ls.delete(l)},()=>value,()=>value)}`,
++ '@/components/page-skeletons':`import React from 'react';export function MessageDetailSkeleton(){return <div data-reader-skeleton>Loading reader</div>}`,
++ '@/components/icons':`export const FileText=()=>null; export const Archive=FileText,Clock=FileText,CalendarClock=FileText,Mail=FileText,MailOpen=FileText,Send=FileText,ShieldAlert=FileText,Star=FileText,Trash2=FileText;`,
++ './message-split-layout':`import React from 'react';export function MessageSplitLayout({children}){return <div data-split>{children}</div>}`,
++ './message-folder-page':`import React from 'react';import {useSelectedMailbox} from '@/components/mailbox-provider';import {useMessages} from '@/hooks/use-messages';export function MessageFolderPage({config}){const {selectedMailbox,isLoading}=useSelectedMailbox();const state=useMessages(config.folder,selectedMailbox?.id,{query:'',limit:25,offset:0,read:'all',group:config.folder==='drafts'?undefined:'thread'},!isLoading);return <div data-folder={config.folder}>{state.isLoading?'Loading list':state.messages.map(x=>x.subject).join('|')}</div>}`,
++ '@/app/(dashboard)/inbox/[messageId]/message-detail-content':`import React from 'react';import {getCachedMessageDetail,fetchCachedMessageDetail} from '@/lib/messages/detail-cache';export function MessageDetailContent({messageId}){const [value,setValue]=React.useState(()=>getCachedMessageDetail(messageId));React.useEffect(()=>{globalThis.readerMounts++;let active=true;if(!value?.body)fetchCachedMessageDetail(messageId,true).then(x=>{if(active)setValue(x)}).catch(()=>{});return()=>{active=false}},[messageId]);return <div data-reader={messageId}>{value?.body?.textBody??'Loading genuine body'}</div>}`,
++};
++await build({entryPoints:[entry],outfile:join(temp,'entry.mjs'),bundle:true,platform:'node',format:'esm',jsx:'automatic',packages:'external',external:['react','react/*','react-dom','react-dom/*'],logLevel:'silent',tsconfig:join(project,'tsconfig.json'),plugins:[{name:'mock',setup(b){b.onResolve({filter:/.*/},a=>Object.hasOwn(mocks,a.path)?{path:a.path,namespace:'mock'}:undefined);b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:mocks[a.path],loader:'tsx',resolveDir:project}));}}]});
++const mod=await import(pathToFileURL(join(temp,'entry.mjs')).href);const root=createRoot(document.getElementById('root'));const view=()=>document.getElementById('root');const ok=x=>({ok:true,json:async()=>x});const tick=()=>new Promise(r=>setTimeout(r,0));
++let calls=0, pendingList;
++globalThis.fakeSurfaceFetch=async url=>{calls++;const query=new URL('http://local.test'+url).searchParams;if(query.get('mailboxId')==='mb2')return new Promise(r=>{pendingList=r});if(url.includes('/api/messages?'))return ok({messages:[{id:'msg_1',subject:query.get('status')==='sent'?'Sent fixture':'Inbox fixture',direction:'inbound',read:true}],total:1});return ok({message:{id:'msg_1'},body:{textBody:'Real fixture'}})};
++const params=(folder,id)=>mod.getMessageQueryParams(folder,id,{query:'',limit:25,offset:0,read:'all',group:folder==='drafts'?undefined:'thread'});
++await mod.fetchMessageList(params('inbox','mb1'));await mod.fetchMessageList(params('sent','mb1'));
++await act(async()=>root.render(React.createElement(mod.App)));
++after(async()=>{await act(async()=>root.unmount());rmSync(temp,{recursive:true,force:true});dom.window.close();});
++test('actual surface with real list query cache paints exact cached folder before commit without new GET',async()=>{
++ assert.match(view().textContent,/Inbox fixture/);const initialCalls=calls;
++ await act(async()=>globalThis.surfaceNav.navigate('/sent'));assert.match(view().textContent,/Sent fixture/);assert.doesNotMatch(view().textContent,/Inbox fixture/);assert.equal(calls,initialCalls);
++ const node=view().querySelector('[data-folder]');await act(async()=>globalThis.commitSurfacePath('/sent'));assert.equal(view().querySelector('[data-folder]'),node);
++});
++test('same mailbox cached detail rendered before router commit; no reader remount or body GET after commit',async()=>{
++ mod.primeMessageDetail({id:'msg_1',mailboxId:'mb1',textBody:'Authenticated cached body'});const initialCalls=calls;
++ await act(async()=>{globalThis.surfaceNav.navigate('/sent/msg_1');await tick();});await act(async()=>{await tick();});
++ assert.match(view().textContent,/Authenticated cached body/);assert.equal(calls,initialCalls);const mounts=globalThis.readerMounts,node=view().querySelector('[data-reader]');
++ await act(async()=>globalThis.commitSurfacePath('/sent/msg_1'));assert.equal(view().querySelector('[data-reader]'),node);assert.equal(globalThis.readerMounts,mounts);
++});
++test('mailbox switch and uncached list show loading without another mailbox rows; correct new result only',async()=>{
++ await act(async()=>{globalThis.surfaceNav.navigate('/inbox');globalThis.setSurfaceMailbox({selectedMailbox:{id:'mb2'},isLoading:false});});assert.match(view().textContent,/Loading list/);assert.doesNotMatch(view().textContent,/Authenticated cached body|Inbox fixture|Sent fixture/);
++ await act(async()=>pendingList(ok({messages:[{id:'msg_2',subject:'Mailbox two fixture',direction:'inbound',read:true}],total:1})));assert.match(view().textContent,/Mailbox two fixture/);
++ await act(async()=>globalThis.commitSurfacePath('/inbox'));
++});
++test('unresolved mailbox reader on session switch hides previous body; unsupported route keeps child',async()=>{
++ await act(async()=>{globalThis.scopeToken='test-session-b';window.dispatchEvent(new window.Event('test-session'));globalThis.setSurfaceMailbox({selectedMailbox:null,isLoading:true});globalThis.commitSurfacePath('/inbox/msg_1');});assert.match(view().textContent,/Loading reader/);assert.doesNotMatch(view().textContent,/Authenticated cached body/);
++ await act(async()=>globalThis.commitSurfacePath('/all-inboxes'));assert.match(view().textContent,/ORIGINAL ROUTE/);
++});
