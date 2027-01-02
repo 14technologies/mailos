@@ -1,0 +1,610 @@
+diff --git a/env.d.ts b/env.d.ts
+index b9d5b58..332eee7 100644
+--- a/env.d.ts
++++ b/env.d.ts
+@@ -46,6 +46,8 @@ interface CloudflareEnv {
+ 	/** "off" disables the RDAP domain-age check in spam analysis. */
+ 	SPAM_DOMAIN_AGE_CHECK?: string;
+ 	AGENT_RATE_LIMIT?: RateLimit;
++	/** Optional JSON {fromDomain,phone,imageUrl} for exact agent WhatsApp CTA lines; off by default. */
++	AGENT_WHATSAPP_CTA?: string;
+ 	/**
+ 	 * Backblaze B2 storage. When all four are set, B2 replaces the R2 binding for raw mail, attachments, Drive,
+ 	 * avatars, branding and backups. B2_ENDPOINT is the S3-compatible host, e.g. s3.us-west-004.backblazeb2.com.
+diff --git a/src/app/api/messages/counts/route.ts b/src/app/api/messages/counts/route.ts
+index 2dd1afe..3b6c24a 100644
+--- a/src/app/api/messages/counts/route.ts
++++ b/src/app/api/messages/counts/route.ts
+@@ -1,4 +1,4 @@
+-import { and, count, eq, inArray } from "drizzle-orm";
++import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
+ import type { SQL } from "drizzle-orm";
+ import { NextResponse } from "next/server";
+ import { getDb } from "@/db";
+@@ -36,7 +36,10 @@ export async function GET(request: Request) {
+ 		}
+ 	}
+ 
+-	const rows = await db
++	// Group by active/inactive snooze, not every distinct timestamp. This keeps
++	// the result bounded by folders and flags instead of historical snoozes.
++	const activeSnooze = sql<number>`case when ${gt(messages.snoozedUntil, new Date())} then 1 else 0 end`;
++	const [rows, [scheduledRow]] = await Promise.all([db
+ 		.select({
+ 			mailboxId: messages.mailboxId,
+ 			folderId: messages.folderId,
+@@ -44,7 +47,7 @@ export async function GET(request: Request) {
+ 			status: messages.status,
+ 			read: messages.read,
+ 			starred: messages.starred,
+-			snoozedUntil: messages.snoozedUntil,
++			snoozedActive: activeSnooze,
+ 			total: count(),
+ 		})
+ 		.from(messages)
+@@ -56,14 +59,13 @@ export async function GET(request: Request) {
+ 			messages.status,
+ 			messages.read,
+ 			messages.starred,
+-			messages.snoozedUntil,
+-		);
+-
+-	const [scheduledRow] = await db
++			activeSnooze,
++		),
++	db
+ 		.select({ total: count() })
+ 		.from(messages)
+-		.where(and(...conditions, scheduledMessageCondition(db)));
+-	const counts = buildMessageCounts(rows);
++		.where(and(...conditions, scheduledMessageCondition(db)))]);
++	const counts = buildMessageCounts(rows.map(row => ({ ...row, snoozedActive: Number(row.snoozedActive) === 1 })));
+ 	counts.folders.scheduled.total = scheduledRow?.total ?? 0;
+ 
+ 	return NextResponse.json({ counts });
+diff --git a/src/app/api/messages/counts/types.d.ts b/src/app/api/messages/counts/types.d.ts
+index 53358c5..442fec9 100644
+--- a/src/app/api/messages/counts/types.d.ts
++++ b/src/app/api/messages/counts/types.d.ts
+@@ -3,8 +3,8 @@ import type { messages } from "@/db/schema";
+ 
+ export type MessageCountRow = Pick<
+ 	typeof messages.$inferSelect,
+-	"mailboxId" | "folderId" | "direction" | "status" | "read" | "starred" | "snoozedUntil"
+-> & { total?: number };
++	"mailboxId" | "folderId" | "direction" | "status" | "read" | "starred"
++> & { total?: number; snoozedActive: boolean };
+ 
+ export type FolderAccumulator = MessageCounts["folders"];
+ 
+diff --git a/src/app/api/messages/counts/utils.ts b/src/app/api/messages/counts/utils.ts
+index 00a6065..ba8f47a 100644
+--- a/src/app/api/messages/counts/utils.ts
++++ b/src/app/api/messages/counts/utils.ts
+@@ -2,7 +2,7 @@ import type { MessageCounts, MessageFolder } from "@/hooks/types";
+ import type { CountableFolder, MessageCountRow } from "./types";
+ 
+ export function getMessageFolder(row: MessageCountRow): CountableFolder {
+-	if (row.snoozedUntil && row.snoozedUntil > new Date()) return "snoozed";
++	if (row.snoozedActive) return "snoozed";
+ 	if (row.status === "trash") return "trash";
+ 	if (row.status === "spam") return "spam";
+ 	if (row.status === "archived") return "archived";
+diff --git a/src/app/api/send/route.ts b/src/app/api/send/route.ts
+index 9245470..5e58cc6 100644
+--- a/src/app/api/send/route.ts
++++ b/src/app/api/send/route.ts
+@@ -9,7 +9,8 @@ import { RequestBodyTooLargeError } from "@/lib/http/errors";
+ import { getSendErrorStatus } from "./error-utils";
+ import { getDb } from "@/db";
+ import { agentDraftMetadata, messages } from "@/db/schema";
+-import { eq } from "drizzle-orm";
++import { and, eq } from "drizzle-orm";
++import { DraftAlreadySubmittedError } from "@/lib/email/draft-idempotency";
+ import { loadMessageAttachmentContents } from "@/lib/email/attachments";
+ import { userOwnsDraft } from "@/app/api/drafts/utils";
+ 
+@@ -53,12 +54,24 @@ export async function POST(request: Request) {
+ 		const result = await sendEmail(env, {
+ 			userId: user.id,
+ 			...parsed.data,
++			sourceDraftId: draftId,
+ 			attachments,
+ 			publicOrigin: new URL(request.url).origin,
+ 		});
++		// Remove the source from Drafts on the server, even if the client loses the
++		// response or its best-effort cleanup request. Never turn a delivery
++		// already accepted by the queue/provider into an unsent error.
++		if (draftId) {
++			try {
++				await getDb(env).update(messages).set({ status: "trash" })
++					.where(and(eq(messages.id, draftId), eq(messages.userId, user.id), eq(messages.status, "draft")));
++			} catch (error) {
++				console.error("Sent draft cleanup deferred", { draftId, error });
++			}
++		}
+ 		return NextResponse.json(result);
+ 	} catch (err) {
+ 		const message = err instanceof Error ? err.message : "Send failed";
+-		return NextResponse.json({ error: message }, { status: getSendErrorStatus(message) });
++		return NextResponse.json({ error: message }, { status: err instanceof DraftAlreadySubmittedError ? 409 : getSendErrorStatus(message) });
+ 	}
+ }
+diff --git a/src/components/compose/compose-form.tsx b/src/components/compose/compose-form.tsx
+index 276ecc9..1a4f30c 100644
+--- a/src/components/compose/compose-form.tsx
++++ b/src/components/compose/compose-form.tsx
+@@ -160,6 +160,7 @@ export function ComposeForm({
+ 	// A pending human send review owns this snapshot. Autosaving after creating
+ 	// an approval increments its revision and makes confirmation impossible.
+ 	const reviewInProgressRef = useRef(false);
++	const submissionInProgressRef = useRef(false);
+ 	const saveQueue = useRef<Promise<void>>(Promise.resolve());
+ 	const uploadedFiles = useRef(new WeakSet<File>());
+ 	const rejectedFiles = useRef(new WeakSet<File>());
+@@ -367,6 +368,7 @@ export function ComposeForm({
+ 
+ 	async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+ 		event.preventDefault();
++		if (submissionInProgressRef.current) return;
+ 		if (to.length === 0) {
+ 			setToast({ type: "error", message: t("compose.error.noRecipient") });
+ 			return;
+@@ -386,7 +388,8 @@ export function ComposeForm({
+ 		}
+ 		// Freeze autosave for an AI draft before waiting for any queued save.
+ 		// Otherwise a debounced PATCH can invalidate the approval snapshot.
+-		if (draftId && agentRevision !== null) reviewInProgressRef.current = true;
++		submissionInProgressRef.current = true;
++		reviewInProgressRef.current = true;
+ 		if (saveTimer.current) clearTimeout(saveTimer.current);
+ 		pendingSave.current = null;
+ 		setLoading(true);
+@@ -419,7 +422,7 @@ export function ComposeForm({
+ 				reviewInProgressRef.current = false;
+ 				setToast({ type: "error", message: cause instanceof Error ? cause.message : t("compose.error.reviewDraft") });
+ 			}
+-			finally { setLoading(false); }
++			finally { submissionInProgressRef.current = false; setLoading(false); }
+ 			return;
+ 		}
+ 		let res: Response;
+@@ -438,7 +441,7 @@ export function ComposeForm({
+ 					html: fullHtml,
+ 					mailboxId: selectedMailbox?.id,
+ 					threading: threading ?? undefined,
+-					draftId,
++					draftId: currentDraftId,
+ 					scheduledAt,
+ 					undoSend: true,
+ 					trackOpens,
+@@ -448,6 +451,8 @@ export function ComposeForm({
+ 			});
+ 			data = (await res.json()) as SendResult & { error?: string };
+ 		} catch {
++			submissionInProgressRef.current = false;
++			reviewInProgressRef.current = false;
+ 			setLoading(false);
+ 			setToast({ type: "error", message: t("compose.error.sendFailed") });
+ 			return;
+@@ -455,6 +460,8 @@ export function ComposeForm({
+ 		setLoading(false);
+ 
+ 		if (!res.ok) {
++			submissionInProgressRef.current = false;
++			reviewInProgressRef.current = false;
+ 			setToast({ type: "error", message: data.error ?? t("compose.error.sendFailed") });
+ 			return;
+ 		}
+@@ -524,6 +531,8 @@ export function ComposeForm({
+ 			showNotice(t("compose.sent"));
+ 		}
+ 		if (!currentDraftId) refreshLists();
++		submissionInProgressRef.current = false;
++		reviewInProgressRef.current = false;
+ 
+ 		if (onClose) {
+ 			dismiss();
+diff --git a/src/lib/agent/approvals/utils.ts b/src/lib/agent/approvals/utils.ts
+index 02dc7ac..3953b80 100644
+--- a/src/lib/agent/approvals/utils.ts
++++ b/src/lib/agent/approvals/utils.ts
+@@ -100,7 +100,7 @@ export async function confirmAgentSend(env: CloudflareEnv, user: SessionUser, ap
+ 	if (!claimed.length) return getAgentSendRequest(env, user, approvalId);
+ 	try {
+ 		const result = await sendEmail(env, {
+-			userId: user.id, mailboxId: draft.mailboxId!, from: draft.fromAddr, to: draft.toAddr,
++			userId: user.id, sourceDraftId: draft.id, mailboxId: draft.mailboxId!, from: draft.fromAddr, to: draft.toAddr,
+ 			cc: draft.ccAddr || undefined, bcc: draft.bccAddr || undefined,
+ 			subject: draft.subject || "", text: draft.textBody || undefined, html: draft.htmlBody || undefined,
+ 		inReplyTo: draft.inReplyTo, references: draft.references, threadId: draft.threadId,
+diff --git a/src/lib/agent/draft-format.ts b/src/lib/agent/draft-format.ts
+index 5e9f2d2..4e5f403 100644
+--- a/src/lib/agent/draft-format.ts
++++ b/src/lib/agent/draft-format.ts
+@@ -1,6 +1,8 @@
+ import { textToHtml } from "@/components/compose/rich-text-utils";
+ 
+-export function formatAgentDraftBody(body: string) {
++import { trustedWhatsAppCtaHtml } from "./whatsapp-cta";
++
++export function formatAgentDraftBody(body: string, ctaConfig?: string, sender = "") {
+ 	const text = body.replace(/\r\n?/g, "\n").split("\n").map((line) => line
+ 		.replace(/^\s*```[^\n]*$/, "")
+ 		.replace(/^\s{0,3}#{1,6}\s+/, "")
+@@ -13,5 +15,13 @@ export function formatAgentDraftBody(body: string) {
+ 		.replace(/~~([^~\n]+)~~/g, "$1")
+ 		.replace(/`([^`\n]+)`/g, "$1")
+ 	).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+-	return { text, html: textToHtml(text) };
++	// Preserve the full plaintext alternative. Only replace one exact standalone, validated CTA
++	// in the escaped HTML version; never allow arbitrary HTML from the agent body.
++	const lines = text.split("\n");
++	const matching = lines.map((line) => trustedWhatsAppCtaHtml(line, ctaConfig, sender));
++	let html = textToHtml(text);
++	if (matching.filter(Boolean).length === 1) {
++		html = `<div>${lines.map((line, index) => matching[index] ?? textToHtml(line).slice(5, -6)).join("<br>")}</div>`;
++	}
++	return { text, html };
+ }
+diff --git a/src/lib/agent/edit-draft.ts b/src/lib/agent/edit-draft.ts
+index a22e076..270ea5f 100644
+--- a/src/lib/agent/edit-draft.ts
++++ b/src/lib/agent/edit-draft.ts
+@@ -33,7 +33,7 @@ export async function editAgentDraft(context: AgentToolContext, input: AgentDraf
+ 	const toAddr = input.to === undefined ? draft.toAddr : recipientHeader(input.to, "To", true);
+ 	const ccAddr = input.cc === undefined ? draft.ccAddr : input.cc === null ? null : recipientHeader(input.cc, "Cc", false) || null;
+ 	const bccAddr = input.bcc === undefined ? draft.bccAddr : input.bcc === null ? null : recipientHeader(input.bcc, "Bcc", false) || null;
+-	const formattedBody = input.body === undefined ? null : formatAgentDraftBody(input.body);
++	const formattedBody = input.body === undefined ? null : formatAgentDraftBody(input.body, context.env.AGENT_WHATSAPP_CTA, fromAddr);
+ 	const scheduledAt = input.scheduledAt === undefined ? undefined : parseAgentScheduledAt(input.scheduledAt);
+ 	const existing = await db.select().from(messageAttachments).where(eq(messageAttachments.messageId, draft.id));
+ 	const removeIds = new Set(input.removeAttachmentIds ?? []);
+diff --git a/src/lib/agent/tools.ts b/src/lib/agent/tools.ts
+index 781fee9..b5f6f39 100644
+--- a/src/lib/agent/tools.ts
++++ b/src/lib/agent/tools.ts
+@@ -92,12 +92,13 @@ async function ownMessage(context: AgentToolContext, messageId: string, notFound
+ 
+ async function createDraft(context: AgentToolContext, input: { to: string; cc?: string; subject: string; body: string; source?: typeof messages.$inferSelect }) {
+ 	await requireAccess(context, true);
+-	const formattedBody = formatAgentDraftBody(input.body);
+-	if (!formattedBody.text) throw new Error("Draft body is empty");
++
+ 	const db = getDb(context.env);
+ 	const [mailbox] = await db.select({ localPart: mailboxes.localPart, hostname: domains.hostname }).from(mailboxes).innerJoin(domains, eq(mailboxes.domainId, domains.id)).where(eq(mailboxes.id, context.mailboxId)).limit(1);
+ 	if (!mailbox) throw new Error("Mailbox not found");
+ 	const sender = await getAuthorizedSenderAddress(context.env, { userId: context.user.id, mailboxId: context.mailboxId, from: `${mailbox.localPart}@${mailbox.hostname}` });
++	const formattedBody = formatAgentDraftBody(input.body, context.env.AGENT_WHATSAPP_CTA, sender.fromAddr);
++	if (!formattedBody.text) throw new Error("Draft body is empty");
+ 	const source = input.source;
+ 	const references = source ? buildReplyReferences(parseMessageIdList(source.references), source.providerMessageId) : [];
+ 	const draftId = newId("msg");
+diff --git a/src/lib/agent/whatsapp-cta.ts b/src/lib/agent/whatsapp-cta.ts
+new file mode 100644
+index 0000000..4ace248
+--- /dev/null
++++ b/src/lib/agent/whatsapp-cta.ts
+@@ -0,0 +1,35 @@
++// Optional deployment-specific CTA for agent-authored plain prose. No arbitrary HTML or links
++// supplied by the agent can become markup. Without a valid configuration, leave every line alone.
++type WhatsAppCtaConfig = { fromDomain: string; phone: string; imageUrl: string };
++const escape = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
++function config(raw: string | undefined, sender: string): WhatsAppCtaConfig | null {
++  if (!raw || raw.length > 2048) return null;
++  try {
++    const value = JSON.parse(raw) as Partial<WhatsAppCtaConfig>;
++    if (typeof value.fromDomain !== "string" || typeof value.phone !== "string" || typeof value.imageUrl !== "string") return null;
++    const domain = value.fromDomain.toLowerCase();
++    if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(domain) || !/^\d{7,15}$/.test(value.phone)) return null;
++    // Real sender is already checked by MailOS, not supplied by the body.
++    const senderAddress = (sender.match(/<([^<>]+)>\s*$/)?.[1] ?? sender).trim().toLowerCase();
++    if (!senderAddress.endsWith("@" + domain)) return null;
++    const img = new URL(value.imageUrl);
++    if (img.protocol !== "https:" || img.username || img.password || img.port || img.search || img.hash ||
++      !(img.hostname === domain || img.hostname.endsWith("." + domain)) || !/\.png$/i.test(img.pathname)) return null;
++    return { fromDomain: domain, phone: value.phone, imageUrl: img.href };
++  } catch { return null; }
++}
++export function trustedWhatsAppCtaHtml(line: string, raw: string | undefined, sender: string): string | null {
++  const cfg = config(raw, sender);
++  if (!cfg || !line.startsWith("Prefer WhatsApp? ")) return null;
++  try {
++    const rawHref = line.slice("Prefer WhatsApp? ".length);
++    if (!rawHref || rawHref.length > 2400 || /\s/.test(rawHref)) return null;
++    const url = new URL(rawHref);
++    if (url.protocol !== "https:" || url.hostname !== "wa.me" || url.username || url.password || url.port || url.hash || url.pathname !== "/" + cfg.phone) return null;
++    if ([...url.searchParams.keys()].length !== 1 || !url.searchParams.has("text")) return null;
++    const message = url.searchParams.get("text") ?? "";
++    if (!message.trim() || message.length > 500 || /[\x00-\x1f\x7f]/.test(message)) return null;
++    const href = escape(url.href), img = escape(cfg.imageUrl);
++    return `<div style="margin:10px 0 4px;"><a href="${href}" target="_blank" style="text-decoration:none;display:inline-block;color:#143e34;"><img src="${img}" width="300" height="72" alt="Message us on WhatsApp" style="display:block;width:300px;max-width:100%;height:auto;border:0;" /></a><div style="font:12px Arial,sans-serif;margin-top:2px;"><a href="${href}" style="color:#00776b;text-decoration:underline;">Open WhatsApp chat</a></div></div>`;
++  } catch { return null; }
++}
+diff --git a/src/lib/email/draft-idempotency.ts b/src/lib/email/draft-idempotency.ts
+new file mode 100644
+index 0000000..aa0e696
+--- /dev/null
++++ b/src/lib/email/draft-idempotency.ts
+@@ -0,0 +1,14 @@
++// Stable outgoing record identity for a saved draft. The primary-key constraint,
++// not a read-then-write lock or client state, is the cross-request arbiter.
++export async function draftDeliveryMessageId(userId: string, draftId: string): Promise<string> {
++	const bytes = new TextEncoder().encode(JSON.stringify(["mailos-draft-send-v1", userId, draftId]));
++	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
++	return "msg_dsend_" + Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
++}
++
++export class DraftAlreadySubmittedError extends Error {
++	constructor() {
++		super("This draft already has a delivery record. Check Sent or Scheduled before creating any new message.");
++		this.name = "DraftAlreadySubmittedError";
++	}
++}
+diff --git a/src/lib/email/send.ts b/src/lib/email/send.ts
+index 0389cdf..0a7d83c 100644
+--- a/src/lib/email/send.ts
++++ b/src/lib/email/send.ts
+@@ -2,6 +2,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
+ import { getDb } from "@/db";
+ import { messages, outboundJobs } from "@/db/schema";
+ import { newId } from "@/lib/ids";
++import { draftDeliveryMessageId, DraftAlreadySubmittedError } from "@/lib/email/draft-idempotency";
+ import { buildSnippet } from "@/lib/email/parse";
+ import { dispatchWebhooks } from "@/lib/email/webhooks";
+ import { upsertContactFromAddress } from "@/lib/contacts/service";
+@@ -25,6 +26,8 @@ import { getBranding } from "@/lib/branding/service";
+ 
+ export type SendEmailInput = {
+ 	userId: string;
++	/** Server-authorized source draft; never taken from generic email request fields. */
++	sourceDraftId?: string;
+ 	from: string;
+ 	/** One header-style list or an array; each entry may carry a display name. */
+ 	to: string | string[];
+@@ -112,6 +115,11 @@ export async function sendEmail(
+ ): Promise<SendEmailResult> {
+ 	const db = getDb(env);
+ 	const sender = await getAuthorizedSenderAddress(env, request);
++	const messageId = request.sourceDraftId ? await draftDeliveryMessageId(request.userId, request.sourceDraftId) : newId("msg");
++	if (request.sourceDraftId) {
++		const [existing] = await db.select({ id: messages.id }).from(messages).where(and(eq(messages.id, messageId), eq(messages.userId, request.userId))).limit(1);
++		if (existing) throw new DraftAlreadySubmittedError();
++	}
+ 	let input = request;
+ 	if (input.inReplyTo) {
+ 		// The answered email decides the conversation: the id a page or a draft holds may be from before that email moved.
+@@ -151,7 +159,6 @@ export async function sendEmail(
+ 		throw new Error("Headers exceed Cloudflare's 16 KB limit");
+ 	}
+ 
+-	const messageId = newId("msg");
+ 	const requestedSchedule = input.scheduledAt ? new Date(input.scheduledAt) : null;
+ 	const userScheduledAt = requestedSchedule && (requestedSchedule.getTime() > Date.now() || input.campaignRecipientId)
+ 		? requestedSchedule
+@@ -162,25 +169,35 @@ export async function sendEmail(
+ 	const snippet = buildSnippet(input.text ?? null, input.html ?? null);
+ 	const toAddr = joinEmailAddressList(to);
+ 
+-	await db.insert(messages).values({
+-		id: messageId,
+-		userId: input.userId,
+-		mailboxId: sender.mailboxId,
+-		direction: "outbound",
+-		fromAddr: sender.fromAddr,
+-		toAddr,
+-		ccAddr: cc.length ? joinEmailAddressList(cc) : null,
+-		bccAddr: bcc.length ? joinEmailAddressList(bcc) : null,
+-		subject: input.subject,
+-		snippet,
+-		textBody: input.text ?? null,
+-		htmlBody: input.html ?? null,
+-		status: "queued",
+-		read: true,
+-		threadId: input.threadId ?? null,
+-		inReplyTo,
+-		references: references.length ? references.join(" ") : null,
+-	});
++	try {
++		await db.insert(messages).values({
++			id: messageId,
++			userId: input.userId,
++			mailboxId: sender.mailboxId,
++			direction: "outbound",
++			fromAddr: sender.fromAddr,
++			toAddr,
++			ccAddr: cc.length ? joinEmailAddressList(cc) : null,
++			bccAddr: bcc.length ? joinEmailAddressList(bcc) : null,
++			subject: input.subject,
++			snippet,
++			textBody: input.text ?? null,
++			htmlBody: input.html ?? null,
++			status: "queued",
++			read: true,
++			threadId: input.threadId ?? null,
++			inReplyTo,
++			references: references.length ? references.join(" ") : null,
++		});
++	} catch (error) {
++		// A plain INSERT deliberately relies on the actual unique primary key
++		// in every database dialect. A previous existence check is not a lock.
++		if (input.sourceDraftId) {
++			const [existing] = await db.select({ id: messages.id }).from(messages).where(and(eq(messages.id, messageId), eq(messages.userId, input.userId))).limit(1);
++			if (existing) throw new DraftAlreadySubmittedError();
++		}
++		throw error;
++	}
+ 	try {
+ 		const stored = await storeMessageAttachments(env, messageId, attachments);
+ 		stored.forEach((attachment, index) => { attachments[index].storageId = attachment.id; });
+diff --git a/src/lib/mcp/send-tools.ts b/src/lib/mcp/send-tools.ts
+index 0f8e66b..bffe50f 100644
+--- a/src/lib/mcp/send-tools.ts
++++ b/src/lib/mcp/send-tools.ts
+@@ -15,6 +15,7 @@ import { createCampaign, getCampaign, listCampaigns, sendCampaignTest, setCampai
+ import { loadMessageAttachmentContents } from "@/lib/email/attachments";
+ import { rescheduleScheduledSend } from "@/lib/email/scheduled";
+ import { enqueueOutboundJob, sendEmail } from "@/lib/email/send";
++import { DraftAlreadySubmittedError } from "@/lib/email/draft-idempotency";
+ import { findReplyParent } from "@/lib/email/threading";
+ import { getMailboxAccessLevel, listAccessibleMailboxes } from "@/lib/mailboxes/access";
+ import type { CampaignSchedule } from "@/lib/campaigns/schedule";
+@@ -98,14 +99,14 @@ export function registerSendTools(server: McpServer, env: CloudflareEnv, princip
+ 			if (!claimed.length) return output({ error: "This draft is already being sent" }, true);
+ 			try {
+ 				const result = await sendEmail(env, {
+-					userId: principal.user.id, mailboxId, from: draft.fromAddr, to: draft.toAddr, cc: draft.ccAddr || undefined, bcc: draft.bccAddr || undefined,
++					userId: principal.user.id, sourceDraftId: draft.id, mailboxId, from: draft.fromAddr, to: draft.toAddr, cc: draft.ccAddr || undefined, bcc: draft.bccAddr || undefined,
+ 					subject: draft.subject || "(no subject)", text: draft.textBody || undefined, html: draft.htmlBody || undefined,
+ 					inReplyTo: draft.inReplyTo, references: draft.references, threadId: draft.threadId,
+ 					attachments: await loadMessageAttachmentContents(env, draft.id), scheduledAt, publicOrigin: baseUrl,
+ 				});
+ 				return output({ status: result.scheduled ? "scheduled" : "sent", messageId: result.messageId, scheduledAt: result.scheduledAt ?? null });
+ 			} catch (error) {
+-				await db.update(messages).set({ status: "draft" }).where(and(eq(messages.id, draft.id), eq(messages.status, "trash")));
++				if (!(error instanceof DraftAlreadySubmittedError)) await db.update(messages).set({ status: "draft" }).where(and(eq(messages.id, draft.id), eq(messages.status, "trash")));
+ 				return failure(error, "Send failed");
+ 			}
+ 		});
+diff --git a/tests/agent-email-tools.test.mjs b/tests/agent-email-tools.test.mjs
+index 7839107..4d31104 100644
+--- a/tests/agent-email-tools.test.mjs
++++ b/tests/agent-email-tools.test.mjs
+@@ -98,6 +98,18 @@ test("assistant reads mail, creates an editable reply draft, and invokes tools t
+ 	assert.equal(database.db.prepare("SELECT count(*) AS count FROM agent_send_approvals").get().count, 0);
+ 	const newDraft = await runEmailTool(context, "draft_email", { to: "customer@example.net", subject: "Follow up", body: "Hello again." });
+ 	assert.equal(database.db.prepare("SELECT status FROM messages WHERE id = ?").get(newDraft.draftId).status, "draft");
++	const ctaLine = "Prefer WhatsApp? https://wa.me/923400298892?text=Hi%20Owner";
++	const ctaBody = "Hi team,\n\n" + ctaLine + "\n\nRegards, Owner";
++	const ctaEnv = { ...env, AGENT_WHATSAPP_CTA: JSON.stringify({fromDomain: "example.com", phone: "923400298892", imageUrl: "https://example.com/assets/frost.png"}) };
++	const ctaDraft = await runEmailTool({ ...direct, env: ctaEnv }, "draft_email", { to: "customer@example.net", subject: "CTA proof", body: ctaBody });
++	const ctaSaved = database.db.prepare("SELECT text_body, html_body, status FROM messages WHERE id = ?").get(ctaDraft.draftId);
++	assert.equal(ctaSaved.text_body, ctaBody);
++	assert.match(ctaSaved.html_body, /<img src="https:\/\/example\.com\/assets\/frost\.png"/);
++	assert.match(ctaSaved.html_body, /Open WhatsApp chat/);
++	assert.equal(ctaSaved.status, "draft");
++	assert.equal(database.db.prepare("SELECT count(*) AS count FROM agent_send_approvals").get().count, 0);
++	await runEmailTool(direct, "discard_draft", { draftId: ctaDraft.draftId, expectedRevision: 1 });
++
+ 	const pendingDiscard = await runEmailTool(context, "discard_draft", { draftId: newDraft.draftId, expectedRevision: 1 });
+ 	assert.equal(pendingDiscard.status, "pending_approval");
+ 	assert.ok(database.db.prepare("SELECT id FROM messages WHERE id = ?").get(newDraft.draftId));
+diff --git a/tests/agent-whatsapp-cta.test.mjs b/tests/agent-whatsapp-cta.test.mjs
+new file mode 100644
+index 0000000..1c4b80a
+--- /dev/null
++++ b/tests/agent-whatsapp-cta.test.mjs
+@@ -0,0 +1,35 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { trustedWhatsAppCtaHtml } from "../src/lib/agent/whatsapp-cta.ts";
++const c = JSON.stringify({fromDomain:"example.com",phone:"923400298892",imageUrl:"https://example.com/assets/frost.png"});
++const s = "Owner <owner@example.com>";
++const line = "Prefer WhatsApp? https://wa.me/923400298892?text=Hi%20there%20%26%20welcome";
++test("exact opt-in CTA generates safe linked branded image and independent fallback",()=>{
++ const x=trustedWhatsAppCtaHtml(line,c,s);
++ assert.match(x,/https:\/\/example\.com\/assets\/frost\.png/);
++ assert.equal((x.match(/href="https:\/\/wa\.me\/923400298892\?text=Hi%20there%20%26%20welcome"/g)||[]).length,2);
++ assert.match(x,/alt="Message us on WhatsApp"/);
++ assert.match(x,/Open WhatsApp chat/);
++});
++test("absent config, unrelated line, or different sender leave normal mail unchanged",()=>{
++ for(const [l,config,sender] of [[line,undefined,s],["Visit https://wa.me/923400298892?text=Hi",c,s],[line,c,"owner@other.com"],[line,c,"owner@sub.example.com"],[line,"{}",s]]) assert.equal(trustedWhatsAppCtaHtml(l,config,sender),null);
++});
++test("invalid or different targets are never transformed",()=>{
++ for(const bad of ["https://wa.me/1111111111?text=Hi","https://wa.me.evil.example/923400298892?text=Hi","https://wa.me/923400298892?text=Hi&redirect=https://evil.example","https://wa.me/923400298892?text=Hi&text=Other","https://wa.me/923400298892?text=Hi%0aB","https://wa.me/923400298892?text=","https://wa.me/923400298892?text=Hi#x","http://wa.me/923400298892?text=Hi","https://wa.me/923400298892?text=Hi more","https://evil.example@wa.me/923400298892?text=Hi"]) assert.equal(trustedWhatsAppCtaHtml("Prefer WhatsApp? "+bad,c,s),null);
++});
++test("image configuration rejects other hosts, protocols, queries and non-PNGs",()=>{
++ for(const imageUrl of ["https://example.com.evil.example/x.png","http://example.com/x.png","https://example.com/x.svg","https://example.com/x.png?track=1","https://example.com/x.png#x"]) assert.equal(trustedWhatsAppCtaHtml(line,JSON.stringify({fromDomain:"example.com",phone:"923400298892",imageUrl}),s),null)
++});
++test("recipient-provided quote/markup remains only percent-encoded URL content",()=>{
++ const input="Prefer WhatsApp? https://wa.me/923400298892?text="+encodeURIComponent('Hi "><script>alert(1)</script>');
++ const x=trustedWhatsAppCtaHtml(input,c,s); assert.ok(x); assert.doesNotMatch(x,/<script>|onerror=/i);
++});
++test("create and edit paths use authorized sender and optional config; plaintext unaffected",()=>{
++ const formatter=readFileSync(new URL("../src/lib/agent/draft-format.ts",import.meta.url),"utf8");
++ const create=readFileSync(new URL("../src/lib/agent/tools.ts",import.meta.url),"utf8");
++ const edit=readFileSync(new URL("../src/lib/agent/edit-draft.ts",import.meta.url),"utf8");
++ assert.match(formatter,/matching\.filter\(Boolean\)\.length === 1/); assert.match(formatter,/return \{ text, html \}/);
++ assert.match(create,/formatAgentDraftBody\(input.body, context.env.AGENT_WHATSAPP_CTA, sender.fromAddr\)/);
++ assert.match(edit,/formatAgentDraftBody\(input.body, context.env.AGENT_WHATSAPP_CTA, fromAddr\)/);
++});
+diff --git a/tests/messages-route-performance.test.mjs b/tests/messages-route-performance.test.mjs
+index 22d2723..760aa6f 100644
+--- a/tests/messages-route-performance.test.mjs
++++ b/tests/messages-route-performance.test.mjs
+@@ -21,6 +21,7 @@ const mocks = {
+ await build({
+ 	entryPoints: {
+ 		route: join(root, "src/app/api/messages/route.ts"),
++		counts: join(root, "src/app/api/messages/counts/route.ts"),
+ 		database: join(root, "server/runtime/sqlite-database.ts"),
+ 		migrate: join(root, "server/runtime/migrate.ts"),
+ 	},
+@@ -42,6 +43,7 @@ await build({
+ 	}],
+ });
+ const { GET } = await import(pathToFileURL(join(outDir, "route.mjs")).href);
++const { GET: GETCounts } = await import(pathToFileURL(join(outDir, "counts.mjs")).href);
+ const { SqliteDatabase } = await import(pathToFileURL(join(outDir, "database.mjs")).href);
+ const { applyMigrations } = await import(pathToFileURL(join(outDir, "migrate.mjs")).href);
+ const request = (query = "") => new Request(`https://mail.example/api/messages?${query}`);
+@@ -262,3 +264,14 @@ test("empty pages preserve total and skip unnecessary thread and scheduled reads
+ 	assert.ok(!f.started.includes("jobs"));
+ 	assert.ok(!f.started.some((label) => label.startsWith("contacts:")));
+ });
++
++
++test("mailbox counts collapse historical snoozes and preserve private/queued folder isolation",async(t)=>{
++ const f=await fixture(t);
++ for(let i=0;i<120;i++){f.message(`past-${i}`);f.database.db.prepare("UPDATE messages SET snoozed_until=? WHERE id=?").run(100+i,`past-${i}`);}
++ f.message("future");f.database.db.prepare("UPDATE messages SET snoozed_until=? WHERE id='future'").run(4102444800);
++ f.message("other-private",{mailbox:"private",user:"other"});schedule(f);
++ const response=await GETCounts(request("mailboxId=mine"));assert.equal(response.status,200);const {counts}=await response.json();
++ assert.equal(counts.folders.inbox.total,120);assert.equal(counts.folders.inbox.unread,120);assert.equal(counts.folders.snoozed.total,1);assert.equal(counts.folders.scheduled.total,1);
++ assert.equal(counts.mailboxes[0].total,122);assert.equal((await GETCounts(request("mailboxId=private"))).status,404);
++});
+diff --git a/tests/outbound-queue.test.mjs b/tests/outbound-queue.test.mjs
+index 584c033..df38f38 100644
+--- a/tests/outbound-queue.test.mjs
++++ b/tests/outbound-queue.test.mjs
+@@ -440,3 +440,38 @@ test("FCM freshness matches only the exact authorized registration and expires",
+ 	raw.prepare("UPDATE push_devices SET updated_at = ?").run(now - 13 * 3600);
+ 	assert.equal(await app.hasFreshFcmRegistration(env,input),false);
+ });
++
++test("two concurrent saved-draft sends create only one durable delivery and one provider call", async (t) => {
++	const { env, raw, delivered } = await createFixture(t);
++	const input = { userId: "u1", mailboxId: "mb1", from: "kevin@example.com", to: "anna@example.org", subject: "Offer", text: "Hello", sourceDraftId: "draft-one" };
++	const results = await Promise.allSettled([app.sendEmail(env, input), app.sendEmail(env, input)]);
++	assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
++	const failure = results.find((r) => r.status === "rejected");
++	assert.match(failure.reason.message, /already has a delivery record/);
++	assert.equal(delivered.length, 1);
++	assert.equal(raw.prepare("SELECT count(*) AS n FROM outbound_jobs").get().n, 1);
++	assert.equal(raw.prepare("SELECT count(*) AS n FROM messages WHERE status = 'sent'").get().n, 1);
++	await assert.rejects(app.sendEmail(env, input), /already has a delivery record/);
++	assert.equal(delivered.length, 1);
++});
++
++test("same payload from intentionally distinct saved drafts remains sendable", async (t) => {
++	const { env, delivered } = await createFixture(t);
++	const input = { userId: "u1", mailboxId: "mb1", from: "kevin@example.com", to: "anna@example.org", subject: "Offer", text: "Hello" };
++	const a = await app.sendEmail(env, {...input, sourceDraftId: "draft-a"});
++	const b = await app.sendEmail(env, {...input, sourceDraftId: "draft-b"});
++	assert.notEqual(a.messageId, b.messageId);
++	assert.equal(delivered.length, 2);
++});
++
++test("an ambiguous provider error cannot be retried from the same saved draft", async (t) => {
++	const { env, raw, delivered } = await createFixture(t);
++	let handoffs = 0;
++	env.EMAIL.send = async () => { handoffs++; throw new Error("transport response lost"); };
++	const input = { userId: "u1", mailboxId: "mb1", from: "kevin@example.com", to: "anna@example.org", subject: "Offer", text: "Hello", sourceDraftId: "draft-uncertain" };
++	await assert.rejects(app.sendEmail(env, input), /transport response lost/);
++	assert.equal(handoffs, 1);
++	await assert.rejects(app.sendEmail(env, input), /already has a delivery record/);
++	assert.equal(handoffs, 1);
++	assert.equal(raw.prepare("SELECT count(*) AS n FROM outbound_jobs").get().n, 1);
++});
