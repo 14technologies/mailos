@@ -1,0 +1,395 @@
+diff --git a/public/locales/ar.json b/public/locales/ar.json
+--- a/public/locales/ar.json
++++ b/public/locales/ar.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "جارٍ تحميل الرسائل…",
+ 	"list.emptyHint": "سيظهر البريد الجديد هنا فور وصوله.",
+ 	"list.loadingMoreFailed": "تعذّر تحميل المزيد من الرسائل. جرّب التحديث.",
++	"list.loadFailed": "تعذّر على MailOS تحميل الرسائل الآن. لم يطرأ أي تغيير على صندوق بريدك. جرّب التحديث بعد قليل.",
+ 	"list.refresh": "تحديث الرسائل",
+ 	"list.draft": "مسودة",
+ 	"list.unknownSender": "مرسل غير معروف",
+diff --git a/public/locales/bn.json b/public/locales/bn.json
+--- a/public/locales/bn.json
++++ b/public/locales/bn.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "বার্তা লোড হচ্ছে…",
+ 	"list.emptyHint": "নতুন মেল আসার সঙ্গে সঙ্গে এখানে দেখা যাবে।",
+ 	"list.loadingMoreFailed": "আরও বার্তা লোড করা যায়নি। রিফ্রেশ করে দেখুন।",
++	"list.loadFailed": "MailOS এই মুহূর্তে বার্তাগুলি লোড করতে পারেনি। আপনার মেইলবক্সে কোনো পরিবর্তন হয়নি। একটু পরে রিফ্রেশ করে দেখুন।",
+ 	"list.refresh": "বার্তা রিফ্রেশ করুন",
+ 	"list.draft": "ড্রাফট",
+ 	"list.unknownSender": "অজানা প্রেরক",
+diff --git a/public/locales/de.json b/public/locales/de.json
+--- a/public/locales/de.json
++++ b/public/locales/de.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Nachrichten werden geladen…",
+ 	"list.emptyHint": "Neue E-Mails erscheinen hier, sobald sie eintreffen.",
+ 	"list.loadingMoreFailed": "Weitere Nachrichten konnten nicht geladen werden. Bitte aktualisieren Sie die Seite.",
++	"list.loadFailed": "MailOS konnte die Nachrichten gerade nicht laden. Ihr Postfach wurde nicht verändert. Bitte aktualisieren Sie die Seite in einem Moment erneut.",
+ 	"list.refresh": "Nachrichten aktualisieren",
+ 	"list.draft": "Entwurf",
+ 	"list.unknownSender": "Unbekannter Absender",
+diff --git a/public/locales/es.json b/public/locales/es.json
+--- a/public/locales/es.json
++++ b/public/locales/es.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Cargando mensajes…",
+ 	"list.emptyHint": "El correo nuevo aparecerá aquí en cuanto llegue.",
+ 	"list.loadingMoreFailed": "No se pudieron cargar más mensajes. Prueba a actualizar.",
++	"list.loadFailed": "MailOS no pudo cargar los mensajes en este momento. Tu buzón no se ha modificado. Prueba a actualizar dentro de un momento.",
+ 	"list.refresh": "Actualizar mensajes",
+ 	"list.draft": "Borrador",
+ 	"list.unknownSender": "Remitente desconocido",
+diff --git a/public/locales/fa.json b/public/locales/fa.json
+--- a/public/locales/fa.json
++++ b/public/locales/fa.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "در حال بارگیری پیام‌ها…",
+ 	"list.emptyHint": "ایمیل‌های جدید به‌محض رسیدن اینجا نمایش داده می‌شوند.",
+ 	"list.loadingMoreFailed": "بارگیری پیام‌های بیشتر ممکن نشد. صفحه را تازه کنید.",
++	"list.loadFailed": "MailOS در حال حاضر نتوانست پیام‌ها را بارگیری کند. صندوق پستی شما تغییری نکرده است. کمی بعد صفحه را تازه کنید.",
+ 	"list.refresh": "تازه‌سازی پیام‌ها",
+ 	"list.draft": "پیش‌نویس",
+ 	"list.unknownSender": "فرستنده ناشناس",
+diff --git a/public/locales/fr.json b/public/locales/fr.json
+--- a/public/locales/fr.json
++++ b/public/locales/fr.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Chargement des messages…",
+ 	"list.emptyHint": "Les nouveaux e-mails apparaîtront ici dès leur arrivée.",
+ 	"list.loadingMoreFailed": "Impossible de charger plus de messages. Essayez d’actualiser.",
++	"list.loadFailed": "MailOS n’a pas pu charger les messages pour le moment. Votre boîte mail n’a pas été modifiée. Essayez d’actualiser dans un instant.",
+ 	"list.refresh": "Actualiser les messages",
+ 	"list.draft": "Brouillon",
+ 	"list.unknownSender": "Expéditeur inconnu",
+diff --git a/public/locales/gu.json b/public/locales/gu.json
+--- a/public/locales/gu.json
++++ b/public/locales/gu.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "સંદેશા લોડ થઈ રહ્યા છે…",
+ 	"list.emptyHint": "નવો મેઇલ આવતાં જ અહીં દેખાશે.",
+ 	"list.loadingMoreFailed": "વધુ સંદેશા લોડ કરી શકાયા નથી. રિફ્રેશ કરી જુઓ.",
++	"list.loadFailed": "MailOS હમણાં સંદેશા લોડ કરી શક્યું નથી. તમારા મેલબૉક્સમાં કોઈ ફેરફાર થયો નથી. થોડી વાર પછી રિફ્રેશ કરી જુઓ.",
+ 	"list.refresh": "સંદેશા રિફ્રેશ કરો",
+ 	"list.draft": "ડ્રાફ્ટ",
+ 	"list.unknownSender": "અજાણ્યો મોકલનાર",
+diff --git a/public/locales/ha.json b/public/locales/ha.json
+--- a/public/locales/ha.json
++++ b/public/locales/ha.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Ana loda saƙonni…",
+ 	"list.emptyHint": "Sabbin saƙonni za su bayyana a nan da zarar sun iso.",
+ 	"list.loadingMoreFailed": "Ba a iya loda ƙarin saƙonni ba. Gwada sabuntawa.",
++	"list.loadFailed": "MailOS bai iya loda saƙonnin a yanzu ba. Ba a canza akwatin saƙonka ba. Gwada sabuntawa nan da ɗan lokaci.",
+ 	"list.refresh": "Sabunta saƙonni",
+ 	"list.draft": "Daftari",
+ 	"list.unknownSender": "Mai aikawa wanda ba a sani ba",
+diff --git a/public/locales/hi.json b/public/locales/hi.json
+--- a/public/locales/hi.json
++++ b/public/locales/hi.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "संदेश लोड हो रहे हैं…",
+ 	"list.emptyHint": "नया मेल आते ही यहाँ दिखाई देगा।",
+ 	"list.loadingMoreFailed": "और संदेश लोड नहीं हो सके। रीफ़्रेश करके देखें।",
++	"list.loadFailed": "MailOS अभी संदेश लोड नहीं कर सका। आपके मेलबॉक्स में कोई बदलाव नहीं हुआ है। थोड़ी देर बाद रीफ़्रेश करके देखें।",
+ 	"list.refresh": "संदेश रीफ़्रेश करें",
+ 	"list.draft": "ड्राफ़्ट",
+ 	"list.unknownSender": "अज्ञात प्रेषक",
+diff --git a/public/locales/id.json b/public/locales/id.json
+--- a/public/locales/id.json
++++ b/public/locales/id.json
+@@ -220,6 +220,7 @@
+ 	"list.loading": "Memuat pesan…",
+ 	"list.emptyHint": "Email baru akan muncul di sini begitu tiba.",
+ 	"list.loadingMoreFailed": "Tidak dapat memuat pesan lainnya. Coba muat ulang.",
++	"list.loadFailed": "MailOS tidak dapat memuat pesan saat ini. Kotak surat Anda tidak diubah. Coba muat ulang sebentar lagi.",
+ 	"list.refresh": "Muat ulang pesan",
+ 	"list.draft": "Draf",
+ 	"list.unknownSender": "Pengirim tidak dikenal",
+diff --git a/public/locales/it.json b/public/locales/it.json
+--- a/public/locales/it.json
++++ b/public/locales/it.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Caricamento dei messaggi…",
+ 	"list.emptyHint": "La nuova posta apparirà qui non appena arriva.",
+ 	"list.loadingMoreFailed": "Impossibile caricare altri messaggi. Prova ad aggiornare.",
++	"list.loadFailed": "MailOS non è riuscito a caricare i messaggi in questo momento. La tua casella non è stata modificata. Prova ad aggiornare tra poco.",
+ 	"list.refresh": "Aggiorna messaggi",
+ 	"list.draft": "Bozza",
+ 	"list.unknownSender": "Mittente sconosciuto",
+diff --git a/public/locales/ja.json b/public/locales/ja.json
+--- a/public/locales/ja.json
++++ b/public/locales/ja.json
+@@ -220,6 +220,7 @@
+ 	"list.loading": "メッセージを読み込み中…",
+ 	"list.emptyHint": "新着メールは届くとすぐにここに表示されます。",
+ 	"list.loadingMoreFailed": "これ以上メッセージを読み込めませんでした。更新してみてください。",
++	"list.loadFailed": "現在、MailOSはメッセージを読み込めませんでした。メールボックスには変更が加えられていません。少し時間を置いて更新してみてください。",
+ 	"list.refresh": "メッセージを更新",
+ 	"list.draft": "下書き",
+ 	"list.unknownSender": "不明な送信者",
+diff --git a/public/locales/kn.json b/public/locales/kn.json
+--- a/public/locales/kn.json
++++ b/public/locales/kn.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "ಸಂದೇಶಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…",
+ 	"list.emptyHint": "ಹೊಸ ಮೇಲ್ ಬಂದ ತಕ್ಷಣ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ.",
+ 	"list.loadingMoreFailed": "ಇನ್ನಷ್ಟು ಸಂದೇಶಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ. ರಿಫ್ರೆಶ್ ಮಾಡಿ ನೋಡಿ.",
++	"list.loadFailed": "MailOS ಗೆ ಈಗ ಸಂದೇಶಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ. ನಿಮ್ಮ ಮೇಲ್‌ಬಾಕ್ಸ್‌ನಲ್ಲಿ ಯಾವುದೇ ಬದಲಾವಣೆ ಆಗಿಲ್ಲ. ಸ್ವಲ್ಪ ಹೊತ್ತಿನ ನಂತರ ರಿಫ್ರೆಶ್ ಮಾಡಿ ನೋಡಿ.",
+ 	"list.refresh": "ಸಂದೇಶಗಳನ್ನು ರಿಫ್ರೆಶ್ ಮಾಡಿ",
+ 	"list.draft": "ಕರಡು",
+ 	"list.unknownSender": "ಅಪರಿಚಿತ ಕಳುಹಿಸುವವರು",
+diff --git a/public/locales/ko.json b/public/locales/ko.json
+--- a/public/locales/ko.json
++++ b/public/locales/ko.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "메시지를 불러오는 중…",
+ 	"list.emptyHint": "새 메일이 도착하면 바로 여기에 표시됩니다.",
+ 	"list.loadingMoreFailed": "메시지를 더 불러오지 못했습니다. 새로고침해 보세요.",
++	"list.loadFailed": "지금 MailOS에서 메시지를 불러오지 못했습니다. 메일함은 변경되지 않았습니다. 잠시 후 새로고침해 보세요.",
+ 	"list.refresh": "메시지 새로고침",
+ 	"list.draft": "임시보관",
+ 	"list.unknownSender": "알 수 없는 보낸사람",
+diff --git a/public/locales/ml.json b/public/locales/ml.json
+--- a/public/locales/ml.json
++++ b/public/locales/ml.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "സന്ദേശങ്ങൾ ലോഡ് ചെയ്യുന്നു…",
+ 	"list.emptyHint": "പുതിയ മെയിൽ എത്തിയാലുടൻ ഇവിടെ കാണാം.",
+ 	"list.loadingMoreFailed": "കൂടുതൽ സന്ദേശങ്ങൾ ലോഡ് ചെയ്യാനായില്ല. പുതുക്കി നോക്കുക.",
++	"list.loadFailed": "MailOS-ന് ഇപ്പോൾ സന്ദേശങ്ങൾ ലോഡ് ചെയ്യാനായില്ല. നിങ്ങളുടെ മെയിൽബോക്സിൽ മാറ്റമൊന്നും വരുത്തിയിട്ടില്ല. അൽപ്പസമയത്തിന് ശേഷം പുതുക്കി നോക്കുക.",
+ 	"list.refresh": "സന്ദേശങ്ങൾ പുതുക്കുക",
+ 	"list.draft": "കരട്",
+ 	"list.unknownSender": "അജ്ഞാത അയച്ചയാൾ",
+diff --git a/public/locales/mr.json b/public/locales/mr.json
+--- a/public/locales/mr.json
++++ b/public/locales/mr.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "संदेश लोड होत आहेत…",
+ 	"list.emptyHint": "नवीन मेल येताच येथे दिसेल.",
+ 	"list.loadingMoreFailed": "आणखी संदेश लोड करता आले नाहीत. रिफ्रेश करून पाहा.",
++	"list.loadFailed": "MailOS ला आत्ता संदेश लोड करता आले नाहीत. तुमच्या मेलबॉक्समध्ये कोणताही बदल झालेला नाही. थोड्या वेळाने रिफ्रेश करून पाहा.",
+ 	"list.refresh": "संदेश रिफ्रेश करा",
+ 	"list.draft": "मसुदा",
+ 	"list.unknownSender": "अज्ञात प्रेषक",
+diff --git a/public/locales/ms.json b/public/locales/ms.json
+--- a/public/locales/ms.json
++++ b/public/locales/ms.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Memuatkan mesej…",
+ 	"list.emptyHint": "Mel baharu akan muncul di sini sebaik sahaja tiba.",
+ 	"list.loadingMoreFailed": "Tidak dapat memuatkan lebih banyak mesej. Cuba muat semula.",
++	"list.loadFailed": "MailOS tidak dapat memuatkan mesej buat masa ini. Peti mel anda tidak diubah. Cuba muat semula sebentar lagi.",
+ 	"list.refresh": "Muat semula mesej",
+ 	"list.draft": "Draf",
+ 	"list.unknownSender": "Penghantar tidak diketahui",
+diff --git a/public/locales/nl.json b/public/locales/nl.json
+--- a/public/locales/nl.json
++++ b/public/locales/nl.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Berichten laden…",
+ 	"list.emptyHint": "Nieuwe mail verschijnt hier zodra hij binnenkomt.",
+ 	"list.loadingMoreFailed": "Kan geen berichten meer laden. Probeer te vernieuwen.",
++	"list.loadFailed": "MailOS kon de berichten zojuist niet laden. Je mailbox is niet gewijzigd. Probeer over een ogenblik te vernieuwen.",
+ 	"list.refresh": "Berichten vernieuwen",
+ 	"list.draft": "Concept",
+ 	"list.unknownSender": "Onbekende afzender",
+diff --git a/public/locales/pa.json b/public/locales/pa.json
+--- a/public/locales/pa.json
++++ b/public/locales/pa.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "ਸੁਨੇਹੇ ਲੋਡ ਹੋ ਰਹੇ ਹਨ…",
+ 	"list.emptyHint": "ਨਵੀਂ ਮੇਲ ਆਉਂਦੇ ਹੀ ਇੱਥੇ ਦਿਖਾਈ ਦੇਵੇਗੀ।",
+ 	"list.loadingMoreFailed": "ਹੋਰ ਸੁਨੇਹੇ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ। ਰਿਫ੍ਰੈਸ਼ ਕਰਕੇ ਦੇਖੋ।",
++	"list.loadFailed": "MailOS ਹੁਣੇ ਸੁਨੇਹੇ ਲੋਡ ਨਹੀਂ ਕਰ ਸਕਿਆ। ਤੁਹਾਡੇ ਮੇਲਬਾਕਸ ਵਿੱਚ ਕੋਈ ਤਬਦੀਲੀ ਨਹੀਂ ਹੋਈ ਹੈ। ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ ਰਿਫ੍ਰੈਸ਼ ਕਰਕੇ ਦੇਖੋ।",
+ 	"list.refresh": "ਸੁਨੇਹੇ ਰਿਫ੍ਰੈਸ਼ ਕਰੋ",
+ 	"list.draft": "ਡਰਾਫਟ",
+ 	"list.unknownSender": "ਅਣਜਾਣ ਭੇਜਣ ਵਾਲਾ",
+diff --git a/public/locales/pl.json b/public/locales/pl.json
+--- a/public/locales/pl.json
++++ b/public/locales/pl.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Wczytywanie wiadomości…",
+ 	"list.emptyHint": "Nowa poczta pojawi się tutaj, gdy tylko dotrze.",
+ 	"list.loadingMoreFailed": "Nie udało się wczytać kolejnych wiadomości. Spróbuj odświeżyć.",
++	"list.loadFailed": "MailOS nie mógł teraz wczytać wiadomości. Twoja skrzynka pocztowa nie została zmieniona. Spróbuj odświeżyć za chwilę.",
+ 	"list.refresh": "Odśwież wiadomości",
+ 	"list.draft": "Wersja robocza",
+ 	"list.unknownSender": "Nieznany nadawca",
+diff --git a/public/locales/pt-BR.json b/public/locales/pt-BR.json
+--- a/public/locales/pt-BR.json
++++ b/public/locales/pt-BR.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Carregando mensagens…",
+ 	"list.emptyHint": "Novos e-mails aparecerão aqui assim que chegarem.",
+ 	"list.loadingMoreFailed": "Não foi possível carregar mais mensagens. Tente atualizar.",
++	"list.loadFailed": "O MailOS não conseguiu carregar as mensagens agora. Sua caixa de correio não foi alterada. Tente atualizar daqui a pouco.",
+ 	"list.refresh": "Atualizar mensagens",
+ 	"list.draft": "Rascunho",
+ 	"list.unknownSender": "Remetente desconhecido",
+diff --git a/public/locales/pt-PT.json b/public/locales/pt-PT.json
+--- a/public/locales/pt-PT.json
++++ b/public/locales/pt-PT.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "A carregar mensagens…",
+ 	"list.emptyHint": "O correio novo aparece aqui assim que chegar.",
+ 	"list.loadingMoreFailed": "Não foi possível carregar mais mensagens. Tente atualizar.",
++	"list.loadFailed": "O MailOS não conseguiu carregar as mensagens neste momento. A sua caixa de correio não foi alterada. Tente atualizar daqui a instantes.",
+ 	"list.refresh": "Atualizar mensagens",
+ 	"list.draft": "Rascunho",
+ 	"list.unknownSender": "Remetente desconhecido",
+diff --git a/public/locales/ru.json b/public/locales/ru.json
+--- a/public/locales/ru.json
++++ b/public/locales/ru.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Загрузка сообщений…",
+ 	"list.emptyHint": "Новые письма появятся здесь сразу после получения.",
+ 	"list.loadingMoreFailed": "Не удалось загрузить другие сообщения. Обновите страницу.",
++	"list.loadFailed": "MailOS не удалось загрузить сообщения. Ваш почтовый ящик не изменился. Попробуйте обновить страницу через некоторое время.",
+ 	"list.refresh": "Обновить сообщения",
+ 	"list.draft": "Черновик",
+ 	"list.unknownSender": "Неизвестный отправитель",
+diff --git a/public/locales/si.json b/public/locales/si.json
+--- a/public/locales/si.json
++++ b/public/locales/si.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "පණිවිඩ පූරණය වෙමින්…",
+ 	"list.emptyHint": "නව තැපෑල ලැබුණු වහාම මෙහි පෙන්වයි.",
+ 	"list.loadingMoreFailed": "තවත් පණිවිඩ පූරණය කළ නොහැකි විය. නැවුම් කර බලන්න.",
++	"list.loadFailed": "MailOS හට මේ මොහොතේ පණිවිඩ පූරණය කිරීමට නොහැකි විය. ඔබගේ තැපැල් පෙට්ටිය වෙනස් කර නැත. මඳ වේලාවකට පසු නැවුම් කර බලන්න.",
+ 	"list.refresh": "පණිවිඩ නැවුම් කරන්න",
+ 	"list.draft": "කෙටුම්පත",
+ 	"list.unknownSender": "නොදන්නා යවන්නා",
+diff --git a/public/locales/sw.json b/public/locales/sw.json
+--- a/public/locales/sw.json
++++ b/public/locales/sw.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Inapakia ujumbe…",
+ 	"list.emptyHint": "Barua mpya itaonekana hapa mara tu inapofika.",
+ 	"list.loadingMoreFailed": "Imeshindwa kupakia ujumbe zaidi. Jaribu kuonyesha upya.",
++	"list.loadFailed": "MailOS haikuweza kupakia ujumbe kwa sasa. Kisanduku chako cha barua hakijabadilishwa. Jaribu kuonyesha upya baada ya muda mfupi.",
+ 	"list.refresh": "Onyesha upya ujumbe",
+ 	"list.draft": "Rasimu",
+ 	"list.unknownSender": "Mtumaji asiyejulikana",
+diff --git a/public/locales/ta.json b/public/locales/ta.json
+--- a/public/locales/ta.json
++++ b/public/locales/ta.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "செய்திகள் ஏற்றப்படுகின்றன…",
+ 	"list.emptyHint": "புதிய அஞ்சல் வந்தவுடன் இங்கே தோன்றும்.",
+ 	"list.loadingMoreFailed": "மேலும் செய்திகளை ஏற்ற இயலவில்லை. புதுப்பித்துப் பார்க்கவும்.",
++	"list.loadFailed": "MailOS-ஆல் இப்போது செய்திகளை ஏற்ற இயலவில்லை. உங்கள் அஞ்சல் பெட்டியில் எந்த மாற்றமும் செய்யப்படவில்லை. சிறிது நேரம் கழித்து புதுப்பித்துப் பார்க்கவும்.",
+ 	"list.refresh": "செய்திகளைப் புதுப்பி",
+ 	"list.draft": "வரைவு",
+ 	"list.unknownSender": "தெரியாத அனுப்புநர்",
+diff --git a/public/locales/te.json b/public/locales/te.json
+--- a/public/locales/te.json
++++ b/public/locales/te.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "సందేశాలు లోడ్ అవుతున్నాయి…",
+ 	"list.emptyHint": "కొత్త మెయిల్ రాగానే ఇక్కడ కనిపిస్తుంది.",
+ 	"list.loadingMoreFailed": "మరిన్ని సందేశాలను లోడ్ చేయలేకపోయాం. రిఫ్రెష్ చేసి చూడండి.",
++	"list.loadFailed": "MailOS ప్రస్తుతం సందేశాలను లోడ్ చేయలేకపోయింది. మీ మెయిల్‌బాక్స్‌లో ఎలాంటి మార్పు జరగలేదు. కొద్దిసేపటి తర్వాత రిఫ్రెష్ చేసి చూడండి.",
+ 	"list.refresh": "సందేశాలను రిఫ్రెష్ చేయండి",
+ 	"list.draft": "డ్రాఫ్ట్",
+ 	"list.unknownSender": "తెలియని పంపినవారు",
+diff --git a/public/locales/th.json b/public/locales/th.json
+--- a/public/locales/th.json
++++ b/public/locales/th.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "กำลังโหลดข้อความ…",
+ 	"list.emptyHint": "อีเมลใหม่จะแสดงที่นี่ทันทีที่มาถึง",
+ 	"list.loadingMoreFailed": "โหลดข้อความเพิ่มเติมไม่ได้ ลองรีเฟรช",
++	"list.loadFailed": "ขณะนี้ MailOS ไม่สามารถโหลดข้อความได้ กล่องจดหมายของคุณไม่ได้ถูกเปลี่ยนแปลง ลองรีเฟรชอีกครั้งในอีกสักครู่",
+ 	"list.refresh": "รีเฟรชข้อความ",
+ 	"list.draft": "แบบร่าง",
+ 	"list.unknownSender": "ผู้ส่งที่ไม่รู้จัก",
+diff --git a/public/locales/tr.json b/public/locales/tr.json
+--- a/public/locales/tr.json
++++ b/public/locales/tr.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Mesajlar yükleniyor…",
+ 	"list.emptyHint": "Yeni postalar gelir gelmez burada görünür.",
+ 	"list.loadingMoreFailed": "Daha fazla mesaj yüklenemedi. Sayfayı yenilemeyi deneyin.",
++	"list.loadFailed": "MailOS şu anda mesajları yükleyemedi. Posta kutunuzda herhangi bir değişiklik yapılmadı. Biraz sonra sayfayı yenilemeyi deneyin.",
+ 	"list.refresh": "Mesajları yenile",
+ 	"list.draft": "Taslak",
+ 	"list.unknownSender": "Bilinmeyen gönderen",
+diff --git a/public/locales/uk.json b/public/locales/uk.json
+--- a/public/locales/uk.json
++++ b/public/locales/uk.json
+@@ -223,6 +223,7 @@
+ 	"list.loading": "Завантаження повідомлень…",
+ 	"list.emptyHint": "Нові листи з’являться тут одразу після надходження.",
+ 	"list.loadingMoreFailed": "Не вдалося завантажити інші повідомлення. Оновіть сторінку.",
++	"list.loadFailed": "MailOS не вдалося завантажити повідомлення зараз. Вашу поштову скриньку не було змінено. Спробуйте оновити сторінку за мить.",
+ 	"list.refresh": "Оновити повідомлення",
+ 	"list.draft": "Чернетка",
+ 	"list.unknownSender": "Невідомий відправник",
+diff --git a/public/locales/vi.json b/public/locales/vi.json
+--- a/public/locales/vi.json
++++ b/public/locales/vi.json
+@@ -220,6 +220,7 @@
+ 	"list.loading": "Đang tải thư…",
+ 	"list.emptyHint": "Thư mới sẽ xuất hiện ở đây ngay khi đến.",
+ 	"list.loadingMoreFailed": "Không thể tải thêm thư. Hãy thử làm mới.",
++	"list.loadFailed": "MailOS hiện không thể tải thư. Hộp thư của bạn không bị thay đổi. Hãy thử làm mới sau giây lát.",
+ 	"list.refresh": "Làm mới thư",
+ 	"list.draft": "Thư nháp",
+ 	"list.unknownSender": "Người gửi không xác định",
+diff --git a/public/locales/zh-CN.json b/public/locales/zh-CN.json
+--- a/public/locales/zh-CN.json
++++ b/public/locales/zh-CN.json
+@@ -220,6 +220,7 @@
+ 	"list.loading": "正在加载邮件…",
+ 	"list.emptyHint": "新邮件一到就会显示在这里。",
+ 	"list.loadingMoreFailed": "无法加载更多邮件，请尝试刷新。",
++	"list.loadFailed": "MailOS 暂时无法加载邮件。您的邮箱未发生任何更改。请稍后重试刷新。",
+ 	"list.refresh": "刷新邮件",
+ 	"list.draft": "草稿",
+ 	"list.unknownSender": "未知发件人",
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -1634,3 +1634,19 @@
+   .mailos-workspace-polished .mailos-workspace-toolbar button:not(:disabled) { min-height: 2.5rem; }
+   .mailos-workspace-polished .mailos-workspace-reader-toolbar { gap: 0.25rem; }
+ }
++/* On touch-first devices a tap can synthesize hover/focus before click. The
++   desktop quick-action overlay must not cover the row's full-area link.
++   Keyboard focus on an actual action still reveals it; the reader toolbar
++   and long-press selection retain touch actions. Mouse hover is unchanged. */
++@media (hover: none) and (pointer: coarse) {
++  .mailos-workspace-polished .mailos-row-actions:not(:has(:focus-visible)) {
++    opacity: 0 !important;
++    pointer-events: none !important;
++  }
++  .mailos-workspace-polished .mailos-row-actions:not(:has(:focus-visible)) * {
++    pointer-events: none !important;
++  }
++  .mailos-workspace-polished .mailos-message-row .mailos-workspace-row-time {
++    opacity: 1 !important;
++  }
++}
+--- /dev/null
++++ b/tests/mail-workspace-touch-actions.test.mjs
+@@ -0,0 +1,18 @@
++import assert from 'node:assert/strict';
++import test from 'node:test';
++import {readFileSync} from 'node:fs';
++import postcss from 'postcss';
++const css=postcss.parse(readFileSync(new URL('../src/app/globals.css',import.meta.url),'utf8'));
++test('touch-first mail rows never let the hover-only quick action overlay intercept first taps',()=>{
++ const rules=[]; css.walkAtRules('media', at=>{if(at.params==='(hover: none) and (pointer: coarse)')at.walkRules(rule=>rules.push(rule))});
++ const find=sel=>rules.find(rule=>rule.selector===sel);const decl=(rule,name)=>rule?.nodes.find(n=>n.type==='decl'&&n.prop===name);
++ const hidden=find('.mailos-workspace-polished .mailos-row-actions:not(:has(:focus-visible))');
++ const children=find('.mailos-workspace-polished .mailos-row-actions:not(:has(:focus-visible)) *');
++ const time=find('.mailos-workspace-polished .mailos-message-row .mailos-workspace-row-time');
++ assert.equal(decl(hidden,'pointer-events')?.value,'none');assert.equal(decl(hidden,'opacity')?.value,'0');
++ assert.equal(decl(children,'pointer-events')?.value,'none');assert.equal(decl(time,'opacity')?.value,'1');
++ assert.ok(decl(hidden,'pointer-events').important);assert.ok(decl(children,'pointer-events').important);
++ // The negative focus-visible selector leaves actual keyboard-focused actions usable;
++ // CSS media query is false on mouse-primary desktops, preserving their action overlay.
++ assert.ok(hidden.selector.includes(':not(:has(:focus-visible))'));
++});
